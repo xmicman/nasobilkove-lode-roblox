@@ -24,6 +24,8 @@ Hotová jsou jen pravidla v `src/shared`. Míření je v téhle změně místní
 
 **Strana 2 vidí stůl otočeně.** Čísla na mřížce proto vykresluje klient podle své strany. Server proto z modelu stolu odstraní díly `Popisek`.
 
+**Desky stolu jsou souměrné.** Každá deska má kolem 10 × 10 políček volný pruh pro čísla na všech čtyřech okrajích (12 kroků po 0,55 studu). Strana 1 má čísla nahoře a vlevo, strana 2 na protějších okrajích, takže obě vidí čísla na desce a pruh vede od čísla k políčku. Původní model měl místo jen na jedné straně a čísla strany 2 ležela na provazu a přes okraj stolu (zjištěno ve Studiu).
+
 **Modely jsou jen vzhled.** Židle neobsahuje `Seat`. Server do ní vloží neviditelné sedadlo pojmenované `Seat1` nebo `Seat2`.
 
 **Obrazovka vzniká v kódu**, rozměry se počítají z `ViewportSize` a bezpečné oblasti. Telefon se pozná podle `UserInputService.TouchEnabled` a kratší strany pod 500 bodů.

@@ -152,5 +152,8 @@ for _, o in data.denniUkol.odmena do
 end
 expect("tři stoly", #Config.TABLES, 3)
 
+-- Míření na mřížce
+require("./board")(expect)
+
 print(`{passed} v pořádku, {failed} chyb`)
 process.exit(if failed > 0 then 1 else 0)

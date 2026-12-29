@@ -1,0 +1,198 @@
+--!strict
+-- Hrací stůl ve světě: zajistí stůl GameTable se sedadly Seat1 a Seat2
+-- a hráčům u stolu nastaví atributy TableId (jméno stolu) a Side (1 nebo 2).
+-- Ručně postavený stůl se nemění. Míření řeší klient, server tu nic nepřijímá.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
+
+local TABLE_NAME = "GameTable"
+local SEAT_SIZE = Vector3.new(2, 0.2, 2)
+local RAY_TOP = 500 -- odkud se hledá podlaha
+
+local TableService = {}
+
+local started = false
+
+-- Sedadlo a hráč, který na něm právě sedí podle tohoto serveru.
+type SeatInfo = {
+	seat: Seat,
+	side: number,
+	tableId: string,
+	player: Player?,
+}
+
+local seats: { SeatInfo } = {}
+
+local function findSeat(model: Instance, name: string): Seat?
+	local found = model:FindFirstChild(name, true)
+	if found and found:IsA("Seat") then
+		return found
+	end
+	return nil
+end
+
+-- Rámec strany vůči středu stolu: strana 1 sedí na +Z, strana 2 je otočená o 180°.
+local function sideFrame(side: number): CFrame
+	if side == 2 then
+		return CFrame.Angles(0, math.pi, 0)
+	end
+	return CFrame.new()
+end
+
+local function floorHeight(x: number, z: number): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local characters: { Instance } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(characters, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = characters
+	local result = Workspace:Raycast(Vector3.new(x, RAY_TOP, z), Vector3.new(0, -RAY_TOP * 2, 0), params)
+	if result then
+		return result.Position.Y
+	end
+	return 0
+end
+
+local function buildTable(): Model
+	local assets = ReplicatedStorage:WaitForChild("Assets")
+	local tableModel = (assets:WaitForChild("stul") :: Model):Clone()
+	tableModel.Name = TABLE_NAME
+	tableModel.WorldPivot = CFrame.new()
+
+	-- Čísla na okrajích mřížky kreslí klient podle své strany.
+	for _, child in tableModel:GetChildren() do
+		if child.Name == "Popisek" then
+			child:Destroy()
+		end
+	end
+
+	local chairs = assets:WaitForChild("zidle")
+	local chairNames = { "modra", "oranzova" }
+	for side = 1, 2 do
+		local chair = (chairs:WaitForChild(chairNames[side]) :: Model):Clone()
+		chair.Name = "Zidle" .. side
+		chair.WorldPivot = CFrame.new()
+		-- Židle kouká k -Z, takže s rámcem strany míří ke stolu.
+		chair:PivotTo(sideFrame(side) * CFrame.new(0, 0, Config.CHAIR_DISTANCE))
+
+		local seat = Instance.new("Seat")
+		seat.Name = "Seat" .. side
+		seat.Anchored = true
+		seat.Transparency = 1
+		seat.CanCollide = false
+		seat.Size = SEAT_SIZE
+		seat.CFrame = chair:GetPivot() * CFrame.new(0, Config.SEAT_HEIGHT, 0)
+		seat.Parent = chair
+
+		chair.Parent = tableModel
+	end
+
+	local x: number = Config.TABLE_SPOT[1]
+	local z: number = Config.TABLE_SPOT[2]
+	tableModel:PivotTo(CFrame.new(x, floorHeight(x, z), z))
+	tableModel.Parent = Workspace
+	return tableModel
+end
+
+local function clearAttributes(info: SeatInfo, player: Player)
+	-- Smaže atributy jen tehdy, když pořád patří tomuto sedadlu.
+	if player:GetAttribute("TableId") == info.tableId and player:GetAttribute("Side") == info.side then
+		player:SetAttribute("TableId", nil)
+		player:SetAttribute("Side", nil)
+	end
+end
+
+local function onOccupantChanged(info: SeatInfo)
+	local humanoid = info.seat.Occupant
+	local player: Player? = nil
+	if humanoid and humanoid.Parent then
+		player = Players:GetPlayerFromCharacter(humanoid.Parent)
+	end
+
+	local previous = info.player
+	if previous and previous ~= player then
+		clearAttributes(info, previous)
+	end
+
+	info.player = player
+	if player then
+		player:SetAttribute("TableId", info.tableId)
+		player:SetAttribute("Side", info.side)
+	end
+end
+
+local function watchSeat(seat: Seat, side: number, tableId: string)
+	local info: SeatInfo = { seat = seat, side = side, tableId = tableId, player = nil }
+	table.insert(seats, info)
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		onOccupantChanged(info)
+	end)
+	onOccupantChanged(info)
+end
+
+-- Uvolní sedadla, na kterých sedí daná postava nebo hráč.
+local function release(player: Player, character: Model?)
+	for _, info in seats do
+		if character then
+			local weld = info.seat:FindFirstChild("SeatWeld")
+			if weld and weld:IsA("Weld") and weld.Part1 and weld.Part1:IsDescendantOf(character) then
+				weld:Destroy()
+			end
+		end
+		if info.player == player then
+			info.player = nil
+			clearAttributes(info, player)
+		end
+	end
+end
+
+local function watchPlayer(player: Player)
+	player.CharacterRemoving:Connect(function(character: Model)
+		release(player, character)
+	end)
+end
+
+function TableService.start()
+	if started then
+		return
+	end
+	started = true
+
+	local tableModel = Workspace:FindFirstChild(TABLE_NAME)
+	if tableModel then
+		local seat1 = findSeat(tableModel, "Seat1")
+		local seat2 = findSeat(tableModel, "Seat2")
+		if not (seat1 and seat2) then
+			warn("Stůl GameTable nemá sedadla Seat1 a Seat2. Nechávám ho beze změny.")
+			return
+		end
+	else
+		tableModel = buildTable()
+	end
+	assert(tableModel, "stůl")
+
+	local tableId = tableModel.Name
+	for side = 1, 2 do
+		local seat = findSeat(tableModel, "Seat" .. side)
+		if seat then
+			watchSeat(seat, side, tableId)
+		end
+	end
+
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		release(player, player.Character)
+	end)
+end
+
+return TableService
