@@ -1,0 +1,174 @@
+{
+  "popis": "Testovací scénáře pro Násobilkové lodě. Políčko je [řádek, sloupec], hráči jsou 1 a 2, stoly 1 = lehký, 2 = střední, 3 = těžký.",
+  "cisla": [
+    {"cislo": 1, "policka": [[1, 1]], "vzacnost": "legendarni", "superBomba": false},
+    {"cislo": 7, "policka": [[1, 7], [7, 1]], "vzacnost": "epicka", "superBomba": false},
+    {"cislo": 24, "policka": [[3, 8], [4, 6], [6, 4], [8, 3]], "vzacnost": "bezna", "superBomba": true},
+    {"cislo": 36, "policka": [[4, 9], [6, 6], [9, 4]], "vzacnost": "neobvykla", "superBomba": true},
+    {"cislo": 48, "policka": [[6, 8], [8, 6]], "vzacnost": "epicka", "superBomba": false},
+    {"cislo": 49, "policka": [[7, 7]], "vzacnost": "legendarni", "superBomba": false},
+    {"cislo": 60, "policka": [[6, 10], [10, 6]], "vzacnost": "epicka", "superBomba": false},
+    {"cislo": 100, "policka": [[10, 10]], "vzacnost": "legendarni", "superBomba": false},
+    {"cislo": 13, "policka": []},
+    {"cislo": 22, "policka": []},
+    {"cislo": 96, "policka": []}
+  ],
+  "souhrn": {"cisel": 42, "superBomb": 13, "bezna": 9, "neobvykla": 4, "epicka": 23, "legendarni": 6},
+  "vysvetleni": [
+    {"cislo": 13, "text": "Číslo 13 v násobilce 10 × 10 neexistuje! Je to prvočíslo, jde složit jen jako 1 × 13."},
+    {"cislo": 22, "text": "Číslo 22 v násobilce 10 × 10 neexistuje! Třeba 2 × 11 by šlo, ale 11 už je mimo tabulku."}
+  ],
+  "umisteni": [
+    {"nazev": "Vodorovně doprostřed", "policko": [5, 4], "delka": 3, "svisle": false, "lod": [[5, 4], [5, 5], [5, 6]]},
+    {"nazev": "U pravého kraje se posune dovnitř", "policko": [5, 10], "delka": 3, "svisle": false, "lod": [[5, 8], [5, 9], [5, 10]]},
+    {"nazev": "U dolního kraje se posune nahoru", "policko": [10, 2], "delka": 2, "svisle": true, "lod": [[9, 2], [10, 2]]}
+  ],
+  "dotyk": [
+    {"nazev": "Vedle sebe", "lode": [[[5, 5], [5, 6]]], "nova": [[6, 5], [6, 6]], "smi": false},
+    {"nazev": "Dotyk rohem", "lode": [[[5, 5], [5, 6]]], "nova": [[6, 7], [7, 7]], "smi": false},
+    {"nazev": "Překryv", "lode": [[[5, 5], [5, 6]]], "nova": [[5, 6], [6, 6]], "smi": false},
+    {"nazev": "O políčko dál", "lode": [[[5, 5], [5, 6]]], "nova": [[7, 5], [7, 6]], "smi": true}
+  ],
+  "flotila": [
+    {"nazev": "Správné rozmístění", "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]], "platna": true},
+    {"nazev": "Chybí loď", "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]]], "platna": false},
+    {"nazev": "Špatné délky", "lode": [[[6, 4], [6, 5], [6, 6]], [[1, 1], [1, 2], [1, 3]], [[9, 7], [10, 7]]], "platna": false},
+    {"nazev": "Loď není rovná", "lode": [[[6, 4], [6, 5], [7, 5]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]], "platna": false},
+    {"nazev": "Loď s mezerou", "lode": [[[6, 4], [6, 5], [6, 7]], [[2, 9], [3, 9]], [[9, 2], [10, 2]]], "platna": false},
+    {"nazev": "Mimo mřížku", "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[10, 1], [11, 1]]], "platna": false},
+    {"nazev": "Lodě se dotýkají", "lode": [[[6, 4], [6, 5], [6, 6]], [[7, 7], [8, 7]], [[2, 9], [3, 9]]], "platna": false}
+  ],
+  "partie": [
+    {
+      "nazev": "Potopení lodě délky 3",
+      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]]},
+      "zacina": 1,
+      "tahy": [
+        {"hrac": 1, "cislo": 24, "zasahy": [[6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 1, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 30, "zasahy": [[6, 5]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 3, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 36, "zasahy": [[6, 6]], "potopeno": 1, "naTahu": 2, "faze": "battle"}
+      ]
+    },
+    {
+      "nazev": "Neplatný výstřel tah nestojí",
+      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]]},
+      "zacina": 1,
+      "tahy": [
+        {"hrac": 1, "cislo": 13, "chyba": "not_in_table"},
+        {"hrac": 1, "cislo": 0, "chyba": "bad_number"},
+        {"hrac": 1, "cislo": 101, "chyba": "bad_number"},
+        {"hrac": 1, "cislo": 2.5, "chyba": "bad_number"},
+        {"hrac": 1, "cislo": "ahoj", "chyba": "bad_number"},
+        {"hrac": 1, "cislo": "", "chyba": "bad_number"},
+        {"hrac": 2, "cislo": 24, "chyba": "not_your_turn"},
+        {"hrac": 1, "cislo": 24, "zasahy": [[6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 1, "cislo": 30, "chyba": "not_your_turn"},
+        {"hrac": 2, "cislo": 24, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 24, "chyba": "repeated"},
+        {"hrac": 1, "cislo": 48, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"}
+      ]
+    },
+    {
+      "nazev": "Oba smí použít stejné číslo, super-bomby nemají limit",
+      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]]},
+      "zacina": 2,
+      "tahy": [
+        {"hrac": 2, "cislo": 24, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 24, "zasahy": [[6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 12, "zasahy": [[6, 2]], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 12, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 40, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 40, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 8, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 8, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 20, "zasahy": [[2, 10]], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 20, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"}
+      ]
+    },
+    {
+      "nazev": "Jedno číslo zasáhne dvě lodě",
+      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[4, 6], [4, 7], [4, 8]], [[6, 4], [7, 4]], [[9, 1], [10, 1]]]},
+      "zacina": 1,
+      "tahy": [{"hrac": 1, "cislo": 24, "zasahy": [[4, 6], [6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"}]
+    },
+    {
+      "nazev": "Celá partie až do výhry",
+      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]]},
+      "zacina": 1,
+      "tahy": [
+        {"hrac": 1, "cislo": 24, "zasahy": [[6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 1, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 30, "zasahy": [[6, 5]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 2, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 36, "zasahy": [[6, 6]], "potopeno": 1, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 3, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 18, "zasahy": [[2, 9]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 4, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 27, "zasahy": [[3, 9]], "potopeno": 1, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 5, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 63, "zasahy": [[9, 7]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
+        {"hrac": 2, "cislo": 6, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
+        {"hrac": 1, "cislo": 70, "zasahy": [[10, 7]], "potopeno": 1, "faze": "finished", "vitez": 1},
+        {"hrac": 2, "cislo": 7, "chyba": "wrong_phase"},
+        {"hrac": 1, "cislo": 7, "chyba": "wrong_phase"}
+      ]
+    }
+  ],
+  "pocitac": [
+    {
+      "nazev": "Po zásahu střílí jen vedle",
+      "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]],
+      "vystrely": [24],
+      "smiVolit": [18, 20, 28, 30]
+    },
+    {
+      "nazev": "Dva zásahy v řadě: jen konce",
+      "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]],
+      "vystrely": [24, 30],
+      "smiVolit": [18, 36]
+    },
+    {
+      "nazev": "Kolem potopené lodě nestřílí",
+      "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]],
+      "vystrely": [24, 30, 36],
+      "nesmiVolit": [24, 30, 36, 49]
+    }
+  ],
+  "mince": [
+    {"zasahu": 1, "vyhra": false, "stul": 1, "mince": 10},
+    {"zasahu": 1, "vyhra": false, "stul": 2, "mince": 20},
+    {"zasahu": 2, "vyhra": false, "stul": 3, "mince": 60},
+    {"zasahu": 1, "vyhra": true, "stul": 2, "mince": 120},
+    {"zasahu": 0, "vyhra": false, "stul": 3, "mince": 0}
+  ],
+  "objevy": [
+    {"cislo": 48, "zasahy": [], "predtim": [], "objevy": ["zrcadlo"]},
+    {"cislo": 49, "zasahy": [], "predtim": [], "objevy": ["ctverec"]},
+    {"cislo": 36, "zasahy": [], "predtim": [], "objevy": ["zrcadlo", "ctverec", "trojice"]},
+    {"cislo": 7, "zasahy": [], "predtim": [], "objevy": ["zrcadlo", "prouzek"]},
+    {"cislo": 30, "zasahy": [[6, 5]], "predtim": [[6, 4]], "objevy": ["zrcadlo", "soused"]},
+    {"cislo": 24, "zasahy": [[4, 6], [6, 4]], "predtim": [], "objevy": ["zrcadlo", "dvojity_zasah"]}
+  ],
+  "denniUkol": {
+    "dny": [
+      ["2026-12-29", 2],
+      ["2026-12-30", 5],
+      ["2026-12-31", 3],
+      ["2027-01-01", 4],
+      ["2027-01-02", 6],
+      ["2027-01-03", 9],
+      ["2027-01-04", 7],
+      ["2027-01-05", 8],
+      ["2027-01-06", 2]
+    ],
+    "pocitaSe": [
+      {"cislo": 14, "rada": 7, "ano": true},
+      {"cislo": 70, "rada": 7, "ano": true},
+      {"cislo": 15, "rada": 7, "ano": false},
+      {"cislo": 90, "rada": 6, "ano": false}
+    ],
+    "odmena": [{"splnenychDnu": 1, "mince": 100}, {"splnenychDnu": 6, "mince": 100}, {"splnenychDnu": 7, "mince": 400}, {"splnenychDnu": 14, "mince": 400}]
+  }
+}

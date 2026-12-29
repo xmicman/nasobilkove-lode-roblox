@@ -1,0 +1,33 @@
+{
+  "name": "nasobilkove-lode",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Assets": {
+        "$path": "assets/models"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": {
+          "optional": "src/server"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": {
+            "optional": "src/client"
+          }
+        }
+      }
+    },
+    "Workspace": {
+      "$ignoreUnknownInstances": true
+    }
+  }
+}

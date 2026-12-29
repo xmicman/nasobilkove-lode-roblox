@@ -1,0 +1,35 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Language: Czech
+  All artifacts must be written in Czech.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Projekt: Násobilkové lodě, hra v Robloxu pro dva hráče u stolu. Děti od 7 let si procvičují násobilku.
+  Technologie: Luau (--!strict), Rojo 7.7.1, testy v Lune 0.10.4. Bez frameworků třetích stran.
+  Produktové zadání je v docs/zadani.md, pořadí změn v docs/plan.md.
+  Pravidla jsou čisté moduly v src/shared bez Roblox API, ověřené scénáři v tests/scenare.json.
+  Chování webového prototypu (reference/prototyp.html) platí tam, kde zadání mlčí.
+
+rules:
+  proposal:
+    - Uveď, co hráč po změně uvidí nebo bude moct udělat, a co do změny nepatří.
+    - Jedna změna musí jít vyzkoušet za jedno odpoledne.
+  specs:
+    - Každý požadavek má aspoň jeden scénář s konkrétními čísly.
+    - Popisuj chování, ne implementaci.
+    - Pravidlo, které jde ověřit mimo Studio, přidej i do tests/scenare.json.
+  design:
+    - Uveď, co běží na serveru a co na klientovi, a co přesně klient dostane.
+  tasks:
+    - Poslední skupina úkolů je vždy ruční zkouška ve Studiu na počítači a v emulátoru telefonu.
+
+operations:
+  apply:
+    guidance:
+      - Po každé skupině úkolů spusť lune run tests/run a rojo build.
+      - Po dokončení se zastav a napiš, co má člověk vyzkoušet. Další změnu nezačínej sám.
+  archive:
+    guidance:
+      - Archivuj až po potvrzení, že ruční zkouška ve Studiu dopadla dobře.

@@ -1,0 +1,156 @@
+-- Spuštění z kořene projektu: lune run tests/run
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+local Config = require("../src/shared/Config")
+local GameLogic = require("../src/shared/GameLogic")
+local MathUtils = require("../src/shared/MathUtils")
+local Rewards = require("../src/shared/Rewards")
+
+local data = serde.decode("json", fs.readFile("tests/scenare.json"))
+local passed, failed = 0, 0
+
+local function expect(name: string, got: any, want: any)
+	local a, b = serde.encode("json", { v = got }), serde.encode("json", { v = want })
+	if a == b then
+		passed += 1
+	else
+		failed += 1
+		print(`CHYBA {name}\n  čekám  {b}\n  dostal {a}`)
+	end
+end
+
+local function keys(cells)
+	local out = {}
+	for _, c in cells do
+		table.insert(out, MathUtils.key(c[1], c[2]))
+	end
+	return out
+end
+local function sorted(list)
+	local out = table.clone(list)
+	table.sort(out)
+	return out
+end
+local function fleet(ships)
+	local out = {}
+	for _, ship in ships do
+		table.insert(out, keys(ship))
+	end
+	return out
+end
+
+-- Čísla
+for _, c in data.cisla do
+	expect(`číslo {c.cislo}`, sorted(MathUtils.cellsFor(c.cislo)), sorted(keys(c.policka)))
+	if c.vzacnost then
+		expect(`vzácnost {c.cislo}`, MathUtils.rarity(c.cislo), c.vzacnost)
+		expect(`super-bomba {c.cislo}`, MathUtils.isSuperBomb(c.cislo), c.superBomba)
+	end
+end
+local sum = { cisel = 0, superBomb = 0, bezna = 0, neobvykla = 0, epicka = 0, legendarni = 0 }
+for _, n in MathUtils.tableNumbers() do
+	sum.cisel += 1
+	sum[MathUtils.rarity(n)] += 1
+	if MathUtils.isSuperBomb(n) then
+		sum.superBomb += 1
+	end
+end
+for name, count in data.souhrn do
+	expect(`souhrn {name}`, sum[name], count)
+end
+for _, v in data.vysvetleni do
+	expect(`vysvětlení {v.cislo}`, MathUtils.whyMissing(v.cislo), v.text)
+end
+
+-- Rozmístění
+for _, u in data.umisteni do
+	expect(u.nazev, GameLogic.shipCells(u.policko[1], u.policko[2], u.delka, u.svisle), keys(u.lod))
+end
+for _, d in data.dotyk do
+	expect(d.nazev, GameLogic.fits(fleet(d.lode), keys(d.nova)), d.smi)
+end
+for _, f in data.flotila do
+	expect(f.nazev, GameLogic.validFleet(fleet(f.lode)), f.platna)
+end
+for seed = 1, 300 do -- doplnění po vypršení času
+	local random = Random and Random.new(seed)
+	math.randomseed(seed)
+	local rng = if random then function(a, b) return random:NextInteger(a, b) end else math.random
+	local have = if seed % 2 == 0 then { { "5,5", "5,6" } } else {}
+	local ships = GameLogic.fillShips(have, rng)
+	if not GameLogic.validFleet(ships) or (have[1] and ships[1] ~= have[1]) then
+		expect(`náhodné doplnění, semínko {seed}`, ships, "platná flotila")
+	end
+end
+expect("náhodné doplnění", true, true)
+
+-- Celé partie, po každém tahu i kontrola utajení
+for _, p in data.partie do
+	local state = GameLogic.new(1)
+	state.players[1].ships = fleet(p.lode["1"])
+	state.players[2].ships = fleet(p.lode["2"])
+	GameLogic.start(state, p.zacina)
+	for i, t in p.tahy do
+		local name = `{p.nazev}, tah {i} ({t.cislo})`
+		local turnBefore = state.turn
+		local shot, err = GameLogic.fire(state, t.hrac, t.cislo)
+		expect(`{name}: chyba`, err or "", t.chyba or "")
+		if t.chyba then
+			expect(`{name}: tah zůstal`, state.turn, turnBefore)
+		elseif shot then
+			expect(`{name}: zásahy`, sorted(shot.hit), sorted(keys(t.zasahy)))
+			expect(`{name}: potopeno`, #shot.sunk, t.potopeno)
+			expect(`{name}: fáze`, state.phase, t.faze)
+			if t.naTahu then
+				expect(`{name}: na tahu`, state.turn, t.naTahu)
+			end
+			expect(`{name}: vítěz`, state.winner or 0, t.vitez or 0)
+		end
+		for player = 1, 2 do
+			expect(`{name}: utajení`, GameLogic.view(state, player).foeShips ~= nil, state.phase == "finished")
+		end
+	end
+end
+
+-- Počítač
+for _, b in data.pocitac do
+	local state = GameLogic.new(1)
+	state.players[2].ships = fleet(b.lode)
+	for _, n in b.vystrely do
+		GameLogic.start(state, 1)
+		GameLogic.fire(state, 1, n)
+	end
+	local options = GameLogic.botOptions(state, 1)
+	if b.smiVolit then
+		expect(b.nazev, sorted(options), sorted(b.smiVolit))
+	end
+	for _, n in b.nesmiVolit or {} do
+		expect(`{b.nazev}: {n}`, table.find(options, n) ~= nil, false)
+	end
+end
+
+-- Odměny
+for _, m in data.mince do
+	expect(`mince {m.zasahu}/{m.stul}`, Rewards.coins(m.zasahu, m.vyhra, m.stul), m.mince)
+end
+for _, o in data.objevy do
+	expect(`objevy {o.cislo}`, sorted(Rewards.finds(o.cislo, keys(o.zasahy), keys(o.predtim))), sorted(o.objevy))
+end
+local function dayNumber(iso: string): number
+	local y, m, d = string.match(iso, "(%d+)-(%d+)-(%d+)")
+	return os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 } :: any) // 86400
+end
+for _, d in data.denniUkol.dny do
+	expect(`denní úkol {d[1]}`, Rewards.dailyRow(dayNumber(d[1])), d[2])
+end
+for _, c in data.denniUkol.pocitaSe do
+	expect(`denní úkol {c.cislo} v řadě {c.rada}`, Rewards.countsForDaily(c.cislo, c.rada), c.ano)
+end
+for _, o in data.denniUkol.odmena do
+	expect(`odměna za den {o.splnenychDnu}`, Rewards.dailyCoins(o.splnenychDnu), o.mince)
+end
+expect("tři stoly", #Config.TABLES, 3)
+
+print(`{passed} v pořádku, {failed} chyb`)
+process.exit(if failed > 0 then 1 else 0)
