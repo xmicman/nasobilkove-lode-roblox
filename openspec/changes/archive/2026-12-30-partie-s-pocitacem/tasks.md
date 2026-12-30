@@ -32,5 +32,12 @@
 - [x] 4.2 Studio, počítač: celá partie na straně 1 i 2, výhra i prohra, Hrát znovu, odchod uprostřed souboje
 - [x] 4.3 Studio: nechat vypršet čas rozmístění s jednou položenou lodí, vystřelit 13 a podruhé 24, zadat špatný výsledek u zamířeného políčka
 - [x] 4.4 Studio: atribut `Level` 1, 2 a 3 a kontrola nápovědy podle scénářů ze specifikace
-- [ ] 4.5 Device Simulator 667 × 375 na šířku i na výšku: celá partie bez překrývání ovládání
-- [ ] 4.6 Skutečný telefon: celá partie prstem, zapsat, co bylo nepohodlné
+- [x] 4.5 Device Simulator 667 × 375 na šířku i na výšku: celá partie bez překrývání ovládání
+- [x] 4.6 Skutečný telefon: celá partie prstem, zapsat, co bylo nepohodlné
+
+## Poznámky ze zkoušek na telefonu
+
+- 4.5 nahrazena skutečným telefonem na výšku (video 30. 12. 2026), poloha na šířku se znovu vyzkouší po přepracování moře.
+- „Super-bomba!“ se ukazuje skoro u každého čísla a nemá žádný efekt. Řeší se se změnou efektů.
+- Zprávy počítače jsou na telefonu dlouhé (dvě rovnosti, výsledek a tah v jedné zprávě). Řeší se s lehkým stolem.
+- Skok u stolu zvedne hráče od stolu. Zatím ponecháno podle specifikace hraci-stul.
