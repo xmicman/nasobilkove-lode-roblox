@@ -3,6 +3,10 @@
 
 local Texts = {
 	LEAVE = "Odejít",
+	-- Odejít během rozmísťování a souboje se nejdřív zeptá.
+	LEAVE_CONFIRM = "Opravdu odejít? Partie skončí.",
+	LEAVE_YES = "Odejít",
+	LEAVE_NO = "Zůstat",
 	-- Výzva, když ještě není zamířeno.
 	AIM_PROMPT = "Klepni na políčko v moři soupeře.",
 	AIM_PROMPT_MOUSE = "Klikni na políčko v moři soupeře.",

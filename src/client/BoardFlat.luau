@@ -32,6 +32,10 @@ local SHIP = Color3.fromHex("1d5e78")
 local BLOCK = Color3.fromHex("b23a3a")
 -- Poslední výstřely jako ve výpisu: hráč žlutě, soupeř fialově.
 local PURPLE = Color3.fromHex("b48cff")
+-- Zůstat v otázce na odchod je výraznější než Odejít.
+local GREEN = Color3.fromHex("3bb273")
+local CONFIRM_WIDTH = 340 -- otázka na odchod: největší šířka
+local CONFIRM_HEIGHT = 170
 -- Barvy kuliček po sloupcích, jako COLORS v prototypu.
 local BALL_COLORS = {
 	Color3.fromHex("f58a6c"),
@@ -56,6 +60,7 @@ local DESKTOP_ACTIONS_WIDTH = 380
 local GAP = 6
 local LEAVE_PHONE = 120 -- telefon: šířka tlačítka Odejít, vedle něj je štítek s obtížností
 local JUMP_SPACE = 100 -- telefon: šířka místa vpravo dole pro tlačítko Robloxu pro skok
+local BACKDROP_BLEED = 200 -- telefon: o kolik pozadí přesahuje okraj ScreenGui do bezpečné oblasti
 local JUMP_ZONE = 96 -- telefon: výška pruhu dole, do kterého zasahuje tlačítko pro skok
 
 export type Mode = "enemy" | "own" | "hidden"
@@ -100,6 +105,8 @@ type Fields = {
 	leave: TextButton,
 	backdrop: Frame, -- telefon: pevné pozadí pod panelem, ať pod ním neprosvítá stůl
 	levelLabel: TextLabel, -- obtížnost stolu vedle Odejít
+	confirm: Frame, -- otázka „Opravdu odejít?“ přes celou obrazovku
+	leaveConfirm: boolean, -- true během rozmísťování a souboje
 	isPhone: boolean,
 	mode: Mode,
 	fresh: { enemy: { [string]: boolean }, own: { [string]: boolean } },
@@ -224,6 +231,8 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		leave = nil :: any,
 		backdrop = nil :: any,
 		levelLabel = nil :: any,
+		confirm = nil :: any,
+		leaveConfirm = false,
 		isPhone = false,
 		mode = "enemy",
 		fresh = { enemy = {}, own = {} },
@@ -445,10 +454,91 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	sizeLimit(levelLabel, 18, 10)
 	levelLabel.Parent = gui
 	self.levelLabel = levelLabel
+	-- Otázka na odchod: ztmavená obrazovka, která pohltí klepnutí, a uprostřed okno se dvěma tlačítky.
+	local confirm = Instance.new("TextButton")
+	confirm.Name = "LeaveConfirm"
+	confirm.Text = ""
+	confirm.AutoButtonColor = false
+	confirm.BackgroundColor3 = Color3.new(0, 0, 0)
+	confirm.BackgroundTransparency = 0.45
+	confirm.BorderSizePixel = 0
+	confirm.Position = UDim2.fromOffset(-200, -200)
+	confirm.Size = UDim2.new(1, 400, 1, 400)
+	confirm.ZIndex = 20
+	confirm.Visible = false
+	confirm.Parent = gui
+	self.confirm = confirm :: any
+
+	local box = Instance.new("Frame")
+	box.Name = "Box"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromOffset(CONFIRM_WIDTH, CONFIRM_HEIGHT)
+	box.BackgroundColor3 = DEEP
+	box.BorderSizePixel = 0
+	box.ZIndex = 21
+	corner(box, UDim.new(0, 18))
+	local boxSize = Instance.new("UISizeConstraint")
+	boxSize.MaxSize = Vector2.new(CONFIRM_WIDTH, CONFIRM_HEIGHT)
+	boxSize.Parent = box
+	box.Parent = confirm
+
+	local question = Instance.new("TextLabel")
+	question.Name = "Question"
+	question.BackgroundTransparency = 1
+	question.Position = UDim2.new(0, 16, 0, 14)
+	question.Size = UDim2.new(1, -32, 0, 64)
+	question.Font = FONT_TEXT
+	question.TextColor3 = WHITE
+	question.TextScaled = true
+	question.TextWrapped = true
+	question.Text = Texts.LEAVE_CONFIRM
+	question.ZIndex = 22
+	sizeLimit(question, 24, 12)
+	question.Parent = box
+
+	local function confirmButton(name: string, text: string, color: Color3, textColor: Color3, left: boolean): TextButton
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.AnchorPoint = Vector2.new(if left then 0 else 1, 1)
+		b.Position = UDim2.new(if left then 0 else 1, if left then 16 else -16, 1, -16)
+		b.Size = UDim2.new(0.5, -24, 0, 60)
+		b.BackgroundColor3 = color
+		b.BorderSizePixel = 0
+		b.Font = FONT_BIG
+		b.TextColor3 = textColor
+		b.TextScaled = true
+		b.Text = text
+		b.ZIndex = 22
+		corner(b, UDim.new(0, 14))
+		sizeLimit(b, 26, 12)
+		b.Parent = box
+		return b
+	end
+	local yes = confirmButton("Yes", Texts.LEAVE_YES, SLAB, INK, true)
+	local no = confirmButton("No", Texts.LEAVE_NO, GREEN, WHITE, false)
+
 	table.insert(
 		self.connections,
 		leave.Activated:Connect(function()
+			if self.leaveConfirm then
+				confirm.Visible = true
+			else
+				callbacks.onLeave()
+			end
+		end)
+	)
+	table.insert(
+		self.connections,
+		yes.Activated:Connect(function()
+			confirm.Visible = false
 			callbacks.onLeave()
+		end)
+	)
+	table.insert(
+		self.connections,
+		no.Activated:Connect(function()
+			confirm.Visible = false
 		end)
 	)
 
@@ -572,8 +662,9 @@ function BoardFlat._layout(self: BoardFlat)
 			local panelW = if pw - JUMP_SPACE >= MIN_PANEL_SIDE then pw - JUMP_SPACE else pw
 			self.panel.Position = UDim2.fromOffset(x, top + pad)
 			self.panel.Size = UDim2.fromOffset(panelW, panelH)
-			self.backdrop.Position = UDim2.fromOffset(x - pad, 0)
-			self.backdrop.Size = UDim2.new(0, w - x + pad, 1, 0)
+			-- Přesah přes bezpečnou oblast (výřez, spodní lišta iPhonu), kam ScreenGui nesahá.
+			self.backdrop.Position = UDim2.fromOffset(x - pad, -BACKDROP_BLEED)
+			self.backdrop.Size = UDim2.new(0, w - x + pad + BACKDROP_BLEED, 1, 2 * BACKDROP_BLEED)
 			-- Odejít vlevo dole v panelu: vpravo dole je tlačítko Robloxu pro skok.
 			self.leave.AnchorPoint = Vector2.new(0, 1)
 			self.leave.Position = UDim2.fromOffset(x, top + h - pad)
@@ -591,8 +682,9 @@ function BoardFlat._layout(self: BoardFlat)
 			panelH = top + h - y - pad - JUMP_ZONE
 			self.panel.Position = UDim2.fromOffset(pad, y)
 			self.panel.Size = UDim2.fromOffset(w - 2 * pad, panelH)
-			self.backdrop.Position = UDim2.fromOffset(0, y - pad / 2)
-			self.backdrop.Size = UDim2.new(1, 0, 0, top + h - y + pad / 2)
+			-- Přesah přes bezpečnou oblast dole (lišta iPhonu), kam ScreenGui nesahá.
+			self.backdrop.Position = UDim2.fromOffset(-BACKDROP_BLEED, y - pad / 2)
+			self.backdrop.Size = UDim2.new(1, 2 * BACKDROP_BLEED, 0, top + h - y + pad / 2 + BACKDROP_BLEED)
 			-- Odejít vlevo dole: vpravo dole je tlačítko Robloxu pro skok.
 			self.leave.AnchorPoint = Vector2.new(0, 1)
 			self.leave.Position = UDim2.fromOffset(pad, top + h - pad)
@@ -652,6 +744,11 @@ function BoardFlat.setLevelName(self: BoardFlat, name: string)
 		self.levelLabel.Text = name
 		self:_layout()
 	end
+end
+
+-- Má se Odejít nejdřív zeptat? Otevřená otázka zůstane, i když partie mezitím skončí.
+function BoardFlat.setLeaveConfirm(self: BoardFlat, needed: boolean)
+	self.leaveConfirm = needed
 end
 
 function BoardFlat.setPhone(self: BoardFlat, isPhone: boolean)

@@ -54,12 +54,14 @@ local function landscape(): boolean
 	return size.X >= size.Y
 end
 
+-- Odchod od stolu: server hráče zvedne (akce leave). Skok je u stolu vypnutý, proto bez Humanoid.Jump.
+-- Sit = false jen urychlí vstávání na klientovi, sedadlo uvolní server.
 local function leaveSeat()
+	actionEvent:FireServer("leave")
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.Sit = false
-		humanoid.Jump = true
 	end
 end
 
@@ -186,6 +188,8 @@ local function start(tableId: string, side: number)
 			elseif p == nil or p == "idle" or myTurn() then "enemy"
 			else "hidden"
 		flat:setMode(mode)
+		-- Během rozmísťování a souboje se Odejít nejdřív zeptá.
+		flat:setLeaveConfirm(p == "placing" or p == "battle")
 
 		-- Výsledek v příkladu: známý výsledek, jinak rozepsané číslo, jinak „?“.
 		local result: string? = nil

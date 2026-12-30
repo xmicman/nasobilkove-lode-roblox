@@ -23,4 +23,7 @@ return function(expect: (string, any, any) -> ())
 	expect("opakované číslo", Texts.error("repeated", 24), "24 už jsi zkusil, vyber jiné číslo.")
 	expect("mimo tabulku řeší MathUtils", Texts.error("not_in_table", 13), nil)
 	expect("neznámý kód", Texts.error("wrong_phase"), nil)
+	expect("otázka při odchodu", Texts.LEAVE_CONFIRM, "Opravdu odejít? Partie skončí.")
+	expect("odejít", Texts.LEAVE_YES, "Odejít")
+	expect("zůstat", Texts.LEAVE_NO, "Zůstat")
 end

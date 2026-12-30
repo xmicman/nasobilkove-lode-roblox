@@ -3,6 +3,8 @@
 -- a hráčům u stolu nastaví atributy TableId (jméno stolu) a Side (1 nebo 2).
 -- Ručně postavený stůl se nemění. Míření řeší klient, server tu nic nepřijímá.
 -- Ostatní služby se ptají přes occupant, level a onChange.
+-- Dokud hráč sedí, má vypnutý skok, aby ho mezerník ani tlačítko skoku nezvedly.
+-- Od stolu odchází přes leave (tlačítko Odejít), obnovením postavy nebo odpojením.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +26,7 @@ type SeatInfo = {
 	side: number,
 	tableId: string,
 	player: Player?,
+	humanoid: Humanoid?, -- komu je vypnutý skok
 }
 
 local seats: { SeatInfo } = {}
@@ -121,8 +124,41 @@ local function clearAttributes(info: SeatInfo, player: Player)
 	end
 end
 
+-- Vypne skok sedícímu humanoidovi. Původní hodnoty si uloží do jeho atributů.
+local function holdJump(humanoid: Humanoid)
+	if humanoid:GetAttribute("SeatJumpHeight") == nil then
+		humanoid:SetAttribute("SeatJumpHeight", humanoid.JumpHeight)
+		humanoid:SetAttribute("SeatJumpPower", humanoid.JumpPower)
+	end
+	humanoid.JumpHeight = 0
+	humanoid.JumpPower = 0
+end
+
+-- Vrátí skok, který holdJump vypnul. Obnovená postava má nového humanoida, ten se nemění.
+local function releaseJump(humanoid: Humanoid)
+	local height = humanoid:GetAttribute("SeatJumpHeight")
+	local power = humanoid:GetAttribute("SeatJumpPower")
+	if type(height) == "number" then
+		humanoid.JumpHeight = height
+	end
+	if type(power) == "number" then
+		humanoid.JumpPower = power
+	end
+	humanoid:SetAttribute("SeatJumpHeight", nil)
+	humanoid:SetAttribute("SeatJumpPower", nil)
+end
+
 local function onOccupantChanged(info: SeatInfo)
 	local humanoid = info.seat.Occupant
+	if info.humanoid ~= humanoid then
+		if info.humanoid then
+			releaseJump(info.humanoid)
+		end
+		info.humanoid = humanoid
+		if humanoid then
+			holdJump(humanoid)
+		end
+	end
 	local player: Player? = nil
 	if humanoid and humanoid.Parent then
 		player = Players:GetPlayerFromCharacter(humanoid.Parent)
@@ -144,7 +180,7 @@ local function onOccupantChanged(info: SeatInfo)
 end
 
 local function watchSeat(seat: Seat, side: number, tableId: string)
-	local info: SeatInfo = { seat = seat, side = side, tableId = tableId, player = nil }
+	local info: SeatInfo = { seat = seat, side = side, tableId = tableId, player = nil, humanoid = nil }
 	table.insert(seats, info)
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		onOccupantChanged(info)
@@ -193,6 +229,22 @@ function TableService.level(tableId: string): number
 		return value
 	end
 	return 1
+end
+
+-- Zvedne hráče od stolu (tlačítko Odejít). Vrací true, když opravdu seděl.
+function TableService.leave(player: Player): boolean
+	local character = player.Character
+	local left = false
+	for _, info in seats do
+		if info.player == player and character then
+			local weld = info.seat:FindFirstChild("SeatWeld")
+			if weld and weld:IsA("Weld") and weld.Part1 and weld.Part1:IsDescendantOf(character) then
+				weld:Destroy()
+				left = true
+			end
+		end
+	end
+	return left
 end
 
 -- Zavolá callback po každém usednutí i uvolnění sedadla (player je nil, když se uvolnilo).

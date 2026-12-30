@@ -280,6 +280,13 @@ local handlers: { [string]: Handler } = {
 		afterShot(match)
 	end,
 
+	-- Tlačítko Odejít: server hráče zvedne. Partii zruší onSeatChange po uvolnění sedadla.
+	leave = function(player: Player, _data: any)
+		if seatOf(player) then
+			TableService.leave(player)
+		end
+	end,
+
 	again = function(player: Player, _data: any)
 		local match = matchOf(player)
 		if not match or match.state.phase ~= "finished" then
