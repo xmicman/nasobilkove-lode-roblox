@@ -17,10 +17,10 @@
 
 ## 4. Zkouška
 - [x] 4.1 `lune run tests/run`, `rojo build -o build.rbxl` a `openspec validate --all --strict` bez chyb
-- [ ] 4.2 Studio, počítač: výstřely 49, 24 a 36 a výstřel počítače (rakety, bomby, pořadí dopadů, voda, výbuch, plameny, potopení, „Super-bomba!“), kamera po dopadu ještě 1 s zůstane na zasaženém moři, po prohře zůstane na vlastním moři, počítač nestřílí dřív než za 4 s
-- [ ] 4.3 Studio: odejít s hořící lodí soupeře a znovu si sednout, plameny hoří bez nového letu
-- [ ] 4.4 Device Simulator 667 × 375 v kompaktním i standardním pohledu: během letu 3D stůl, po dopadu zpět mřížka, Vystřelit je během efektu neaktivní, lehký stůl má jedno tlačítko „Vystřelit 24 / zasáhne 4 pole“ „Vyber políčko“ jen na tahu, během letu „Letí střela počítače…“ a „Střela letí…“, při čekání „Počítač míří…“
-- [ ] 4.5 Skutečný telefon: efekty se nesekají
+- [x] 4.2 Studio, počítač: výstřely 49, 24 a 36 a výstřel počítače (rakety, bomby, pořadí dopadů, voda, výbuch, plameny, potopení, „Super-bomba!“), kamera po dopadu ještě 1 s zůstane na zasaženém moři, po prohře zůstane na vlastním moři, počítač nestřílí dřív než za 4 s
+- [x] 4.3 Studio: odejít s hořící lodí soupeře a znovu si sednout, plameny hoří bez nového letu
+- [x] 4.4 Device Simulator 667 × 375 v kompaktním i standardním pohledu: během letu 3D stůl, po dopadu zpět mřížka, Vystřelit je během efektu neaktivní, lehký stůl má jedno tlačítko „Vystřelit 24 / zasáhne 4 pole“ „Vyber políčko“ jen na tahu, během letu „Letí střela počítače…“ a „Střela letí…“, při čekání „Počítač míří…“
+- [x] 4.5 Skutečný telefon: efekty se nesekají (ověřeno na iPhonu 17 Pro, slabší zařízení testuje uživatel zvlášť)
 
 ## Workflow follow-up
 - Archivovat až po `lehky-stul-bez-pocitani`, obě mění požadavek „Střídání tahů“.
