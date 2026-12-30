@@ -42,6 +42,7 @@ local MINE_COLOR = Color3.fromHex("ffd23f")
 local FOE_COLOR = Color3.fromHex("b48cff")
 
 export type Desk = "enemy" | "own"
+export type FogState = "on" | "clear" | "off"
 
 -- Hodnota nad palubou lodi: malý štítek, u zásahu s červeným podkladem.
 type DeckLabel = { part: BasePart, back: Frame, text: TextLabel, signature: string }
@@ -75,6 +76,8 @@ type Fields = {
 	lastWrecks: { { string } },
 	flames: { [string]: BasePart }, -- plameny na zasažených a nepotopených políčkách, klíč "deska:pr:pc"
 	animate: boolean, -- během efektu výstřelu se nový vrak potápí pomalu
+	fog: Folder?, -- mlha nad mořem soupeře při rozmísťování
+	fogState: FogState,
 	alive: boolean,
 }
 
@@ -187,6 +190,8 @@ function Board3D.new(tableModel: Model, side: number, theme: SeaTheme.Theme?): B
 		lastWrecks = {},
 		flames = {},
 		animate = false,
+		fog = nil,
+		fogState = "off",
 		alive = true,
 	}
 
@@ -666,6 +671,83 @@ function Board3D.pick(self: Board3D, screenPosition: Vector2): (number?, number?
 	return nil, nil, nil
 end
 
+-- Mlha nad mořem soupeře: 3 × 3 kopie Assets.mlha, aby zakryly celou desku.
+local FOG_SPOTS = { 2, 5.5, 9 } -- fyzické řádky a sloupce středů mráčků
+local FOG_WIDTH = 4.6 -- šířka jednoho mráčku v políčkách
+local FOG_COLOR = Color3.fromHex("eef4f7")
+
+local function buildFog(self: Board3D): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = "Mlha"
+	local source = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("mlha")
+	assert(source:IsA("Model"), "Assets.mlha není Model")
+	local turnIndex = 0
+	for _, pr in FOG_SPOTS do
+		for _, pc in FOG_SPOTS do
+			turnIndex += 1
+			local cloud = source:Clone()
+			for _, part in partsOf(cloud) do
+				quiet(part)
+				part.Color = FOG_COLOR
+				part.Material = Enum.Material.SmoothPlastic
+				part.Transparency = 0.08
+			end
+			cloud.WorldPivot = CFrame.new()
+			cloud:ScaleTo(STEP * FOG_WIDTH / cloud:GetExtentsSize().X)
+			-- Každý mráček trochu jinak natočený, ať mlha nevypadá jako vzor.
+			local at = self.pivot * spot(self.enemy, pr, pc, PLATE_TOP)
+			cloud:PivotTo(CFrame.new(at) * CFrame.Angles(0, turnIndex * 1.3, 0))
+			cloud.Parent = folder
+		end
+	end
+	folder.Parent = self.folder
+	return folder
+end
+
+-- Mlha: "on" zakryje moře soupeře, "clear" ji za FOG_CLEAR rozestoupí do stran, "off" ji hned schová.
+function Board3D.setFog(self: Board3D, state: FogState)
+	if not self.alive or state == self.fogState then
+		return
+	end
+	if state == "clear" and self.fogState ~= "on" then
+		state = "off"
+		if self.fogState == "off" then
+			return
+		end
+	end
+	self.fogState = state
+	local fog = self.fog
+	if state == "on" then
+		if fog then
+			fog:Destroy()
+		end
+		self.fog = buildFog(self)
+		return
+	end
+	self.fog = nil
+	if not fog then
+		return
+	end
+	if state == "off" then
+		fog:Destroy()
+		return
+	end
+	-- Rozestoupení: díly vlevo od středu desky odjedou doleva, vpravo doprava, a zprůhlední.
+	local center = self.pivot * spot(self.enemy, 5.5, 5.5, PLATE_TOP)
+	local right = self.pivot.RightVector
+	local info = TweenInfo.new(Config.FOG_CLEAR, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	for _, part in fog:GetDescendants() do
+		if part:IsA("BasePart") then
+			local side = if (part.Position - center):Dot(right) < 0 then -1 else 1
+			TweenService:Create(part, info, {
+				CFrame = part.CFrame + right * side * STEP * 7,
+				Transparency = 1,
+			}):Play()
+		end
+	end
+	Debris:AddItem(fog, Config.FOG_CLEAR + 0.1)
+end
+
 -- Políčka posledního výstřelu hráče (na moři soupeře) a soupeře (na vlastním moři), klíče "řádek,sloupec".
 function Board3D.setFresh(self: Board3D, mine: { [string]: boolean }, foe: { [string]: boolean })
 	if not self.alive then
@@ -680,6 +762,7 @@ function Board3D.destroy(self: Board3D)
 		return
 	end
 	self.alive = false
+	self.fog = nil
 	self.enemySea:destroy()
 	self.ownSea:destroy()
 	self.folder:Destroy()

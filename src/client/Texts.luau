@@ -10,6 +10,11 @@ local Texts = {
 	-- Přepínač pohledu na telefonu: popisek říká, kam se přepne.
 	VIEW_3D = "3D stůl",
 	VIEW_GRID = "Mřížka",
+	-- Přepínače: popisek říká, co platí teď.
+	SOUND_ON = "Zvuk: ano",
+	SOUND_OFF = "Zvuk: ne",
+	EFFECTS_ALL = "Efekty: vše",
+	EFFECTS_FEWER = "Efekty: méně",
 	-- Výzva, když ještě není zamířeno.
 	AIM_PROMPT = "Klepni na políčko v moři soupeře.",
 	AIM_PROMPT_MOUSE = "Klikni na políčko v moři soupeře.",

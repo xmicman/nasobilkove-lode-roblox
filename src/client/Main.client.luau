@@ -19,8 +19,10 @@ local BoardModel = require(script.Parent.BoardModel)
 local Board3D = require(script.Parent.Board3D)
 local BoardFlat = require(script.Parent.BoardFlat)
 local CameraController = require(script.Parent.CameraController)
+local EndBanner = require(script.Parent.EndBanner)
 local MatchPanel = require(script.Parent.MatchPanel)
 local ShotFx = require(script.Parent.ShotFx)
+local SoundFx = require(script.Parent.SoundFx)
 local Texts = require(script.Parent.Texts)
 
 local SIZE: number = Config.GRID_SIZE
@@ -41,6 +43,10 @@ local latest: any = nil
 -- Telefon: false kompaktní pohled s plochou mřížkou (výchozí), true hraní na 3D stole.
 -- Platí, dokud hráč hru nezavře, i po odchodu od stolu. Nikam se neukládá.
 local standardView = false
+-- Přepínače Zvuk a Efekty: platí stejně jako pohled, do zavření hry.
+local soundOn = true
+local fewerEffects = false -- méně efektů: bez letu, otřesu, záblesků, zrcadla a mlhy
+local sounds = SoundFx.new()
 
 stateEvent.OnClientEvent:Connect(function(payload: any)
 	latest = payload
@@ -125,6 +131,8 @@ local function start(tableId: string, side: number)
 	local deadline: number? = nil -- os.clock() konce rozmístění
 	-- Efekt výstřelu: do jeho konce je vidět stav před výstřelem a políčka se mění při dopadu.
 	local fx = ShotFx.new()
+	local banner = EndBanner.new()
+	local sawBattle = false -- souboj proběhl v tomto sezení: konec partie se ukáže s animací
 	type Effect = { by: string, number: number, started: number, text: string? }
 	local effect: Effect? = nil
 	local effectGeneration = 0
@@ -250,7 +258,7 @@ local function start(tableId: string, side: number)
 			end
 			return Texts.YOUR_TURN
 		elseif p == "finished" then
-			return `{if payload.won then Texts.WON else Texts.LOST} {Texts.shotCount(#payload.shots, #payload.foeShots)}`
+			return ""
 		end
 		return if touch then Texts.AIM_PROMPT else Texts.AIM_PROMPT_MOUSE
 	end
@@ -386,6 +394,28 @@ local function start(tableId: string, side: number)
 		-- Kamera až po rozvržení panelu: vlastní moře při rozmísťování a když střílí soupeř,
 		-- jinak moře soupeře, vždy ve volné části obrazovky.
 		-- Během efektu kamera ukazuje moře, kam se střílí.
+		-- Velký nápis s výsledkem, až je konec partie vidět (po dopadu posledního výstřelu).
+		if p == "finished" and effect == nil then
+			if not banner.visible then
+				local won = payload.won == true
+				banner:show(
+					won,
+					if won then Texts.WON else Texts.LOST,
+					Texts.shotCount(#allShots, #allFoeShots),
+					sawBattle and not fewerEffects
+				)
+			end
+		else
+			banner:hide()
+		end
+		local free = flat:freeRect()
+		banner:place(free)
+		-- Kamera ukáže moře pod nápisem, ať ho nezakryje.
+		local share = banner:share()
+		if share > 0 then
+			free = { x0 = free.x0, y0 = math.min(free.y0 + share, free.y1 - 0.1), x1 = free.x1, y1 = free.y1 }
+		end
+
 		local e = effect
 		local h = hold
 		local ownView = if e
@@ -393,7 +423,7 @@ local function start(tableId: string, side: number)
 			elseif h and os.clock() < h.untilTime then h.own
 			-- Po prohře zůstane vlastní moře s poslední potopenou lodí, po výhře moře soupeře.
 			else p == "placing" or (p == "battle" and not myTurn()) or (p == "finished" and payload.won == false)
-		CameraController.sit(model, side, if ownView then "own" else "enemy", flat:freeRect())
+		CameraController.sit(model, side, if ownView then "own" else "enemy", free)
 	end
 
 	-- Zpráva k události ze serveru.
@@ -411,9 +441,8 @@ local function start(tableId: string, side: number)
 				return nil
 			end
 			local text = Texts.shot(event.by == "you", shot.number, SIZE, #shot.hit, #shot.sunk, shot.superBomb == true)
-			if payload.phase == "finished" then
-				text ..= "\n" .. prompt()
-			elseif event.by == "foe" and payload.yourTurn then
+			-- Výsledek partie ukazuje velký nápis (EndBanner), zpráva říká jen, co výstřel udělal.
+			if payload.phase ~= "finished" and event.by == "foe" and payload.yourTurn then
 				text ..= " " .. Texts.NOW_YOU
 			end
 			return text
@@ -447,10 +476,42 @@ local function start(tableId: string, side: number)
 	end
 
 	-- Efekt výstřelu: střely, dopady a postupné odkrývání políček podle ShotTimeline.
+	-- Znělka na konci partie, až je výsledek vidět.
+	local function endingSound()
+		if payload and payload.phase == "finished" then
+			sounds:play(if payload.won then "win" else "lose")
+		end
+	end
+
 	local function startEffect(by: string, shot: any, text: string?)
 		finishEffect()
 		effectGeneration += 1
 		local generation = effectGeneration
+		local function later(seconds: number, fn: () -> ())
+			task.delay(seconds, function()
+				if alive and effectGeneration == generation then
+					fn()
+				end
+			end)
+		end
+		-- Zvuky výstřelu v časech dopadů. Při méně efektech všechny hned.
+		for _, cue in ShotTimeline.sounds(shot, fewerEffects) do
+			if cue.at <= 0 then
+				sounds:play(cue.sound)
+			else
+				later(cue.at, function()
+					sounds:play(cue.sound)
+				end)
+			end
+		end
+		if fewerEffects then
+			-- Méně efektů: nic neletí, výsledek i zpráva hned. Kamera chvíli zůstane na zasaženém moři.
+			message = text
+			hold = { own = by == "foe", untilTime = os.clock() + Config.CAMERA_HOLD }
+			endingSound()
+			later(Config.CAMERA_HOLD + 0.01, render)
+			return
+		end
 		hold = nil
 		message = nil
 		effect = { by = by, number = shot.number, started = os.clock(), text = text }
@@ -463,13 +524,6 @@ local function start(tableId: string, side: number)
 			launch = board3d:launchPoint(by == "you"),
 			center = board3d:cellPosition(desk, 5.5, 5.5),
 		})
-		local function later(seconds: number, fn: () -> ())
-			task.delay(seconds, function()
-				if alive and effectGeneration == generation then
-					fn()
-				end
-			end)
-		end
 		for _, impact in ShotTimeline.impacts(shot.number) do
 			later(impact.at + 0.01, render)
 		end
@@ -477,15 +531,33 @@ local function start(tableId: string, side: number)
 			finishEffect()
 			-- Kamera ještě chvíli ukazuje, kam střely dopadly, pak se přesune.
 			hold = { own = by == "foe", untilTime = os.clock() + Config.CAMERA_HOLD }
+			endingSound()
 			render()
 			later(Config.CAMERA_HOLD + 0.01, render)
 		end)
+	end
+
+	-- Mlha nad mořem soupeře: při rozmísťování, na začátku souboje se rozestoupí. Při méně efektech není.
+	local function syncFog(event: any?)
+		local p = phase()
+		if fewerEffects then
+			board3d:setFog("off")
+		elseif p == "placing" then
+			board3d:setFog("on")
+		elseif type(event) == "table" and event.kind == "start" then
+			board3d:setFog("clear")
+		else
+			board3d:setFog("off")
+		end
 	end
 
 	local function apply(newPayload: any)
 		local before = phase()
 		payload = newPayload
 		local p = phase()
+		if p == "battle" then
+			sawBattle = true
+		end
 		if p ~= before then
 			-- Nová fáze: míření, rozepsané číslo a stará zpráva neplatí.
 			BoardModel.clear(aim)
@@ -515,7 +587,13 @@ local function start(tableId: string, side: number)
 				BoardModel.clear(aim)
 				typed = ""
 			end
+			if event.kind == "start" then
+				sounds:play("horn")
+			elseif event.kind == "error" then
+				sounds:play("nope")
+			end
 		end
+		syncFog(event)
 		render()
 	end
 
@@ -531,6 +609,7 @@ local function start(tableId: string, side: number)
 			return
 		end
 		if BoardModel.tap(aim, row, col) then
+			sounds:play("tap")
 			message = nil
 			typed = ""
 			render()
@@ -539,6 +618,7 @@ local function start(tableId: string, side: number)
 
 	local function placeAt(row: number, col: number)
 		if phase() == "placing" and not payload.ready then
+			sounds:play("tap")
 			send("place", { row = row, col = col, vertical = vertical })
 		end
 	end
@@ -570,6 +650,8 @@ local function start(tableId: string, side: number)
 			local row, col = aim.row, aim.col
 			if row and col and not aim.fired[row * col] then
 				send("fire", { number = row * col })
+			elseif row and col then
+				sounds:play("nope")
 			end
 			return
 		end
@@ -582,6 +664,7 @@ local function start(tableId: string, side: number)
 		-- Míří na políčko a číslo nesedí: nic se neposílá, tah zůstává.
 		if row and col and n ~= row * col then
 			message = Texts.WRONG_ANSWER
+			sounds:play("nope")
 			render()
 			return
 		end
@@ -608,8 +691,24 @@ local function start(tableId: string, side: number)
 			flat:setView(standardView)
 			render()
 		end,
+		onSound = function()
+			soundOn = not soundOn
+			sounds:setEnabled(soundOn)
+			flat:setToggles(soundOn, fewerEffects)
+		end,
+		onEffects = function()
+			fewerEffects = not fewerEffects
+			flat:setToggles(soundOn, fewerEffects)
+			-- Běžící efekt se dokončí hned, mlha zmizí nebo se vrátí.
+			if fewerEffects then
+				finishEffect()
+			end
+			syncFog(nil)
+			render()
+		end,
 	})
 	flat:setView(standardView)
+	flat:setToggles(soundOn, fewerEffects)
 	panel = MatchPanel.new(flat, {
 		onStart = function()
 			if phase() == "idle" and payload.canStart then
@@ -720,6 +819,7 @@ local function start(tableId: string, side: number)
 			effectGeneration += 1
 			effect = nil
 			fx:destroy()
+			banner:destroy()
 			CameraController.stand()
 		end,
 	}

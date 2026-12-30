@@ -170,5 +170,19 @@
       {"cislo": 90, "rada": 6, "ano": false}
     ],
     "odmena": [{"splnenychDnu": 1, "mince": 100}, {"splnenychDnu": 6, "mince": 100}, {"splnenychDnu": 7, "mince": 400}, {"splnenychDnu": 14, "mince": 400}]
+  },
+  "efekty": {
+    "popis": "Zvuky výstřelu [zvuk, čas]. mene = nastavení Méně efektů.",
+    "zvuky": [
+      {"cislo": 24, "zasah": [[4, 6]], "potopeno": 0, "superBomba": true, "mene": false,
+       "ocekavano": [["launch_big", 0], ["fanfare", 1.0], ["splash_big", 1.0], ["boom_big", 1.2], ["splash_big", 1.4], ["splash_big", 1.6]]},
+      {"cislo": 28, "zasah": [[4, 7]], "potopeno": 1, "superBomba": false, "mene": false,
+       "ocekavano": [["launch", 0], ["boom", 1.0], ["splash", 1.4], ["sink", 1.4]]},
+      {"cislo": 24, "zasah": [[4, 6]], "potopeno": 0, "superBomba": true, "mene": true,
+       "ocekavano": [["fanfare", 0], ["splash_big", 0], ["boom_big", 0], ["splash_big", 0], ["splash_big", 0]]},
+      {"cislo": 49, "zasah": [], "potopeno": 0, "superBomba": false, "mene": false,
+       "ocekavano": [["launch", 0], ["splash", 1.0]]}
+    ],
+    "najednouStejnych": [{"hraje": 0, "smi": true}, {"hraje": 1, "smi": true}, {"hraje": 2, "smi": false}]
   }
 }

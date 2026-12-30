@@ -71,6 +71,28 @@ return table.freeze({
 	SINK_SECONDS = 1, -- potopení: loď se nakloní a klesne do polohy vraku
 	SUPER_BOMB_SECONDS = 1, -- jak dlouho je nad stolem nápis „Super-bomba!“
 	MISSILE_SIZE = 1, -- délka střely jako díl políčka
+	DIAGONAL_FLASH = 0.3, -- záblesk políčka na úhlopříčce při dopadu
+	CONFETTI_SECONDS = 3, -- jak dlouho po výhře padají konfety
+	FOG_CLEAR = 1.2, -- za jak dlouho se mlha na začátku souboje rozestoupí
+	-- Zvuky (SoundFx na klientovi). Prázdné id = zvuk se přeskočí, dokud se nenahraje vlastní.
+	-- speed je PlaybackSpeed: nižší zní hlouběji (super-bomba se zástupnými zvuky).
+	SOUND_MAX_SAME = 2, -- kolik stejných zvuků smí hrát najednou
+	SOUND_VOLUME = 0.6,
+	SOUNDS = {
+		launch = { id = "", speed = 1 }, -- odpal rakety
+		launch_big = { id = "", speed = 1 }, -- odpal super-bomby
+		splash = { id = "rbxasset://sounds/impact_water.mp3", speed = 1 }, -- dopad rakety do vody
+		splash_big = { id = "rbxasset://sounds/impact_water.mp3", speed = 0.8 }, -- dopad super-bomby do vody
+		boom = { id = "rbxasset://sounds/impact_explosion_03.mp3", speed = 1 }, -- zásah raketou
+		boom_big = { id = "rbxasset://sounds/impact_explosion_03.mp3", speed = 0.8 }, -- zásah super-bombou
+		sink = { id = "", speed = 1 }, -- potopení lodi
+		fanfare = { id = "", speed = 1 }, -- nápis „Super-bomba!“
+		tap = { id = "", speed = 1 }, -- klepnutí na políčko
+		nope = { id = "", speed = 1 }, -- neplatný výstřel, neutrální tón
+		horn = { id = "", speed = 1 }, -- začátek souboje
+		win = { id = "", speed = 1 }, -- výhra
+		lose = { id = "", speed = 1 }, -- prohra, klidná znělka
+	},
 	-- tapToFire: střílí se klepnutím bez klávesnice, svítí stejná čísla a dosah čísla.
 	TABLES = {
 		{ id = "lehky", name = "Lehký stůl", coins = 1, showNumbers = true, showSum = true, tapToFire = true },

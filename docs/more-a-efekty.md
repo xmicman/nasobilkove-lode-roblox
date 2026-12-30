@@ -8,7 +8,6 @@ Podklad pro změny `strely-a-dopady` a `zrcadlo-mlha-zvuky`. Doplňuje `docs/zad
 | 0,0 s | server vyhodnotí výstřel a oběma pošle výsledek, z kraje stolu střílejícího vyletí střely |
 | 0,0 až 1,0 s | let obloukem přes stůl, za střelou stopa kouře |
 | 1,0 s | dopad na políčka nad zrcadlem, tedy a × b, kde a je nejvýš b |
-| 1,2 až 1,6 s | přes mřížku od [1,1] do [10,10] přeběhne světlá čára zrcadla |
 | 1,4 až 1,9 s | dopad na zrcadlová políčka b × a |
 | nejpozději 2,2 s | hladina ukáže konečný stav, zpráva s výsledkem |
 
@@ -60,4 +59,4 @@ Každý zvuk hraje přesně v okamžiku efektu, ke kterému patří (časy z `Sh
 
 ## Rozdělení
 1. `strely-a-dopady`: rakety, bomby, voda, výbuch, plameny, potopení, časování a prodleva počítače
-2. `zrcadlo-mlha-zvuky`: zrcadlo, mlha, zvuky a „Méně efektů“
+2. `zrcadlo-mlha-zvuky`: záblesk na úhlopříčce, mlha, zvuky a „Méně efektů“. Světlou čáru zrcadla přes mřížku jsme po zkoušce zamítli: problikne a dítě nestihne pochopit, proč tam je. Let raket stačí.

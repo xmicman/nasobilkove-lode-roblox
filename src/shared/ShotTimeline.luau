@@ -49,4 +49,48 @@ function ShotTimeline.ends(n: number): number
 	return math.min(last + Config.SHOT_SETTLE, Config.SHOT_END)
 end
 
+export type SoundCue = { sound: string, at: number }
+type ShotLike = { number: number, hit: { string }, sunk: { any }, superBomb: boolean? }
+
+-- Zvuky výstřelu s časy: odpal, dopad každého políčka (výbuch nebo voda), fanfára super-bomby
+-- s prvním dopadem a potopení s posledním. Při reduced (méně efektů) bez odpalu, vše hned.
+function ShotTimeline.sounds(shot: ShotLike, reduced: boolean): { SoundCue }
+	local big = shot.superBomb == true
+	local hit: { [string]: boolean } = {}
+	for _, cell in shot.hit do
+		hit[cell] = true
+	end
+	local out: { SoundCue } = {}
+	local function at(t: number): number
+		return if reduced then 0 else t
+	end
+	if not reduced then
+		table.insert(out, { sound = if big then "launch_big" else "launch", at = 0 })
+	end
+	local impacts = ShotTimeline.impacts(shot.number)
+	for i, impact in impacts do
+		if i == 1 and big then
+			table.insert(out, { sound = "fanfare", at = at(impact.at) })
+		end
+		local kind = if hit[impact.cell] then "boom" else "splash"
+		table.insert(out, { sound = if big then kind .. "_big" else kind, at = at(impact.at) })
+	end
+	local last = impacts[#impacts]
+	if last and #shot.sunk > 0 then
+		table.insert(out, { sound = "sink", at = at(last.at) })
+	end
+	-- Stabilní řazení podle času (table.sort stabilní není).
+	local order: { [SoundCue]: number } = {}
+	for i, cue in out do
+		order[cue] = i
+	end
+	table.sort(out, function(x: SoundCue, y: SoundCue): boolean
+		if x.at ~= y.at then
+			return x.at < y.at
+		end
+		return order[x] < order[y]
+	end)
+	return out
+end
+
 return ShotTimeline

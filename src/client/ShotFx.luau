@@ -35,6 +35,7 @@ type Fields = {
 	flying: { Flying },
 	loop: RBXScriptConnection?,
 	generation: number,
+	extras: { Instance }, -- záblesky na úhlopříčce, ruší je cancel
 }
 
 local ShotFx = {}
@@ -99,6 +100,7 @@ function ShotFx.new(): ShotFx
 		flying = {},
 		loop = nil,
 		generation = 0,
+		extras = {},
 	}
 	return setmetatable(self, ShotFx)
 end
@@ -261,6 +263,31 @@ local function superBombLabel(self: ShotFx, at: Vector3)
 	Debris:AddItem(holder, Config.SUPER_BOMB_SECONDS)
 end
 
+local FLASH_COLOR = Color3.fromHex("fff7d6")
+
+-- Záblesk políčka na úhlopříčce: bílý čtverec a světlo, které rychle zhasnou.
+local function diagonalFlash(self: ShotFx, at: Vector3)
+	local square = Instance.new("Part")
+	square.Name = "Zablesk"
+	square.Material = Enum.Material.Neon
+	square.Color = FLASH_COLOR
+	square.Transparency = 0.1
+	quiet(square)
+	square.Size = Vector3.new(STEP * 0.9, 0.02, STEP * 0.9)
+	square.CFrame = CFrame.new(at + Vector3.new(0, 0.04, 0))
+	local light = Instance.new("PointLight")
+	light.Color = FLASH_COLOR
+	light.Brightness = 3
+	light.Range = STEP * 3
+	light.Parent = square
+	square.Parent = self.folder
+	table.insert(self.extras, square)
+	local fade = TweenInfo.new(Config.DIAGONAL_FLASH, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(square, fade, { Transparency = 1 }):Play()
+	TweenService:Create(light, fade, { Brightness = 0 }):Play()
+	Debris:AddItem(square, Config.DIAGONAL_FLASH + 0.05)
+end
+
 -- Přehraje výstřel číslem n. hit: políčka "řádek,sloupec", kde je zásah.
 function ShotFx.play(self: ShotFx, n: number, hit: { string }, target: Target)
 	self:cancel()
@@ -293,6 +320,9 @@ function ShotFx.play(self: ShotFx, n: number, hit: { string }, target: Target)
 			else
 				splash(self, to)
 			end
+			if row == col then
+				diagonalFlash(self, to)
+			end
 			if bomb and i == 1 then
 				superBombLabel(self, target.center)
 			end
@@ -312,6 +342,10 @@ function ShotFx.cancel(self: ShotFx)
 		f.model:Destroy()
 	end
 	table.clear(self.flying)
+	for _, item in self.extras do
+		item:Destroy()
+	end
+	table.clear(self.extras)
 	if self.loop then
 		self.loop:Disconnect()
 		self.loop = nil

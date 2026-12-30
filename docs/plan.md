@@ -12,7 +12,7 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 4a | `prepinac-pohledu-na-telefonu` | na telefonu přepnout mezi plochou mřížkou a hraním na 3D stole | hotovo |
 | 5 | `lehky-stul-bez-pocitani` | dítě klepne a vystřelí, svítí všechna stejná čísla | hotovo |
 | 6 | `strely-a-dopady` | rakety, bomby, voda, výbuch, potopení | hotovo |
-| 7 | `zrcadlo-mlha-zvuky` | zrcadlo, mlha, zvuky, méně efektů | podklad v `more-a-efekty.md` |
+| 7 | `zrcadlo-mlha-zvuky` | záblesk úhlopříčky, mlha, zvuky, méně efektů, nápis na konci partie | hotovo |
 | 8 | `hra-ve-dvou` | partie dvou hráčů, odchod soupeře, odveta | |
 | 9 | `ukladani-a-odmeny` | mince, album, objevy, denní úkol přežijí odpojení | |
 | 10 | `lobby` | víc stolů, stany, molo, maják | |
@@ -20,4 +20,4 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.
 
-Další změnu založíš třeba příkazem `/openspec-propose zrcadlo-mlha-zvuky podle docs/more-a-efekty.md`.
+Další na řadě je `hra-ve-dvou`. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.

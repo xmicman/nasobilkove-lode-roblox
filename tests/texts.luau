@@ -38,4 +38,8 @@ return function(expect: (string, any, any) -> ())
 	expect("let střely počítače", Texts.FOE_FLYING, "Letí střela počítače…")
 	expect("přepnout na 3D stůl", Texts.VIEW_3D, "3D stůl")
 	expect("přepnout na mřížku", Texts.VIEW_GRID, "Mřížka")
+	expect("zvuk zapnutý", Texts.SOUND_ON, "Zvuk: ano")
+	expect("zvuk vypnutý", Texts.SOUND_OFF, "Zvuk: ne")
+	expect("všechny efekty", Texts.EFFECTS_ALL, "Efekty: vše")
+	expect("méně efektů", Texts.EFFECTS_FEWER, "Efekty: méně")
 end

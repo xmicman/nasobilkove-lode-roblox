@@ -54,6 +54,7 @@ local BACKDROP_BLEED = 200 -- telefon: o kolik pozadí přesahuje okraj ScreenGu
 local JUMP_ZONE = 96 -- telefon: výška pruhu dole, do kterého zasahuje tlačítko pro skok
 local VIEW_W = 110 -- telefon: šířka přepínače pohledu nahoře v panelu
 local VIEW_H = 36 -- telefon: výška přepínače pohledu
+local TOGGLE_W = 130 -- největší šířka přepínače Zvuk a Efekty
 local TEXT_MAX = 18 -- největší písmo čísla v políčku, se zesvětlením roste
 local TEXT_GROW = 3 -- o kolik bodů roste písmo s každým stupněm zesvětlení
 
@@ -64,6 +65,8 @@ export type Callbacks = {
 	onFlip: (flip: boolean) -> (),
 	onLeave: () -> (),
 	onView: () -> (), -- přepínač pohledu na telefonu
+	onSound: () -> (), -- přepínač Zvuk
+	onEffects: () -> (), -- přepínač Efekty (všechny / méně)
 }
 
 type Cell = {
@@ -108,6 +111,8 @@ type Fields = {
 	free: { x0: number, y0: number, x1: number, y1: number }, -- volná plocha v bodech ScreenGui
 	leave: TextButton,
 	viewButton: TextButton, -- telefon: přepnutí mezi plochou mřížkou a 3D stolem
+	soundButton: TextButton, -- přepínač Zvuk
+	effectsButton: TextButton, -- přepínač Efekty
 	backdrop: Frame, -- telefon: pevné pozadí pod panelem, ať pod ním neprosvítá stůl
 	levelLabel: TextLabel, -- obtížnost stolu vedle Odejít
 	confirm: Frame, -- otázka „Opravdu odejít?“ přes celou obrazovku
@@ -326,6 +331,8 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		free = { x0 = 0, y0 = 0, x1 = 1, y1 = 1 },
 		leave = nil :: any,
 		viewButton = nil :: any,
+		soundButton = nil :: any,
+		effectsButton = nil :: any,
 		backdrop = nil :: any,
 		levelLabel = nil :: any,
 		confirm = nil :: any,
@@ -603,6 +610,31 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	viewButton.Parent = gui
 	self.viewButton = viewButton
 
+	-- Přepínače Zvuk a Efekty: na počítači vedle Odejít, na telefonu vedle přepínače pohledu.
+	local function toggle(name: string, text: string): TextButton
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.BackgroundColor3 = SLAB
+		b.BorderSizePixel = 0
+		b.AutoButtonColor = true
+		b.Font = FONT_TEXT
+		b.TextColor3 = INK
+		b.TextScaled = true
+		b.Text = text
+		corner(b, UDim.new(0, 12))
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0, 6)
+		pad.PaddingBottom = UDim.new(0, 6)
+		pad.PaddingLeft = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 8)
+		pad.Parent = b
+		sizeLimit(b, 18, 9)
+		b.Parent = gui
+		return b
+	end
+	self.soundButton = toggle("Sound", Texts.SOUND_ON)
+	self.effectsButton = toggle("Effects", Texts.EFFECTS_ALL)
+
 	local levelLabel = Instance.new("TextLabel")
 	levelLabel.Name = "Level"
 	-- Jen popisek bez rámečku, aby nevypadal jako tlačítko.
@@ -687,6 +719,18 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	local yes = confirmButton("Yes", Texts.LEAVE_YES, SLAB, INK, true)
 	local no = confirmButton("No", Texts.LEAVE_NO, GREEN, WHITE, false)
 
+	table.insert(
+		self.connections,
+		self.soundButton.Activated:Connect(function()
+			callbacks.onSound()
+		end)
+	)
+	table.insert(
+		self.connections,
+		self.effectsButton.Activated:Connect(function()
+			callbacks.onEffects()
+		end)
+	)
 	table.insert(
 		self.connections,
 		viewButton.Activated:Connect(function()
@@ -873,6 +917,12 @@ function BoardFlat._layout(self: BoardFlat)
 		self.viewButton.Visible = true
 		self.viewButton.Position = UDim2.fromOffset(pp.X.Offset + ps.X.Offset - VIEW_W, pp.Y.Offset)
 		self.viewButton.Size = UDim2.fromOffset(VIEW_W, VIEW_H)
+		-- Zvuk a Efekty vlevo od přepínače pohledu, ve stejné řadě.
+		local toggleW = math.min(TOGGLE_W, (ps.X.Offset - VIEW_W - 2 * GAP) / 2)
+		self.soundButton.Position = UDim2.fromOffset(pp.X.Offset, pp.Y.Offset)
+		self.soundButton.Size = UDim2.fromOffset(toggleW, VIEW_H)
+		self.effectsButton.Position = UDim2.fromOffset(pp.X.Offset + toggleW + GAP, pp.Y.Offset)
+		self.effectsButton.Size = UDim2.fromOffset(toggleW, VIEW_H)
 		panelH -= VIEW_H + GAP
 		self.panel.Position = UDim2.fromOffset(pp.X.Offset, pp.Y.Offset + VIEW_H + GAP)
 		self.panel.Size = UDim2.fromOffset(ps.X.Offset, panelH)
@@ -904,6 +954,11 @@ function BoardFlat._layout(self: BoardFlat)
 		self.leave.Position = UDim2.fromOffset(DESKTOP_MARGIN, top + 8)
 		self.leave.Size = UDim2.fromOffset(150, 50)
 		self:_placeLevel(DESKTOP_MARGIN + 150 + GAP, top + 8, 200, 50, false)
+		local tx = DESKTOP_MARGIN + 150 + GAP + 200 + GAP
+		self.soundButton.Position = UDim2.fromOffset(tx, top + 13)
+		self.soundButton.Size = UDim2.fromOffset(TOGGLE_W, 40)
+		self.effectsButton.Position = UDim2.fromOffset(tx + TOGGLE_W + GAP, top + 13)
+		self.effectsButton.Size = UDim2.fromOffset(TOGGLE_W, 40)
 		-- Volno nad nejvyšším možným panelem (dva příklady, zpráva a dva výstřely), ať se kamera nehýbe při míření.
 		local reserve = 2 * self.eqHeight + 4 * GAP + self.infoMax
 		self.free = { x0 = 0, y0 = top + 58, x1 = w, y1 = top + h - DESKTOP_MARGIN - reserve - GAP }
@@ -938,6 +993,12 @@ end
 -- Popisek přepínače: ve standardním pohledu nabízí mřížku, v kompaktním 3D stůl.
 function BoardFlat.setView(self: BoardFlat, standard: boolean)
 	self.viewButton.Text = if standard then Texts.VIEW_GRID else Texts.VIEW_3D
+end
+
+-- Popisky přepínačů říkají, co platí teď.
+function BoardFlat.setToggles(self: BoardFlat, soundOn: boolean, fewerEffects: boolean)
+	self.soundButton.Text = if soundOn then Texts.SOUND_ON else Texts.SOUND_OFF
+	self.effectsButton.Text = if fewerEffects then Texts.EFFECTS_FEWER else Texts.EFFECTS_ALL
 end
 
 function BoardFlat.setPhone(self: BoardFlat, isPhone: boolean)

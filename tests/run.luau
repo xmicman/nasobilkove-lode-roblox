@@ -152,6 +152,43 @@ for _, o in data.denniUkol.odmena do
 end
 expect("tři stoly", #Config.TABLES, 3)
 
+-- Efekty: zvuky výstřelu a nejvýš dva stejné zvuky najednou
+local ShotTimeline = require("../src/shared/ShotTimeline")
+local SoundPlan = require("../src/shared/SoundPlan")
+local function fmt(t: number): string
+	return string.format("%.1f", t)
+end
+for _, z in data.efekty.zvuky do
+	local hit = {}
+	for _, cell in z.zasah do
+		table.insert(hit, `{cell[1]},{cell[2]}`)
+	end
+	local sunk = {}
+	for _ = 1, z.potopeno do
+		table.insert(sunk, hit)
+	end
+	local got = {}
+	for _, cue in ShotTimeline.sounds({ number = z.cislo, hit = hit, sunk = sunk, superBomb = z.superBomba }, z.mene) do
+		table.insert(got, `{cue.sound}@{fmt(cue.at)}`)
+	end
+	local want = {}
+	for _, e in z.ocekavano do
+		table.insert(want, `{e[1]}@{fmt(e[2])}`)
+	end
+	expect(`zvuky {z.cislo}{if z.mene then " (méně efektů)" else ""}`, got, want)
+end
+for _, c in data.efekty.najednouStejnych do
+	expect(`zvuk smí hrát, když hrají {c.hraje}`, SoundPlan.allow(c.hraje), c.smi)
+end
+for key in Config.SOUNDS do
+	expect(`zvuk {key} má speed`, type((Config.SOUNDS :: any)[key].speed), "number")
+end
+-- Zvuky se doplňují postupně: has odpovídá tomu, jestli je id vyplněné.
+for key, entry in Config.SOUNDS :: any do
+	expect(`zvuk {key} se přehraje jen s id`, SoundPlan.has(key), entry.id ~= "")
+end
+expect("neznámý zvuk", SoundPlan.has("nic"), false)
+
 -- Míření na mřížce
 require("./board")(expect)
 require("./placement")(expect)
