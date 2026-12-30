@@ -114,11 +114,15 @@ Po konci partie hráč SHALL vidět, kdo vyhrál, zbylé lodě soupeře a počet
 - **THEN** hráč uvidí nezasažené lodě počítače a tlačítka Hrát znovu a Odejít
 
 ### Requirement: Zrušení partie
-Když hráč vstane od stolu, jeho postava se obnoví nebo se odpojí, server SHALL partii zrušit a stůl uvolnit. Zrušená partie MUST NOT pokračovat ani dát nikomu výhru.
+Když hráč potvrdí odchod od stolu, jeho postava se obnoví nebo se odpojí, server SHALL partii zrušit a stůl uvolnit. Zrušená partie MUST NOT pokračovat ani dát nikomu výhru.
 
 #### Scenario: Odchod uprostřed souboje
-- **WHEN** hráč během souboje vyskočí ze židle
+- **WHEN** hráč během souboje klepne na Odejít a odchod potvrdí
 - **THEN** partie skončí bez vítěze a po novém usednutí hráč znovu vidí Hrát s počítačem
+
+#### Scenario: Obnovení postavy uprostřed rozmísťování
+- **WHEN** se hráči během rozmísťování obnoví postava
+- **THEN** partie skončí bez vítěze a stůl je volný
 
 ### Requirement: Klient vidí jen svůj pohled
 Server SHALL posílat klientovi jen pohled jeho hráče. Polohu nezasažených lodí počítače MUST klient dostat až po konci partie.

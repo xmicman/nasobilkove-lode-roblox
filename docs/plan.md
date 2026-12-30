@@ -7,7 +7,7 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 0 | základ | pravidla a odměny procházejí testy | hotovo |
 | 1 | `stul-a-mrizka` | sednout si, vidět mřížku a mířit na počítači i telefonu | hotovo |
 | 2 | `partie-s-pocitacem` | celá partie proti počítači | hotovo |
-| 3 | `odchod-jen-tlacitkem` | skok nezvedne od stolu, Odejít se během partie zeptá | připraveno |
+| 3 | `odchod-jen-tlacitkem` | skok nezvedne od stolu, Odejít se během partie zeptá | hotovo |
 | 4 | `more-misto-bublin` | vodní mřížka místo bublin, radar na těžkém stole, vraky | připraveno |
 | 5 | `lehky-stul-bez-pocitani` | dítě klepne a vystřelí, svítí všechna stejná čísla | připraveno |
 | 6 | `strely-a-dopady` | rakety, bomby, voda, výbuch, potopení | podklad v `more-a-efekty.md` |
