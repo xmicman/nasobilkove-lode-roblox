@@ -10,7 +10,9 @@
 -- Strana 2 sedí u -Z a vidí stůl otočeně, moře soupeře je deska 2 a fyzické = (10 - řádek, 10 - sloupec).
 -- Mřížka s čísly tak u obou stran leží na indexech 0 až 10, uprostřed desky.
 -- Vlastní deska se převádí stejně, jen leží na druhé desce.
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -30,6 +32,10 @@ local DECK: number = Config.SHIP_DECK * STEP -- výška paluby lodi nad jejím d
 local DECK_LABEL_Y: number = PLATE_TOP + MARKER_LIFT + DECK + 0.01 -- hodnota nad palubou
 local DECK_LABEL_SIZE = 0.62 -- strana štítku nad palubou jako díl políčka
 local DECK_PIXELS = 100 -- body SurfaceGui na stud u štítku nad palubou
+
+-- Plameny na zasaženém políčku a kouř potápějící se lodi (vestavěné textury Robloxu).
+local FIRE_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
+local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 
 -- Barvy posledních výstřelů jako ve výpisu: hráč žlutě, soupeř fialově.
 local MINE_COLOR = Color3.fromHex("ffd23f")
@@ -67,6 +73,8 @@ type Fields = {
 	foeCells: { [string]: boolean }, -- fyzická políčka "pr:pc" pod zbylými loděmi soupeře
 	lastState: BoardModel.State?, -- poslední stav z render, kvůli renderFoeShips
 	lastWrecks: { { string } },
+	flames: { [string]: BasePart }, -- plameny na zasažených a nepotopených políčkách, klíč "deska:pr:pc"
+	animate: boolean, -- během efektu výstřelu se nový vrak potápí pomalu
 	alive: boolean,
 }
 
@@ -177,6 +185,8 @@ function Board3D.new(tableModel: Model, side: number, theme: SeaTheme.Theme?): B
 		foeCells = {},
 		lastState = nil,
 		lastWrecks = {},
+		flames = {},
+		animate = false,
 		alive = true,
 	}
 
@@ -225,6 +235,63 @@ function Board3D.setTheme(self: Board3D, theme: SeaTheme.Theme)
 	for _, entry in self.deckLabels do
 		entry.signature = "" -- barvy štítků se překreslí při dalším vykreslení
 	end
+end
+
+-- Vrak klesne a nakloní se kolem své délky (osa X modelu).
+local function wreckPose(ship: Ship): CFrame
+	return ship.base * CFrame.new(0, -Config.WRECK_SINK, 0) * CFrame.Angles(math.rad(Config.WRECK_TILT), 0, 0)
+end
+
+-- Kouř nad bodem: krátce hustý, pak sám zmizí.
+local function smoke(self: Board3D, at: Vector3, seconds: number)
+	local holder = Instance.new("Part")
+	holder.Name = "Kour"
+	holder.Size = Vector3.new(0.1, 0.1, 0.1)
+	holder.Transparency = 1
+	quiet(holder)
+	holder.Position = at
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = SMOKE_TEXTURE
+	emitter.Color = ColorSequence.new(Color3.fromRGB(70, 70, 75), Color3.fromRGB(150, 150, 155))
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0.9) })
+	emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	emitter.Lifetime = NumberRange.new(1, 1.6)
+	emitter.Speed = NumberRange.new(0.6, 1.2)
+	emitter.SpreadAngle = Vector2.new(15, 15)
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Rate = 18
+	emitter.Parent = holder
+	holder.Parent = self.folder
+	task.delay(seconds, function()
+		emitter.Enabled = false
+	end)
+	Debris:AddItem(holder, seconds + 2)
+end
+
+-- Potopení během efektu: loď za SINK_SECONDS ztmavne, nakloní se, klesne a kouří.
+local function sinkSlowly(self: Board3D, ship: Ship)
+	local progress = Instance.new("NumberValue")
+	local function apply(a: number)
+		if not ship.model.Parent then
+			return
+		end
+		for part, color in ship.colors do
+			part.Color = color:Lerp(color:Lerp(Color3.new(0, 0, 0), 1 - Config.SUNK_SHADE), a)
+		end
+		ship.model:PivotTo(ship.base:Lerp(wreckPose(ship), a))
+	end
+	progress.Changed:Connect(apply)
+	local tween = TweenService:Create(
+		progress,
+		TweenInfo.new(Config.SINK_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+		{ Value = 1 }
+	)
+	tween.Completed:Connect(function()
+		apply(1)
+		progress:Destroy()
+	end)
+	tween:Play()
+	smoke(self, ship.base.Position + Vector3.new(0, DECK, 0), Config.SINK_SECONDS + 1)
 end
 
 -- Lodě na desce: lod2 nebo lod3 přes jejich políčka. Vodorovná loď (stejný řádek) má příď vpravo
@@ -289,15 +356,14 @@ local function syncShips(
 			local e = entry :: Ship
 			local sunk = isSunk(ship)
 			if e.sunk ~= sunk then
-				for part, color in e.colors do
-					part.Color = if sunk then color:Lerp(Color3.new(0, 0, 0), 1 - Config.SUNK_SHADE) else color
+				if sunk and self.animate then
+					sinkSlowly(self, e)
+				else
+					for part, color in e.colors do
+						part.Color = if sunk then color:Lerp(Color3.new(0, 0, 0), 1 - Config.SUNK_SHADE) else color
+					end
+					e.model:PivotTo(if sunk then wreckPose(e) else e.base)
 				end
-				-- Vrak klesne a nakloní se kolem své délky (osa X modelu).
-				e.model:PivotTo(
-					if sunk
-						then e.base * CFrame.new(0, -Config.WRECK_SINK, 0) * CFrame.Angles(math.rad(Config.WRECK_TILT), 0, 0)
-						else e.base
-				)
 				e.sunk = sunk
 			end
 			if e.fade ~= fade then
@@ -389,6 +455,41 @@ local function sweepDeckLabels(self: Board3D, board: number, seen: { [string]: b
 	end
 end
 
+-- Plameny na zasažených a nepotopených políčkách. cells: fyzická políčka "deska:pr:pc" a výška plamene.
+local function syncFlames(self: Board3D, board: number, cells: { [string]: number })
+	for key, part in self.flames do
+		if string.sub(key, 1, 2) == `{board}:` and not cells[key] then
+			part:Destroy()
+			self.flames[key] = nil
+		end
+	end
+	for key, y in cells do
+		if not self.flames[key] then
+			local _, pr, pc = string.match(key, "^(%d+):(%d+):(%d+)$")
+			local part = Instance.new("Part")
+			part.Name = "Plameny"
+			part.Size = Vector3.new(STEP * 0.5, 0.05, STEP * 0.5)
+			part.Transparency = 1
+			quiet(part)
+			part.CFrame = self.pivot * CFrame.new(spot(board, tonumber(pr) :: number, tonumber(pc) :: number, y))
+			local fire = Instance.new("ParticleEmitter")
+			fire.Texture = FIRE_TEXTURE
+			fire.LightEmission = 1
+			fire.Color = ColorSequence.new(Color3.fromRGB(255, 210, 63), Color3.fromRGB(240, 80, 30))
+			fire.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(1, 0) })
+			fire.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+			fire.Lifetime = NumberRange.new(0.35, 0.6)
+			fire.Speed = NumberRange.new(0.4, 0.8)
+			fire.SpreadAngle = Vector2.new(12, 12)
+			fire.EmissionDirection = Enum.NormalId.Top
+			fire.Rate = 22
+			fire.Parent = part
+			part.Parent = self.folder
+			self.flames[key] = part
+		end
+	end
+end
+
 -- Vzhled políčka moře soupeře podle BoardModel. Míření má přednost před značkou výstřelu.
 local function enemyLook(view: BoardModel.CellView): SeaSurface.Look
 	local kind = view.kind
@@ -421,11 +522,15 @@ function Board3D.render(self: Board3D, state: BoardModel.State, wrecks: { { stri
 	end, 0, cells)
 
 	local seen: { [string]: boolean } = {}
+	local burning: { [string]: number } = {}
 	for row = 1, SIZE do
 		for col = 1, SIZE do
 			local view = BoardModel.cell(state, row, col)
 			local look = enemyLook(view)
 			local pr, pc = physical(self.side, row, col)
+			if view.mark == "hit" then
+				burning[`{self.enemy}:{pr}:{pc}`] = PLATE_TOP + Config.SEA_LIFT
+			end
 			local text = view.text
 			if cells[`{pr}:{pc}`] and text and look.state ~= "goal" and look.state ~= "run" then
 				-- Vrak je bez čísel, aby ho nezakrývaly. Jinak je hodnota nad palubou
@@ -439,6 +544,7 @@ function Board3D.render(self: Board3D, state: BoardModel.State, wrecks: { { stri
 		end
 	end
 	sweepDeckLabels(self, self.enemy, seen)
+	syncFlames(self, self.enemy, burning)
 	self.enemySea:setBands(state.row, state.col)
 	if state.tapToFire then
 		self.enemySea:setRect(state.row, state.col)
@@ -467,6 +573,7 @@ function Board3D.renderOwn(
 	end, 0, {})
 
 	local seen: { [string]: boolean } = {}
+	local burning: { [string]: number } = {}
 	for row = 1, SIZE do
 		for col = 1, SIZE do
 			local view = BoardModel.ownCell(shipSet, own.blocked, foeMarks, row, col)
@@ -476,6 +583,10 @@ function Board3D.renderOwn(
 				elseif view.blocked then { state = "block" }
 				else { state = "water" }
 			self.ownSea:setCell(row, col, look)
+			if view.mark == "hit" then
+				local pr, pc = physical(self.side, row, col)
+				burning[`{self.own}:{pr}:{pc}`] = DECK_LABEL_Y
+			end
 			local text = view.text
 			-- Vrak je bez čísel, aby ho nezakrývaly.
 			if view.ship and text and view.mark ~= "sunk" then
@@ -485,6 +596,7 @@ function Board3D.renderOwn(
 		end
 	end
 	sweepDeckLabels(self, self.own, seen)
+	syncFlames(self, self.own, burning)
 end
 
 -- Lodě soupeře po konci partie, poloprůhledné. Potopené už leží jako vraky. nil je schová.
@@ -502,6 +614,25 @@ function Board3D.renderFoeShips(self: Board3D, ships: { { string } }?)
 	if state then
 		Board3D.render(self, state)
 	end
+end
+
+-- Během efektu výstřelu se nově potopená loď potápí pomalu, jinak se vrak položí rovnou.
+function Board3D.setAnimate(self: Board3D, on: boolean)
+	self.animate = on
+end
+
+-- Střed políčka na hladině ve světě. desk: moře soupeře nebo vlastní, row a col logicky.
+function Board3D.cellPosition(self: Board3D, desk: Desk, row: number, col: number): Vector3
+	local board = if desk == "enemy" then self.enemy else self.own
+	local pr, pc = physical(self.side, row, col)
+	return self.pivot * spot(board, pr, pc, PLATE_TOP + Config.SEA_LIFT)
+end
+
+-- Odkud letí střely: z kraje stolu u hráče (mine), jinak u soupeře.
+function Board3D.launchPoint(self: Board3D, mine: boolean): Vector3
+	local towardPlayer = if self.side == 2 then -1 else 1
+	local z = (Config.PLATE_Z + Config.PLATE_SIZE / 2 + 0.3) * towardPlayer * (if mine then 1 else -1)
+	return self.pivot * Vector3.new(0, PLATE_TOP + 0.6, z)
 end
 
 -- Políčko pod bodem obrazovky (InputObject.Position, tedy bez horní lišty): logický řádek, sloupec a deska.
@@ -559,6 +690,7 @@ function Board3D.destroy(self: Board3D)
 	table.clear(self.deckLabels)
 	table.clear(self.ships)
 	table.clear(self.wrecks)
+	table.clear(self.flames)
 	table.clear(self.foeShips)
 	table.clear(self.foeCells)
 	self.lastState = nil

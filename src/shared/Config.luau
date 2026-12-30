@@ -55,9 +55,22 @@ return table.freeze({
 	PHONE_SHORT_SIDE = 500, -- kratší strana obrazovky telefonu je pod touto hodnotou
 	FLAT_PADDING = 4, -- okraj ploché mřížky v bodech
 	-- Partie
-	BOT_DELAY = 1.5, -- za kolik sekund po předání tahu vystřelí počítač
+	BOT_DELAY = 4, -- za kolik sekund po předání tahu vystřelí počítač (po efektu, zdržení a přesunu kamery)
 	FIRE_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma výstřely jednoho hráče
 	ACTION_COOLDOWN = 0.1, -- nejkratší doba mezi ostatními úkony hráče
+	-- Efekt výstřelu (ShotTimeline a ShotFx na klientovi), časy v sekundách od výstřelu.
+	SHOT_FLIGHT = 1, -- let střely, pak dopad první dvojice a × b (a nejvýš b)
+	SHOT_PAIR_GAP = 0.2, -- o kolik později dopadne druhá dvojice čísla (24: 3 × 8, pak 4 × 6)
+	SHOT_MIRROR_GAP = 0.4, -- o kolik později dopadne zrcadlové políčko b × a
+	SHOT_SETTLE = 0.6, -- jak dlouho po posledním dopadu efekt doběhne
+	SHOT_END = 2.2, -- nejpozději tehdy efekt skončí a ukáže se zpráva
+	SHOT_ARC = 2.5, -- výška oblouku letu ve studech
+	CAMERA_HOLD = 1, -- jak dlouho po konci efektu kamera zůstane na moři, kam se střílelo
+	SHOT_SHAKE = 0.2, -- otřes kamery při zásahu
+	SHAKE_SIZE = 0.08, -- největší posun kamery při otřesu ve studech
+	SINK_SECONDS = 1, -- potopení: loď se nakloní a klesne do polohy vraku
+	SUPER_BOMB_SECONDS = 1, -- jak dlouho je nad stolem nápis „Super-bomba!“
+	MISSILE_SIZE = 1, -- délka střely jako díl políčka
 	-- tapToFire: střílí se klepnutím bez klávesnice, svítí stejná čísla a dosah čísla.
 	TABLES = {
 		{ id = "lehky", name = "Lehký stůl", coins = 1, showNumbers = true, showSum = true, tapToFire = true },

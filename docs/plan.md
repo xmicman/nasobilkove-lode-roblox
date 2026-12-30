@@ -10,8 +10,8 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 3 | `odchod-jen-tlacitkem` | skok nezvedne od stolu, Odejít se během partie zeptá | hotovo |
 | 4 | `more-misto-bublin` | vodní mřížka místo bublin, radar na těžkém stole, vraky | hotovo |
 | 4a | `prepinac-pohledu-na-telefonu` | na telefonu přepnout mezi plochou mřížkou a hraním na 3D stole | hotovo |
-| 5 | `lehky-stul-bez-pocitani` | dítě klepne a vystřelí, svítí všechna stejná čísla | připraveno |
-| 6 | `strely-a-dopady` | rakety, bomby, voda, výbuch, potopení | podklad v `more-a-efekty.md` |
+| 5 | `lehky-stul-bez-pocitani` | dítě klepne a vystřelí, svítí všechna stejná čísla | hotovo |
+| 6 | `strely-a-dopady` | rakety, bomby, voda, výbuch, potopení | připraveno |
 | 7 | `zrcadlo-mlha-zvuky` | zrcadlo, mlha, zvuky, méně efektů | podklad v `more-a-efekty.md` |
 | 8 | `hra-ve-dvou` | partie dvou hráčů, odchod soupeře, odveta | |
 | 9 | `ukladani-a-odmeny` | mince, album, objevy, denní úkol přežijí odpojení | |
@@ -20,4 +20,4 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.
 
-Změna 5 už je rozepsaná, spustíš ji přes `/openspec-apply-change`. Další založíš třeba příkazem `/openspec-propose strely-a-dopady podle docs/more-a-efekty.md`.
+Změna 6 už je rozepsaná, spustíš ji přes `/openspec-apply-change`. Další založíš třeba příkazem `/openspec-propose zrcadlo-mlha-zvuky podle docs/more-a-efekty.md`.

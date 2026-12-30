@@ -33,12 +33,15 @@ local Texts = {
 
 	-- Souboj
 	YOU_START = "Začínáš! Zamiř a vystřel.",
+	YOU_START_TAP = "Začínáš!", -- lehký stůl: co dělat, říká tlačítko výstřelu
 	FOE_STARTS = "Začíná počítač.",
 	YOUR_TURN = "Jsi na tahu. Zamiř, nebo rovnou zadej číslo.",
 	-- Lehký stůl: střílí se klepnutím, bez klávesnice.
-	YOUR_TURN_TAP = "Jsi na tahu. Vyber políčko a vystřel.",
 	PICK_CELL = "Vyber políčko.",
 	FOE_TURN = "Počítač míří…",
+	-- Během letu střel, než dopadnou.
+	SHOT_FLYING = "Střela letí…",
+	FOE_FLYING = "Letí střela počítače…",
 	NOW_YOU = "Jsi na tahu!",
 	DELETE = "Smazat",
 	FIRE = "Vystřelit",
@@ -84,10 +87,12 @@ function Texts.why(n: number): string
 	return `Proč je tu {n}?`
 end
 
--- Lehký stůl: kolik políček číslo zasáhne, „24 zasáhne 4 pole“ (1 až 4 pole).
-function Texts.reach(n: number, count: number): string
-	return `{n} zasáhne {count} pole`
+-- Lehký stůl: kolik políček číslo zasáhne, druhý řádek tlačítka „Vystřelit 24“ (1 až 4 pole).
+function Texts.reach(count: number): string
+	return `zasáhne {count} pole`
 end
+-- Druhý řádek tlačítka u čísla, které už hráč vystřelil.
+Texts.USED = "už jsi zkusil"
 
 -- Tlačítko výstřelu s číslem: „Vystřelit 24“.
 function Texts.fireNumber(n: number | string): string

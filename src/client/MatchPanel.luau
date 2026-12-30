@@ -51,11 +51,11 @@ export type View = {
 	secondsLeft: number?,
 	yourTurn: boolean,
 	typed: string,
-	-- Lehký stůl: místo klávesnice dosah čísla a tlačítko s číslem zamířeného políčka.
+	-- Lehký stůl: místo klávesnice jedno velké tlačítko se dvěma řádky.
 	tapToFire: boolean,
-	reach: string, -- „24 zasáhne 4 pole“, nebo výzva vybrat políčko
-	fireNumber: number?, -- číslo zamířeného políčka
-	canFire: boolean, -- na tahu a číslo ještě nebylo vystřelené
+	fireTitle: string, -- „Vystřelit 24“, „Vyber políčko“ nebo „Vystřelit“
+	fireNote: string, -- „zasáhne 4 pole“, „už jsi zkusil“ nebo "" (bez druhého řádku)
+	canFire: boolean, -- na tahu, nic neletí a číslo ještě nebylo vystřelené
 	showShots: boolean,
 	mine: ShotLine?,
 	foe: ShotLine?,
@@ -78,9 +78,9 @@ type Fields = {
 	keypad: Frame,
 	keys: { TextButton },
 	fire: TextButton,
-	tapBox: Frame, -- lehký stůl: dosah a velké tlačítko
-	reachLabel: TextLabel,
-	tapFire: TextButton,
+	tapFire: TextButton, -- lehký stůl: jedno tlačítko výstřelu s dosahem čísla
+	tapTitle: TextLabel,
+	tapNote: TextLabel,
 	again: TextButton,
 	connections: { RBXScriptConnection },
 	view: View?,
@@ -118,10 +118,12 @@ local function makeButton(parent: Instance, name: string, text: string, fill: Co
 	b.Name = name
 	b.AutoButtonColor = true
 	b.BackgroundColor3 = fill
+	b:SetAttribute("Fill", fill)
 	b.BorderSizePixel = 0
 	b.Font = FONT_BIG
 	b.Text = text
 	b.TextColor3 = color
+	b:SetAttribute("Ink", color)
 	b.TextScaled = true
 	corner(b, 12)
 	padding(b, 8, 8)
@@ -143,10 +145,18 @@ local function makeLabel(parent: Instance, name: string): TextLabel
 	return l
 end
 
--- Tlačítko, které teď nejde použít, je poloprůhledné. Callback se hlídá v Main.
+-- Tlačítko, které teď nejde použít, je ztlumené, ale neprůhledné: přes průhledné tlačítko
+-- by prosvítal stůl a čísla pod ním. Callback se hlídá v Main.
+local DISABLED_MIX = 0.55 -- jak moc se barva tlačítka přiblíží tmavému panelu
 local function setEnabled(b: TextButton, on: boolean)
-	b.BackgroundTransparency = if on then 0 else 0.6
-	b.TextTransparency = if on then 0 else 0.45
+	local fill = b:GetAttribute("Fill")
+	local base = if typeof(fill) == "Color3" then fill else b.BackgroundColor3
+	b.BackgroundTransparency = 0
+	b.BackgroundColor3 = if on then base else base:Lerp(DEEP, DISABLED_MIX)
+	-- Na ztlumené výplni je tmavý text špatně čitelný, proto bílý.
+	local ink = b:GetAttribute("Ink")
+	b.TextColor3 = if on and typeof(ink) == "Color3" then ink else WHITE
+	b.TextTransparency = if on then 0 else 0.3
 	b.AutoButtonColor = on
 end
 
@@ -259,20 +269,19 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	fire:SetAttribute("Row", 1)
 	on(fire, callbacks.onFire)
 
-	-- Lehký stůl: nahoře dosah čísla, pod ním velké tlačítko, stejně vysoké jako klávesnice.
-	local tapBox = Instance.new("Frame")
-	tapBox.Name = "TapToFire"
-	tapBox.BackgroundTransparency = 1
-	tapBox.Size = UDim2.fromScale(1, 1)
-	tapBox.Parent = actions
-	local reachLabel = makeLabel(tapBox, "Reach")
-	reachLabel.BackgroundColor3 = DEEP
-	reachLabel.BackgroundTransparency = 0.15
-	reachLabel.Font = FONT_BIG
-	corner(reachLabel, 12)
-	padding(reachLabel, 6, 10)
-	sizeLimit(reachLabel, 24, 10)
-	local tapFire = makeButton(tapBox, "Fire", Texts.FIRE, SUN, INK)
+	-- Lehký stůl: jedno velké tlačítko, nahoře „Vystřelit 24“, pod tím menší „zasáhne 4 pole“.
+	local tapFire = makeButton(actions, "TapToFire", "", SUN, INK)
+	tapFire.Position = UDim2.new(0, 0, 0, 0)
+	local tapTitle = makeLabel(tapFire, "Title")
+	tapTitle.Font = FONT_BIG
+	tapTitle.TextColor3 = INK
+	tapTitle.RichText = false
+	sizeLimit(tapTitle, 26, 10)
+	local tapNote = makeLabel(tapFire, "Note")
+	tapNote.Font = FONT_TEXT
+	tapNote.TextColor3 = INK
+	tapNote.RichText = false
+	sizeLimit(tapNote, 16, 8)
 	on(tapFire, callbacks.onFire)
 
 	local again = makeButton(actions, "Again", Texts.AGAIN, GREEN, WHITE)
@@ -297,9 +306,9 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 		keypad = keypad,
 		keys = keys,
 		fire = fire,
-		tapBox = tapBox,
-		reachLabel = reachLabel,
 		tapFire = tapFire,
+		tapTitle = tapTitle,
+		tapNote = tapNote,
 		again = again,
 		connections = connections,
 		view = nil,
@@ -329,10 +338,12 @@ function MatchPanel._layoutActions(self: MatchPanel)
 	self.random.Position = UDim2.new(0.5, GAP / 2, 0, 0)
 	self.ready.Position = UDim2.new(0, 0, 0, keyH + GAP)
 	self.timer.Position = UDim2.new(0.5, GAP / 2, 0, keyH + GAP)
-	self.reachLabel.Position = UDim2.new(0, 0, 0, 0)
-	self.reachLabel.Size = UDim2.new(1, 0, 0, keyH)
-	self.tapFire.Position = UDim2.new(0, 0, 0, keyH + GAP)
-	self.tapFire.Size = UDim2.new(1, 0, 0, keyH)
+	self.tapFire.Size = UDim2.new(1, 0, 0, self:_tapHeight())
+end
+
+-- Tlačítko lehkého stolu: o polovinu vyšší než klávesa, ať se vejde druhý řádek.
+function MatchPanel._tapHeight(self: MatchPanel): number
+	return math.floor(self:_keyHeight() * 1.5)
 end
 
 function MatchPanel.setPhone(self: MatchPanel, isPhone: boolean)
@@ -428,7 +439,7 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	self.start.Visible = showStart
 	self.placeBox.Visible = showPlace
 	self.keypad.Visible = showKeys
-	self.tapBox.Visible = showTap
+	self.tapFire.Visible = showTap
 	self.again.Visible = showAgain
 
 	if showPlace then
@@ -444,14 +455,26 @@ function MatchPanel.render(self: MatchPanel, view: View)
 		self.fire.Text = if view.typed ~= "" then Texts.fireNumber(view.typed) else Texts.FIRE
 	end
 	if showTap then
-		self.reachLabel.Text = view.reach
-		self.tapFire.Text = if view.fireNumber then Texts.fireNumber(view.fireNumber) else Texts.FIRE
+		-- Bez druhého řádku je nadpis přes celé tlačítko.
+		local note = view.fireNote ~= ""
+		self.tapTitle.Text = view.fireTitle
+		self.tapTitle.Size = UDim2.fromScale(1, if note then 0.6 else 1)
+		self.tapNote.Text = view.fireNote
+		self.tapNote.Visible = note
+		self.tapNote.Position = UDim2.fromScale(0, 0.6)
+		self.tapNote.Size = UDim2.fromScale(1, 0.4)
 		setEnabled(self.tapFire, view.canFire)
+		local fade = if view.canFire then 0 else 0.3
+		for _, label in { self.tapTitle, self.tapNote } do
+			label.TextColor3 = if view.canFire then INK else WHITE
+			label.TextTransparency = fade
+		end
 	end
 
 	local height = if showStart or showAgain
 		then START_HEIGHT
-		elseif showPlace or showKeys or showTap then 2 * keyH + GAP
+		elseif showTap then self:_tapHeight()
+		elseif showPlace or showKeys then 2 * keyH + GAP
 		else 0
 	self.flat:setActionsHeight(height)
 end

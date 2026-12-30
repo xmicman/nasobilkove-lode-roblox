@@ -5,8 +5,9 @@
 
 export type Rng = (number, number) -> number
 export type Mark = "hit" | "miss" | "sunk"
--- Výstřel tak, jak ho posílá server v pohledu hráče.
-export type Shot = { number: number, hit: { string }, sunk: { { string } } }
+-- Výstřel tak, jak ho posílá server v pohledu hráče. shown: během efektu výstřelu jen políčka,
+-- která už dopadla (ShotTimeline.revealed); potopení se ukáže až s posledním dopadem.
+export type Shot = { number: number, hit: { string }, sunk: { { string } }, shown: { [string]: boolean }? }
 export type State = {
 	size: number,
 	row: number?,
@@ -77,20 +78,31 @@ end
 -- Výsledky výstřelů na políčkách: voda na všech políčkách čísla, zásah a potopená loď podle serveru.
 function BoardModel.marks(shots: { Shot }, size: number): { [string]: Mark }
 	local out: { [string]: Mark } = {}
+	local complete: { [Shot]: boolean } = {}
 	for _, shot in shots do
 		local n = shot.number
+		local shown = shot.shown
+		local all = true
 		for row = 1, size do
 			local col = n // row
 			if n % row == 0 and col >= 1 and col <= size then
-				out[`{row},{col}`] = "miss"
+				local key = `{row},{col}`
+				if not shown or shown[key] then
+					out[key] = "miss"
+				else
+					all = false
+				end
 			end
 		end
+		complete[shot] = all
 		for _, cell in shot.hit do
-			out[cell] = "hit"
+			if not shown or shown[cell] then
+				out[cell] = "hit"
+			end
 		end
 	end
 	for _, shot in shots do
-		for _, ship in shot.sunk do
+		for _, ship in (if complete[shot] then shot.sunk else {}) do
 			for _, cell in ship do
 				out[cell] = "sunk"
 			end

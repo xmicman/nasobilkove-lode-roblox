@@ -3,6 +3,7 @@
 -- Během sezení je CameraType Scriptable, aby se šikmá kamera nezasekla o okolí.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -165,6 +166,35 @@ function CameraController.sit(tableModel: Model, side: number, view: View?, free
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	play(camera, frame * framed(which == "own", rect, camera))
+end
+
+-- Otřes kamery při zásahu: každý snímek malý náhodný posun, který se příště zase odečte,
+-- takže kamera po otřesu skončí tam, kam ji poslal sit (i během rozjetého přesunu).
+local shakeUntil = 0
+local shakeOffset = CFrame.identity
+local SHAKE_STEP = "NasobilkoveLodeOtres"
+function CameraController.shake(seconds: number)
+	shakeUntil = math.max(shakeUntil, os.clock() + seconds)
+	if shakeOffset ~= CFrame.identity then
+		return -- otřes už běží, jen se prodlouží
+	end
+	shakeOffset = CFrame.new(0, 0, 0.0001)
+	RunService:BindToRenderStep(SHAKE_STEP, Enum.RenderPriority.Camera.Value + 1, function()
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local base = camera.CFrame * shakeOffset:Inverse()
+		if os.clock() >= shakeUntil or camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CFrame = base
+			shakeOffset = CFrame.identity
+			RunService:UnbindFromRenderStep(SHAKE_STEP)
+			return
+		end
+		local size = Config.SHAKE_SIZE
+		shakeOffset = CFrame.new((math.random() * 2 - 1) * size, (math.random() * 2 - 1) * size, 0)
+		camera.CFrame = base * shakeOffset
+	end)
 end
 
 function CameraController.stand()

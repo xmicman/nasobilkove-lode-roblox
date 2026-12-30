@@ -16,4 +16,4 @@
 - [x] 3.1 `lune run tests/run`, `rojo build -o build.rbxl` a `openspec validate --all --strict` bez chyb
 - [x] 3.2 Studio, počítač: celá partie na lehkém stole jen myší, pak střední a těžký stůl, jestli se nic nezměnilo
 - [x] 3.3 Device Simulator 667 × 375 na šířku i na výšku: vysvětlení, dosah i tlačítko jsou vidět najednou
-- [ ] 3.4 Partie s dítětem: zapsat, jestli po zásahu střílí vedle a jestli samo řekne, proč 24 svítí na více místech
+- [x] 3.4 Partie s dítětem: zapsat, jestli po zásahu střílí vedle a jestli samo řekne, proč 24 svítí na více místech

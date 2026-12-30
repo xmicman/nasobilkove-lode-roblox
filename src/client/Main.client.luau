@@ -13,12 +13,14 @@ local Hints = require(Shared:WaitForChild("Hints"))
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
 local Placement = require(Shared:WaitForChild("Placement"))
 local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
+local ShotTimeline = require(Shared:WaitForChild("ShotTimeline"))
 local Targets = require(Shared:WaitForChild("Targets"))
 local BoardModel = require(script.Parent.BoardModel)
 local Board3D = require(script.Parent.Board3D)
 local BoardFlat = require(script.Parent.BoardFlat)
 local CameraController = require(script.Parent.CameraController)
 local MatchPanel = require(script.Parent.MatchPanel)
+local ShotFx = require(script.Parent.ShotFx)
 local Texts = require(script.Parent.Texts)
 
 local SIZE: number = Config.GRID_SIZE
@@ -121,6 +123,13 @@ local function start(tableId: string, side: number)
 	local vertical = false
 	local message: string? = nil -- zpráva po události, zmizí při dalším míření
 	local deadline: number? = nil -- os.clock() konce rozmístění
+	-- Efekt výstřelu: do jeho konce je vidět stav před výstřelem a políčka se mění při dopadu.
+	local fx = ShotFx.new()
+	type Effect = { by: string, number: number, started: number, text: string? }
+	local effect: Effect? = nil
+	local effectGeneration = 0
+	-- Po konci efektu kamera chvíli zůstane na moři, kam se střílelo (os.clock() konce).
+	local hold: { own: boolean, untilTime: number }? = nil
 
 	local function phase(): string?
 		return if payload then payload.phase else nil
@@ -128,6 +137,54 @@ local function start(tableId: string, side: number)
 
 	local function myTurn(): boolean
 		return payload ~= nil and payload.phase == "battle" and payload.yourTurn == true
+	end
+
+	-- Hráč smí mířit čísly a střílet: je na tahu a žádná střela neletí.
+	local function canAct(): boolean
+		return myTurn() and effect == nil
+	end
+
+	-- Výstřely tak, jak jsou teď vidět. Během efektu má poslední výstřel střílejícího
+	-- jen políčka, která už dopadla (BoardModel.marks podle shown).
+	local function shownShots(list: { any }, by: string): { any }
+		local e = effect
+		if not e or e.by ~= by or #list == 0 then
+			return list
+		end
+		local out = table.clone(list)
+		local last = list[#list]
+		out[#out] = {
+			number = last.number,
+			hit = last.hit,
+			sunk = last.sunk,
+			superBomb = last.superBomb,
+			shown = ShotTimeline.revealed(last.number, os.clock() - e.started),
+		}
+		return out
+	end
+
+	-- Výstřely bez toho, který ještě letí (výpis, nápověda lehkého stolu).
+	local function landedShots(list: { any }, by: string): { any }
+		local e = effect
+		if not e or e.by ~= by or #list == 0 then
+			return list
+		end
+		local out = table.clone(list)
+		table.remove(out)
+		return out
+	end
+
+	-- Dopadla už všechna políčka výstřelu?
+	local function complete(shot: any): boolean
+		if not shot.shown then
+			return true
+		end
+		for _, cell in MathUtils.cellsFor(shot.number) do
+			if not shot.shown[cell] then
+				return false
+			end
+		end
+		return true
 	end
 
 	local function secondsLeft(): number?
@@ -173,6 +230,14 @@ local function start(tableId: string, side: number)
 
 	-- Výzva, když není co jiného říct.
 	local function prompt(): string
+		local e = effect
+		-- Lehký stůl: co se děje a co dělat, říká během souboje tlačítko výstřelu. Info se neopakuje.
+		if aim.tapToFire and (e or phase() == "battle") then
+			return ""
+		end
+		if e then
+			return if e.by == "you" then Texts.SHOT_FLYING else Texts.FOE_FLYING
+		end
 		local p = phase()
 		local touch = UserInputService.TouchEnabled
 		if p == "idle" then
@@ -183,7 +248,7 @@ local function start(tableId: string, side: number)
 			if not payload.yourTurn then
 				return Texts.FOE_TURN
 			end
-			return if aim.tapToFire then Texts.YOUR_TURN_TAP else Texts.YOUR_TURN
+			return Texts.YOUR_TURN
 		elseif p == "finished" then
 			return `{if payload.won then Texts.WON else Texts.LOST} {Texts.shotCount(#payload.shots, #payload.foeShots)}`
 		end
@@ -196,14 +261,30 @@ local function start(tableId: string, side: number)
 		end
 		local p = phase()
 		local ships = if payload and payload.ships then payload.ships else {}
-		local foeShots = if payload and payload.foeShots then payload.foeShots else {}
+		local allShots = if payload and payload.shots then payload.shots else {}
+		local allFoeShots = if payload and payload.foeShots then payload.foeShots else {}
+		-- Během efektu stav před výstřelem, políčka se mění při dopadu.
+		local myShots = shownShots(allShots, "you")
+		local foeShots = shownShots(allFoeShots, "foe")
 		local blocked = if p == "placing" and not payload.ready then Placement.blocked(ships) else {}
 		local foeMarks = BoardModel.marks(foeShots, SIZE)
+		BoardModel.setShots(aim, myShots)
+		-- Lehký stůl během souboje: dosah čísel a kam střílet po zásahu, jen z dopadlých výstřelů.
+		if aim.tapToFire and p == "battle" then
+			local landed = landedShots(allShots, "you")
+			BoardModel.setTargets(aim, Targets.reach(landed), Targets.follow(landed))
+		else
+			BoardModel.setTargets(aim, {}, {})
+		end
+		-- Partie skončila posledním výstřelem, který ještě letí: konec se ukáže až po dopadu.
+		local shownPhase = if effect and p == "finished" then "battle" else p
 
 		-- Mřížka na telefonu: vlastní moře při rozmísťování, moře soupeře při míření, jinak 3D stůl.
 		-- Ve standardním pohledu je mřížka schovaná pořád a hraje se na 3D stole.
+		-- Během letu střel se na telefonu ukáže 3D stůl.
 		local mode = if phone and standardView
 			then "hidden"
+			elseif effect then "hidden"
 			elseif p == "placing"
 			then "own"
 			elseif p == nil or p == "idle" or myTurn() then "enemy"
@@ -222,12 +303,17 @@ local function start(tableId: string, side: number)
 		-- Políčka posledního výstřelu obou hráčů (svatozář žlutě a fialově).
 		local mineFresh, foeFresh = {}, {}
 		if p == "battle" or p == "finished" then
-			local a, b = lastOf(payload.shots), lastOf(foeShots)
+			-- Během efektu jen políčka, která už dopadla; po dopadu krátce zablikají.
+			local a, b = lastOf(myShots), lastOf(foeShots)
 			for _, cell in (if a then MathUtils.cellsFor(a.number) else {}) do
-				mineFresh[cell] = true
+				if not a.shown or a.shown[cell] then
+					mineFresh[cell] = true
+				end
 			end
 			for _, cell in (if b then MathUtils.cellsFor(b.number) else {}) do
-				foeFresh[cell] = true
+				if not b.shown or b.shown[cell] then
+					foeFresh[cell] = true
+				end
 			end
 		end
 		board3d:setFresh(mineFresh, foeFresh)
@@ -238,14 +324,15 @@ local function start(tableId: string, side: number)
 		board3d:setTheme(theme)
 		flat:setTheme(theme)
 		local wrecks: { { string } } = {}
-		for _, shot in (if payload and payload.shots then payload.shots else {}) do
-			for _, ship in shot.sunk or {} do
+		for _, shot in myShots do
+			-- Vrak až po posledním dopadu výstřelu.
+			for _, ship in (if complete(shot) then shot.sunk or {} else {}) do
 				table.insert(wrecks, ship)
 			end
 		end
 		board3d:render(aim, wrecks)
 		board3d:renderOwn({ ships = ships, blocked = blocked, foeMarks = foeMarks })
-		board3d:renderFoeShips(if p == "finished" then payload.foeShips else nil)
+		board3d:renderFoeShips(if shownPhase == "finished" then payload.foeShips else nil)
 		flat:render(aim, result)
 		flat:renderOwn(BoardModel.cellSet(ships), blocked, foeMarks)
 
@@ -264,23 +351,32 @@ local function start(tableId: string, side: number)
 		local aimed = if aim.row and aim.col then aim.row * aim.col else nil
 		local mine, foe = nil, nil
 		if p == "battle" or p == "finished" then
-			local a, b = lastOf(payload.shots), lastOf(foeShots)
+			-- Výpis ukáže výstřel až po dopadu, do té doby ten předchozí.
+			local a, b = lastOf(landedShots(allShots, "you")), lastOf(landedShots(allFoeShots, "foe"))
 			mine = if a then MatchPanel.shotLine(a.number, SIZE, a.hit) else nil
 			foe = if b then MatchPanel.shotLine(b.number, SIZE, b.hit) else nil
 		end
 		panel:render({
-			phase = p,
+			phase = shownPhase,
 			canStart = payload ~= nil and payload.canStart == true,
 			info = table.concat(lines, "\n"),
 			vertical = vertical,
 			allPlaced = p == "placing" and Placement.nextLength(ships) == nil,
 			secondsLeft = secondsLeft(),
-			yourTurn = myTurn(),
+			yourTurn = canAct(),
 			typed = typed,
 			tapToFire = aim.tapToFire,
-			reach = if aimed then Texts.reach(aimed, #MathUtils.cellsFor(aimed)) else Texts.PICK_CELL,
-			fireNumber = aimed,
-			canFire = myTurn() and aimed ~= nil and not aim.fired[aimed],
+			-- Lehký stůl: jedno tlačítko. Když hráč nemůže střílet, říká proč (letí střela, hraje počítač).
+			-- Jinak „Vystřelit 24“ a pod tím dosah, bez míření výzva vybrat políčko.
+			fireTitle = if effect
+				then (if effect.by == "you" then Texts.SHOT_FLYING else Texts.FOE_FLYING)
+				elseif not canAct() then Texts.FOE_TURN
+				elseif aimed then Texts.fireNumber(aimed)
+				else Texts.PICK_CELL,
+			fireNote = if not aimed or not canAct() then ""
+				elseif aim.fired[aimed] then Texts.USED
+				else Texts.reach(#MathUtils.cellsFor(aimed)),
+			canFire = canAct() and aimed ~= nil and not aim.fired[aimed],
 			-- Na telefonu na šířku při míření není na výpis místo.
 			showShots = not (phone and aim.row ~= nil and landscape()),
 			mine = mine,
@@ -289,7 +385,14 @@ local function start(tableId: string, side: number)
 
 		-- Kamera až po rozvržení panelu: vlastní moře při rozmísťování a když střílí soupeř,
 		-- jinak moře soupeře, vždy ve volné části obrazovky.
-		local ownView = p == "placing" or (p == "battle" and not myTurn())
+		-- Během efektu kamera ukazuje moře, kam se střílí.
+		local e = effect
+		local h = hold
+		local ownView = if e
+			then e.by == "foe"
+			elseif h and os.clock() < h.untilTime then h.own
+			-- Po prohře zůstane vlastní moře s poslední potopenou lodí, po výhře moře soupeře.
+			else p == "placing" or (p == "battle" and not myTurn()) or (p == "finished" and payload.won == false)
 		CameraController.sit(model, side, if ownView then "own" else "enemy", flat:freeRect())
 	end
 
@@ -297,7 +400,10 @@ local function start(tableId: string, side: number)
 	local function describe(event: any): string?
 		local kind = event.kind
 		if kind == "start" then
-			return if event.first == "you" then Texts.YOU_START else Texts.FOE_STARTS
+			if event.first ~= "you" then
+				return Texts.FOE_STARTS
+			end
+			return if aim.tapToFire then Texts.YOU_START_TAP else Texts.YOU_START
 		elseif kind == "shot" then
 			local list = if event.by == "you" then payload.shots else payload.foeShots
 			local shot = lastOf(list)
@@ -326,6 +432,56 @@ local function start(tableId: string, side: number)
 		return nil
 	end
 
+	-- Konec efektu: střely zmizí, ukáže se zpráva s výsledkem. Volá se i při přeskočení.
+	local function finishEffect()
+		local e = effect
+		if not e then
+			return
+		end
+		effect = nil
+		fx:cancel()
+		board3d:setAnimate(false)
+		if e.text then
+			message = e.text
+		end
+	end
+
+	-- Efekt výstřelu: střely, dopady a postupné odkrývání políček podle ShotTimeline.
+	local function startEffect(by: string, shot: any, text: string?)
+		finishEffect()
+		effectGeneration += 1
+		local generation = effectGeneration
+		hold = nil
+		message = nil
+		effect = { by = by, number = shot.number, started = os.clock(), text = text }
+		board3d:setAnimate(true)
+		local desk: Board3D.Desk = if by == "you" then "enemy" else "own"
+		fx:play(shot.number, shot.hit, {
+			cellPosition = function(row: number, col: number): Vector3
+				return board3d:cellPosition(desk, row, col)
+			end,
+			launch = board3d:launchPoint(by == "you"),
+			center = board3d:cellPosition(desk, 5.5, 5.5),
+		})
+		local function later(seconds: number, fn: () -> ())
+			task.delay(seconds, function()
+				if alive and effectGeneration == generation then
+					fn()
+				end
+			end)
+		end
+		for _, impact in ShotTimeline.impacts(shot.number) do
+			later(impact.at + 0.01, render)
+		end
+		later(ShotTimeline.ends(shot.number), function()
+			finishEffect()
+			-- Kamera ještě chvíli ukazuje, kam střely dopadly, pak se přesune.
+			hold = { own = by == "foe", untilTime = os.clock() + Config.CAMERA_HOLD }
+			render()
+			later(Config.CAMERA_HOLD + 0.01, render)
+		end)
+	end
+
 	local function apply(newPayload: any)
 		local before = phase()
 		payload = newPayload
@@ -339,19 +495,20 @@ local function start(tableId: string, side: number)
 		local level = Config.TABLES[if payload then payload.tableLevel else 1] or Config.TABLES[1]
 		BoardModel.setLevel(aim, level.showNumbers, level.showSum, level.tapToFire)
 		flat:setLevelName(level.name)
-		local shots = if payload and payload.shots then payload.shots else {}
-		BoardModel.setShots(aim, shots)
-		-- Lehký stůl během souboje: dosah čísel a kam střílet po zásahu, jen z vlastních výstřelů.
-		if level.tapToFire and p == "battle" then
-			BoardModel.setTargets(aim, Targets.reach(shots), Targets.follow(shots))
-		else
-			BoardModel.setTargets(aim, {}, {})
-		end
 		deadline = if payload and type(payload.secondsLeft) == "number" then os.clock() + payload.secondsLeft else nil
 		local event = payload and payload.event
 		if type(event) == "table" then
+			-- Nový výstřel přeskočí běžící efekt, než se složí zpráva.
+			if event.kind == "shot" then
+				finishEffect()
+			end
 			local text = describe(event)
-			if text then
+			local list = if event.by == "you" then payload.shots else payload.foeShots
+			local shot = if event.kind == "shot" then lastOf(list) else nil
+			if shot then
+				-- Zpráva s výsledkem až po dopadu.
+				startEffect(event.by, shot, text)
+			elseif text then
 				message = text
 			end
 			if event.kind == "shot" and event.by == "you" then
@@ -388,7 +545,7 @@ local function start(tableId: string, side: number)
 
 	-- Lehký stůl je bez klávesnice: číslice a mazání se ignorují.
 	local function digit(d: string)
-		if not myTurn() or aim.tapToFire then
+		if not canAct() or aim.tapToFire then
 			return
 		end
 		-- Nejvýš tři číslice a bez nul na začátku.
@@ -398,14 +555,14 @@ local function start(tableId: string, side: number)
 	end
 
 	local function delete()
-		if myTurn() and not aim.tapToFire and typed ~= "" then
+		if canAct() and not aim.tapToFire and typed ~= "" then
 			typed = string.sub(typed, 1, -2)
 			render()
 		end
 	end
 
 	local function fire()
-		if not myTurn() then
+		if not canAct() then
 			return
 		end
 		-- Lehký stůl: vystřelí číslo zamířeného políčka, jen když ještě nebylo použité.
@@ -560,6 +717,9 @@ local function start(tableId: string, side: number)
 			panel:destroy()
 			board3d:destroy()
 			flat:destroy()
+			effectGeneration += 1
+			effect = nil
+			fx:destroy()
 			CameraController.stand()
 		end,
 	}

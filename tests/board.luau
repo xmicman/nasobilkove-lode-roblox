@@ -116,6 +116,17 @@ return function(expect: (string, any, any) -> ())
 		marks(shot, { { 4, 6 }, { 6, 4 }, { 3, 8 }, { 5, 5 }, { 6, 5 }, { 5, 6 }, { 1, 1 } }),
 		{ "hit:24", "miss:", "miss:", "sunk:25", "sunk:30", "miss:", "-:" }
 	)
+	-- Během efektu: 24 v čase 1,1 s ukáže jen [3,8], potopení až s posledním dopadem.
+	local partial = BoardModel.marks({
+		{ number = 25, hit = { "5,5" }, sunk = {} },
+		{ number = 24, hit = { "4,6" }, sunk = {}, shown = { ["3,8"] = true } },
+	}, 10)
+	expect("24 v čase 1,1 s", { partial["3,8"], partial["4,6"], partial["6,4"], partial["5,5"] }, { "miss", nil, nil, "hit" })
+	local sinking = BoardModel.marks({
+		{ number = 25, hit = { "5,5" }, sunk = {} },
+		{ number = 30, hit = { "6,5" }, sunk = { { "5,5", "6,5" } }, shown = { ["3,10"] = true, ["5,6"] = true, ["6,5"] = true } },
+	}, 10)
+	expect("potopení až po posledním dopadu", { sinking["6,5"], sinking["5,5"], sinking["10,3"] }, { "hit", "hit", nil })
 	BoardModel.tap(shot, 4, 6)
 	expect("cíl na vystřeleném čísle ukáže výsledek", BoardModel.cell(shot, 4, 6).text, "24")
 	BoardModel.tap(shot, 6, 4)

@@ -22,7 +22,31 @@ U čísla se dvěma dvojicemi, třeba 24, dopadají obě dvojice současně, dru
 - **Potopení:** loď se nakloní, začne kouřit a klesne na hladinu jako vrak.
 - **Druhá mocnina** (36 na [6,6]): políčko leží na zrcadle, neodráží se, jen se na něm zableskne.
 - **Mlha** (`Assets.mlha`): při rozmísťování zakrývá soupeřovo moře, na začátku souboje se za 1,2 s rozestoupí do stran.
-- **Zvuky:** výstřel, šplouchnutí, výbuch, potopení, výhra, prohra. Jdou vypnout.
+- **Zvuky:** viz samostatná část níže.
+
+## Zvuky
+Každý zvuk hraje přesně v okamžiku efektu, ke kterému patří (časy z `ShotTimeline`). Zvuk se ozve jen u toho, kdo efekt vidí, ostatní hráči na serveru ho neslyší.
+
+| Kdy | Zvuk |
+|---|---|
+| odpal rakety | krátké zasyčení |
+| odpal super-bomby | hlubší „bum“ z děla |
+| dopad rakety do vody | šplouchnutí |
+| dopad super-bomby do vody | větší, hlubší šplouchnutí |
+| zásah raketou | krátký výbuch |
+| zásah super-bombou | silnější výbuch s dozvukem |
+| potopení lodi | praskání trupu a bublání |
+| nápis „Super-bomba!“ | krátká fanfára |
+| klepnutí na políčko (míření, položení lodi) | jemné ťuknutí |
+| neplatný výstřel, třeba použité číslo | neutrální tón, nikdy ne „chybový“ bzučák |
+| začátek souboje | lodní houkačka |
+| výhra | veselá znělka |
+| prohra | klidná, laskavá znělka, ne smutná |
+
+- U čísla s více dopady, třeba 24, zní každý dopad zvlášť ve svém čase. Stejný zvuk se nepřekrývá víckrát najednou než dvakrát, ať to nepřebije ostatní.
+- Zvuky jdou vypnout tlačítkem a volba platí do odchodu ze hry, stejně jako přepínač pohledu na telefonu.
+- „Méně efektů“ zvuky nevypíná, jen zkrátí to, co se ukazuje.
+- Zvuky budou vygenerované (Suno nebo jiný generátor) a nahrané do Robloxu jako vlastní audio, případně z Creator Store s licencí pro Roblox. Licence generátoru musí dovolit použití ve hře. Id zvuků patří do `Config.luau`.
 
 ## Pravidla
 - Efekty jsou jen na klientovi. Na výsledek nemají vliv a nic neprozradí dřív, než to poslal server.
