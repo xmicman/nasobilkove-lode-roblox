@@ -12,6 +12,7 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Hints = require(Shared:WaitForChild("Hints"))
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
 local Placement = require(Shared:WaitForChild("Placement"))
+local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
 local BoardModel = require(script.Parent.BoardModel)
 local Board3D = require(script.Parent.Board3D)
 local BoardFlat = require(script.Parent.BoardFlat)
@@ -212,7 +213,17 @@ local function start(tableId: string, side: number)
 		board3d:setFresh(mineFresh, foeFresh)
 		flat:setFresh(mineFresh, foeFresh)
 
-		board3d:render(aim)
+		-- Podoba moře podle stolu a vraky soupeřových lodí ze shot.sunk.
+		local theme = SeaTheme.forLevel(payload and payload.tableLevel)
+		board3d:setTheme(theme)
+		flat:setTheme(theme)
+		local wrecks: { { string } } = {}
+		for _, shot in (if payload and payload.shots then payload.shots else {}) do
+			for _, ship in shot.sunk or {} do
+				table.insert(wrecks, ship)
+			end
+		end
+		board3d:render(aim, wrecks)
 		board3d:renderOwn({ ships = ships, blocked = blocked, foeMarks = foeMarks })
 		board3d:renderFoeShips(if p == "finished" then payload.foeShips else nil)
 		flat:render(aim, result)

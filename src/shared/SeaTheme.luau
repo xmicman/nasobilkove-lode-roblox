@@ -1,0 +1,129 @@
+--!strict
+-- Barvy moře pro 3D stůl i plochou mřížku na telefonu. Barva políčka znamená jen jeho stav.
+-- Lehký a střední stůl mají živé moře, těžký stůl radar. Bez Roblox API, testuje se v Lune.
+-- Barvy jsou hex bez mřížky ("07405c"), klient je převede přes Color3.fromHex.
+
+export type Theme = {
+	id: string, -- "more" nebo "radar"
+	water: string, -- střed hladiny
+	waterEdge: string, -- okraj hladiny
+	line: string, -- linky mřížky
+	lineTransparency: number,
+	edge: string, -- pruh s čísly na okraji
+	edgeText: string,
+	text: string, -- čísla na hladině
+	textStroke: string,
+	miss: string, -- voda: tmavé políčko se dvěma kruhy
+	missRing: string,
+	hit: string, -- zásah
+	sunk: string, -- potopená loď
+	goal: string, -- zamířené políčko
+	goalText: string,
+	run: string, -- mezisoučty
+	runText: string,
+	blockText: string, -- křížek, kam loď nesmí
+	blockStroke: string, -- obrys křížku
+	shipOutline: string?, -- svítivý obrys lodí, jen radar
+}
+
+local MORE: Theme = table.freeze({
+	id = "more",
+	water = "1fc3d2",
+	waterEdge = "0a7fa6",
+	line = "ffffff",
+	lineTransparency = 0.5,
+	edge = "06384f",
+	edgeText = "ffffff",
+	text = "ffffff",
+	textStroke = "06384f",
+	miss = "07405c",
+	missRing = "ffffff",
+	hit = "e02a2a",
+	sunk = "6d1024",
+	goal = "ffd23f",
+	goalText = "0b2f3f",
+	run = "fff6e6",
+	runText = "0b2f3f",
+	blockText = "b3261e",
+	blockStroke = "ffffff",
+	shipOutline = nil,
+})
+
+local RADAR: Theme = table.freeze({
+	id = "radar",
+	water = "06303c",
+	waterEdge = "04222c",
+	line = "46f0e6",
+	lineTransparency = 0.45,
+	edge = "02141b",
+	edgeText = "6ff7ec",
+	text = "b8fff8",
+	textStroke = "02141b",
+	miss = "0a2f3b",
+	missRing = "46f0e6",
+	hit = "e02a2a",
+	sunk = "6d1024",
+	goal = "ffd23f",
+	goalText = "0b2f3f",
+	run = "fff6e6",
+	runText = "0b2f3f",
+	blockText = "ff8a7a",
+	blockStroke = "06303c",
+	shipOutline = "d64bff",
+})
+
+local SeaTheme = {
+	more = MORE,
+	radar = RADAR,
+	-- Klíče s barvou, které musí mít obě podoby (shipOutline je nepovinný).
+	COLOR_KEYS = table.freeze({
+		"water",
+		"waterEdge",
+		"line",
+		"edge",
+		"edgeText",
+		"text",
+		"textStroke",
+		"miss",
+		"missRing",
+		"hit",
+		"sunk",
+		"goal",
+		"goalText",
+		"run",
+		"runText",
+		"blockText",
+		"blockStroke",
+	}),
+}
+
+-- Podoba moře podle obtížnosti stolu: 1 a 2 živé moře, 3 radar, cokoliv jiného živé moře.
+function SeaTheme.forLevel(level: any): Theme
+	if level == 3 then
+		return RADAR
+	end
+	return MORE
+end
+
+-- Relativní jas barvy podle WCAG 2.
+local function luminance(hex: string): number
+	local function channel(i: number): number
+		local c = (tonumber(string.sub(hex, i, i + 1), 16) :: number) / 255
+		return if c <= 0.03928 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+	end
+	return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+end
+
+-- Kontrast dvou barev podle WCAG 2 (1 až 21).
+function SeaTheme.contrast(a: string, b: string): number
+	local la, lb = luminance(a), luminance(b)
+	local hi, lo = math.max(la, lb), math.min(la, lb)
+	return (hi + 0.05) / (lo + 0.05)
+end
+
+-- Platná barva: přesně šest hexadecimálních znaků.
+function SeaTheme.isColor(value: any): boolean
+	return type(value) == "string" and string.match(value, "^%x%x%x%x%x%x$") ~= nil
+end
+
+return table.freeze(SeaTheme)

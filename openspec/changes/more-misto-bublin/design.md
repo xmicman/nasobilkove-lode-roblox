@@ -47,7 +47,7 @@ Alternativa: 200 plochých dílů se zapuštěným textem. Zamítnuto, je pomale
 
 **`BoardFlat`** vezme barvy ze `SeaTheme`. `paint` a `markLook` se nahradí jednou funkcí se stejnými stavy jako `SeaSurface`. Políčko je zaoblený čtverec, ne kruh.
 
-**Model stolu.** Nový `assets/models/stul.model.json` je stejný jako dřív, jen bez 200 koulí. Popisky v něm zůstávají, protože z nich `Board3D` bere vzor. `findBalls` se zmenší na skrytí koulí u starých stolů.
+**Model stolu.** Nový `assets/models/stul.model.json` je stejný jako dřív, jen bez 200 koulí. Popisky v něm zůstávají, protože z nich `Board3D` bere vzor. `findBalls` zmizí. Starý stůl s koulemi se nepodporuje, ve hře ho nikdo nemá a model zůstává v historii repozitáře.
 
 **Laditelná čísla** do `Config.luau`: `SEA_LIFT`, `SEA_PIXELS` (body na stud), `WRECK_TILT`, `WRECK_SINK`, `SEA_DRIFT_SECONDS`.
 

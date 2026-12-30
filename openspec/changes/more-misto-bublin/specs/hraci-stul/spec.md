@@ -33,11 +33,11 @@ Lehký a střední stůl SHALL mít živé moře, těžký stůl radar. Oba hrá
 - **THEN** vidí živé moře
 
 ### Requirement: Vrak potopené lodě
-Potopená loď SHALL zůstat na mřížce jako nakloněný vrak na tmavě červených políčkách, a to na mořích obou hráčů. Klient ji MUST vykreslit jen z údajů o potopení, které mu server poslal.
+Potopená loď SHALL zůstat na mřížce jako nakloněný vrak na tmavě červených políčkách, a to na mořích obou hráčů. Vrak ani jeho políčka MUST NOT ukazovat čísla, aby loď nezakrývaly. Klient ji MUST vykreslit jen z údajů o potopení, které mu server poslal.
 
 #### Scenario: Potopení soupeřovy lodě
 - **WHEN** hráč zasáhne [9,7] a pak [10,7] a tím potopí loď délky 2
-- **THEN** na [9,7] a [10,7] leží vrak a ostatní lodě soupeře dál vidět nejsou
+- **THEN** na [9,7] a [10,7] leží vrak bez čísel 63 a 70 a ostatní lodě soupeře dál vidět nejsou
 
 ### Requirement: Stejné moře na telefonu
 Plochá mřížka SHALL používat stejné barvy a stejná označení stavů jako 3D stůl.
@@ -45,10 +45,3 @@ Plochá mřížka SHALL používat stejné barvy a stejná označení stavů jak
 #### Scenario: Přepnutí pohledu
 - **WHEN** hráč na telefonu vystřelí a obrazovka přejde z ploché mřížky na 3D stůl
 - **THEN** voda, zásah a potopená loď vypadají na obou stejně
-
-### Requirement: Ručně postavený stůl s bublinami
-Stůl postavený ze staršího modelu SHALL fungovat dál. Klient koule na deskách jen místně skryje a po odchodu hráče je MUST vrátit.
-
-#### Scenario: Starý stůl
-- **WHEN** ve `Workspace` stojí `GameTable` s koulemi a hráč si k němu sedne
-- **THEN** vidí vodní mřížku bez koulí a po odchodu jsou koule zase vidět

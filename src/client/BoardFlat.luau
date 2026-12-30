@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BoardModel = require(script.Parent.BoardModel)
 local Texts = require(script.Parent.Texts)
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local SeaTheme = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeaTheme"))
 
 -- Barvy z prototypu (reference/prototyp.html, :root).
 local DEEP = Color3.fromHex("07445a")
@@ -24,34 +25,23 @@ local SLAB = Color3.fromHex("fff6e6")
 local INK = Color3.fromHex("0b2f3f")
 local SUN = Color3.fromHex("ffd23f")
 local WHITE = Color3.new(1, 1, 1)
--- Výsledky výstřelů se liší tvarem i barvou: zásah je čtverec, voda kroužek, potopená loď tmavý čtverec.
-local HIT = Color3.fromHex("e4572e")
-local SUNK = Color3.fromHex("3b3f46")
-local WATER = Color3.fromHex("8fd3f0")
-local SHIP = Color3.fromHex("1d5e78")
-local BLOCK = Color3.fromHex("b23a3a")
+-- Barvy moře jsou v SeaTheme, stejné jako na 3D stole. Vlastní loď je na 3D stole model,
+-- tady vyplněný čtverec v barvě lodí.
+local SHIP = Color3.fromHex("5b2a86")
 -- Poslední výstřely jako ve výpisu: hráč žlutě, soupeř fialově.
 local PURPLE = Color3.fromHex("b48cff")
 -- Zůstat v otázce na odchod je výraznější než Odejít.
 local GREEN = Color3.fromHex("3bb273")
 local CONFIRM_WIDTH = 340 -- otázka na odchod: největší šířka
 local CONFIRM_HEIGHT = 170
--- Barvy kuliček po sloupcích, jako COLORS v prototypu.
-local BALL_COLORS = {
-	Color3.fromHex("f58a6c"),
-	Color3.fromHex("f2ad3a"),
-	Color3.fromHex("c9b92e"),
-	Color3.fromHex("4fb9a5"),
-	Color3.fromHex("4aa3d8"),
-	Color3.fromHex("9a86dd"),
-}
 
 local FONT_BIG = Enum.Font.FredokaOne
 local FONT_NUM = Enum.Font.GothamBlack
 local FONT_TEXT = Enum.Font.GothamBold
 
 -- Rozměry rozvržení v bodech (vzhled, ne herní pravidla).
-local BALL_SCALE = 0.86 -- kulička v buňce, zbytek je mezera; klepnutí do mezery patří buňce
+local TILE_SCALE = 0.86 -- políčko v buňce, zbytek je mezera; klepnutí do mezery patří buňce
+local LINE_PX = 1 -- tloušťka linek mřížky v bodech
 local MIN_PANEL_SIDE = 300 -- telefon na šířku: nejmenší šířka panelu vpravo (klávesnice 7 kláves po 40 bodech)
 local MIN_INFO = 48 -- nejmenší výška info na telefonu
 local DESKTOP_MARGIN = 16
@@ -73,20 +63,24 @@ export type Callbacks = {
 
 type Cell = {
 	button: TextButton,
-	halo: Frame, -- kroužek kolem kuličky u posledního výstřelu
+	halo: Frame, -- obrys políčka u posledního výstřelu
 	haloStroke: UIStroke,
-	ball: Frame,
-	corner: UICorner,
-	gradient: UIGradient,
-	stroke: UIStroke,
+	tile: Frame, -- zaoblený čtverec s výplní podle stavu
+	stroke: UIStroke, -- obrys čtverce (vlastní loď na radaru)
+	rings: { UIStroke }, -- dva kruhy na vodě
+	shade: Frame, -- ztlumení mimo zamířený obdélník a u křížků
 	label: TextLabel,
-	color: Color3,
+	signature: string, -- poslední vzhled, mění se jen rozdíly
 }
 
 type Fields = {
 	gui: ScreenGui,
 	board: Frame,
 	grid: Frame,
+	water: Frame, -- hladina pod políčky
+	waterGradient: UIGradient,
+	lines: { Frame },
+	theme: SeaTheme.Theme,
 	rowBand: Frame,
 	colBand: Frame,
 	rowLabels: { TextLabel },
@@ -157,12 +151,42 @@ local function band(parent: Frame, name: string): Frame
 	local f = Instance.new("Frame")
 	f.Name = name
 	f.BackgroundColor3 = SUN
+	f.BackgroundTransparency = 0.7 -- čísla na pruhu zůstanou čitelná, směr ukazuje žlutý okraj
 	f.BorderSizePixel = 0
 	f.Visible = false
 	f.ZIndex = 1
 	corner(f, UDim.new(0.3, 0))
+	local edge = Instance.new("UIStroke")
+	edge.Color = SUN
+	edge.Thickness = 2
+	edge.Parent = f
 	f.Parent = parent
 	return f
+end
+
+-- Barvy, které nezávisí na stavu políček: okraj, hladina, linky a čísla na okraji.
+local function paintStatic(self: any)
+	local t: SeaTheme.Theme = self.theme
+	self.board.BackgroundColor3 = Color3.fromHex(t.edge)
+	self.waterGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex(t.waterEdge)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromHex(t.water)),
+		ColorSequenceKeypoint.new(1, Color3.fromHex(t.waterEdge)),
+	})
+	for _, line in self.lines do
+		line.BackgroundColor3 = Color3.fromHex(t.line)
+		line.BackgroundTransparency = t.lineTransparency
+	end
+	for _, list in { self.rowLabels, self.colLabels } do
+		for _, label in list do
+			label.TextColor3 = Color3.fromHex(t.edgeText)
+		end
+	end
+	for _, line in self.cells do
+		for _, cell in line do
+			cell.signature = ""
+		end
+	end
 end
 
 function BoardFlat.new(callbacks: Callbacks): BoardFlat
@@ -176,10 +200,11 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 5
 
-	-- Deska (světlá podložka jako .board v prototypu).
+	-- Deska: okraj s čísly v barvě moře (SeaTheme.edge).
+	local theme = SeaTheme.more
 	local board = Instance.new("Frame")
 	board.Name = "Board"
-	board.BackgroundColor3 = SLAB
+	board.BackgroundColor3 = Color3.fromHex(theme.edge)
 	board.BorderSizePixel = 0
 	board.Visible = false
 	corner(board, UDim.new(0, 16))
@@ -197,6 +222,49 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	grid.BackgroundTransparency = 1
 	grid.Parent = board
 
+	-- Hladina pod políčky s pomalu se posouvajícím přechodem, jako na 3D stole.
+	local water = Instance.new("Frame")
+	water.Name = "Water"
+	water.Position = UDim2.fromScale(1 / 11, 1 / 11)
+	water.Size = UDim2.fromScale(10 / 11, 10 / 11)
+	water.BackgroundColor3 = WHITE
+	water.BorderSizePixel = 0
+	water.ZIndex = 0
+	corner(water, UDim.new(0, 6))
+	local waterGradient = Instance.new("UIGradient")
+	waterGradient.Rotation = 35
+	waterGradient.Offset = Vector2.new(-0.12, -0.12)
+	waterGradient.Parent = water
+	water.Parent = grid
+	TweenService:Create(
+		waterGradient,
+		TweenInfo.new(Config.SEA_DRIFT_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Offset = Vector2.new(0.12, 0.12) }
+	):Play()
+
+	-- Linky mřížky.
+	local lines: { Frame } = {}
+	for i = 0, 10 do
+		local v = Instance.new("Frame")
+		v.Name = "LineV" .. i
+		v.AnchorPoint = Vector2.new(0.5, 0)
+		v.Position = UDim2.fromScale((1 + i) / 11, 1 / 11)
+		v.Size = UDim2.new(0, LINE_PX, 10 / 11, 0)
+		v.BorderSizePixel = 0
+		v.ZIndex = 1
+		v.Parent = grid
+		table.insert(lines, v)
+		local h = Instance.new("Frame")
+		h.Name = "LineH" .. i
+		h.AnchorPoint = Vector2.new(0, 0.5)
+		h.Position = UDim2.fromScale(1 / 11, (1 + i) / 11)
+		h.Size = UDim2.new(10 / 11, 0, 0, LINE_PX)
+		h.BorderSizePixel = 0
+		h.ZIndex = 1
+		h.Parent = grid
+		table.insert(lines, h)
+	end
+
 	-- Pruhy leží pod políčky, od čísla na okraji k zamířenému políčku.
 	local rowBand = band(grid, "RowBand")
 	local colBand = band(grid, "ColBand")
@@ -213,6 +281,10 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		gui = gui,
 		board = board,
 		grid = grid,
+		water = water,
+		waterGradient = waterGradient,
+		lines = lines,
+		theme = theme,
 		rowBand = rowBand,
 		colBand = colBand,
 		rowLabels = rowLabels,
@@ -255,61 +327,82 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 			button.Text = ""
 			button.ZIndex = 2
 
-			local color = BALL_COLORS[(col - 1) % #BALL_COLORS + 1]
 			local halo = Instance.new("Frame")
 			halo.Name = "Halo"
 			halo.AnchorPoint = Vector2.new(0.5, 0.5)
 			halo.Position = UDim2.fromScale(0.5, 0.5)
-			halo.Size = UDim2.fromScale(Config.HALO_SIZE, Config.HALO_SIZE)
+			halo.Size = UDim2.fromScale(Config.HALO_SIZE * TILE_SCALE, Config.HALO_SIZE * TILE_SCALE)
 			-- Jen obrys: výplň by zakryla, jestli šlo o vodu, nebo o zásah.
 			halo.BackgroundTransparency = 1
 			halo.BorderSizePixel = 0
 			halo.Visible = false
-			halo.ZIndex = 3
-			corner(halo, UDim.new(0.5, 0))
+			halo.ZIndex = 5
+			corner(halo, UDim.new(0.22, 0))
 			local haloStroke = Instance.new("UIStroke")
 			haloStroke.Color = SUN
-			haloStroke.Thickness = 4
+			haloStroke.Thickness = 3
 			haloStroke.Parent = halo
 			halo.Parent = button
 
-			local ball = Instance.new("Frame")
-			ball.Name = "Ball"
-			ball.AnchorPoint = Vector2.new(0.5, 0.5)
-			ball.Position = UDim2.fromScale(0.5, 0.5)
-			ball.Size = UDim2.fromScale(BALL_SCALE, BALL_SCALE)
-			ball.BackgroundColor3 = color
-			ball.BorderSizePixel = 0
-			ball.Active = false
-			ball.ZIndex = 2
-			local round = corner(ball, UDim.new(0.5, 0))
-			-- Vyboulení kuličky: nahoře světlejší, dole tmavší.
-			local gradient = Instance.new("UIGradient")
-			gradient.Rotation = 90
-			gradient.Color = ColorSequence.new(WHITE, Color3.fromRGB(214, 214, 214))
-			gradient.Parent = ball
+			local tile = Instance.new("Frame")
+			tile.Name = "Tile"
+			tile.AnchorPoint = Vector2.new(0.5, 0.5)
+			tile.Position = UDim2.fromScale(0.5, 0.5)
+			tile.Size = UDim2.fromScale(TILE_SCALE, TILE_SCALE)
+			tile.BackgroundTransparency = 1
+			tile.BorderSizePixel = 0
+			tile.Active = false
+			tile.ZIndex = 2
+			corner(tile, UDim.new(0.18, 0))
 			local stroke = Instance.new("UIStroke")
 			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			stroke.Color = INK
 			stroke.Thickness = 2
 			stroke.Enabled = false
-			stroke.Parent = ball
-			ball.Parent = button
+			stroke.Parent = tile
+			tile.Parent = button
+
+			-- Voda: dva kruhy v tmavém políčku.
+			local rings: { UIStroke } = {}
+			for i, scale in { 0.78, 0.42 } do
+				local r = Instance.new("Frame")
+				r.Name = "Ring" .. i
+				r.AnchorPoint = Vector2.new(0.5, 0.5)
+				r.Position = UDim2.fromScale(0.5, 0.5)
+				r.Size = UDim2.fromScale(scale, scale)
+				r.BackgroundTransparency = 1
+				r.BorderSizePixel = 0
+				r.ZIndex = 3
+				corner(r, UDim.new(0.5, 0))
+				local ring = Instance.new("UIStroke")
+				ring.Thickness = 1.5
+				ring.Enabled = false
+				ring.Parent = r
+				r.Parent = tile
+				rings[i] = ring
+			end
 
 			local label = Instance.new("TextLabel")
 			label.Name = "Text"
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
 			label.Position = UDim2.fromScale(0.5, 0.5)
-			label.Size = UDim2.fromScale(0.78, 0.6)
+			label.Size = UDim2.fromScale(0.86, 0.62)
 			label.BackgroundTransparency = 1
 			label.Font = FONT_NUM
-			label.TextColor3 = INK
+			label.TextColor3 = WHITE
 			label.TextScaled = true
 			label.Text = ""
 			label.Visible = false
-			label.ZIndex = 3
+			label.ZIndex = 4
 			sizeLimit(label, 18, 6)
-			label.Parent = ball
+			label.Parent = tile
+
+			local shade = Instance.new("Frame")
+			shade.Name = "Shade"
+			shade.Size = UDim2.fromScale(1, 1)
+			shade.BorderSizePixel = 0
+			shade.Visible = false
+			shade.ZIndex = 4
+			shade.Parent = button
 
 			button.Parent = grid
 			table.insert(
@@ -322,16 +415,17 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 				button = button,
 				halo = halo,
 				haloStroke = haloStroke,
-				ball = ball,
-				corner = round,
-				gradient = gradient,
+				tile = tile,
 				stroke = stroke,
+				rings = rings,
+				shade = shade,
 				label = label,
-				color = color,
+				signature = "",
 			}
 		end
 		self.cells[row] = line
 	end
+	paintStatic(self)
 
 	-- Telefon: pevné pozadí pod panelem. 3D stůl pod ním by vypadal jako druhá mřížka.
 	local backdrop = Instance.new("Frame")
@@ -800,37 +894,72 @@ local function showHalos(self: BoardFlat, cells: { [string]: boolean }, color: C
 	end
 end
 
--- Vzhled kuličky podle výsledku výstřelu nebo lodi. Vrací barvu textu.
-local function paint(cell: Cell, fill: Color3, transparency: number, shape: "ball" | "square" | "ring"): Color3
-	local ball, stroke = cell.ball, cell.stroke
-	ball.BackgroundColor3 = fill
-	ball.BackgroundTransparency = if shape == "ring" then 1 else transparency
-	cell.corner.CornerRadius = if shape == "square" then UDim.new(0.18, 0) else UDim.new(0.5, 0)
-	cell.gradient.Enabled = shape == "ball"
-	if shape == "ring" then
-		stroke.Color = fill
-		stroke.Thickness = 3
-		stroke.Enabled = true
-	else
-		stroke.Color = INK
-		stroke.Enabled = false
+export type State = "water" | "miss" | "hit" | "sunk" | "goal" | "run" | "ship" | "block"
+
+-- Vzhled políčka podle stavu, stejné stavy a barvy jako SeaSurface na 3D stole.
+-- Mění se jen to, co se od minula liší.
+local function look(self: BoardFlat, cell: Cell, state: State, text: string?, dim: boolean?)
+	local signature = `{state}|{text or ""}|{if dim then 1 else 0}`
+	if cell.signature == signature then
+		return
 	end
-	return if shape == "square" then WHITE else INK
+	cell.signature = signature
+	local t = self.theme
+	local fill: Color3? = nil
+	local textColor, strokeColor, strokeT = t.text, t.textStroke, 0.35
+	if state == "miss" then
+		fill = Color3.fromHex(t.miss)
+	elseif state == "hit" then
+		fill, textColor, strokeColor, strokeT = Color3.fromHex(t.hit), "ffffff", t.sunk, 0.4
+	elseif state == "sunk" then
+		fill, textColor, strokeT = Color3.fromHex(t.sunk), "ffffff", 1
+	elseif state == "goal" then
+		fill, textColor, strokeT = Color3.fromHex(t.goal), t.goalText, 1
+	elseif state == "run" then
+		fill, textColor, strokeT = Color3.fromHex(t.run), t.runText, 1
+	elseif state == "ship" then
+		fill, textColor, strokeT = SHIP, "ffffff", 1
+	elseif state == "block" then
+		textColor, strokeColor, strokeT = t.blockText, t.blockStroke, 0
+	end
+	cell.tile.BackgroundTransparency = if fill then 0 else 1
+	if fill then
+		cell.tile.BackgroundColor3 = fill
+	end
+	-- Vlastní loď na radaru má svítivý obrys jako na 3D stole.
+	local outline = if state == "ship" then t.shipOutline else nil
+	cell.stroke.Enabled = outline ~= nil
+	if outline then
+		cell.stroke.Color = Color3.fromHex(outline)
+	end
+	for _, ring in cell.rings do
+		ring.Enabled = state == "miss"
+		ring.Color = Color3.fromHex(t.missRing)
+	end
+	-- Voda a potopená loď jsou bez čísla, stejně jako vrak na 3D stole.
+	local shown = if state == "block" then "×" elseif state == "miss" or state == "sunk" then nil else text
+	cell.label.Text = shown or ""
+	cell.label.Visible = shown ~= nil
+	cell.label.TextColor3 = Color3.fromHex(textColor)
+	cell.label.TextStrokeColor3 = Color3.fromHex(strokeColor)
+	cell.label.TextStrokeTransparency = strokeT
+	local shade = dim == true or state == "block"
+	cell.shade.Visible = shade
+	-- Křížek leží nad ztlumením, aby byl čitelný. Jinak ztlumení zakryje celé políčko.
+	cell.shade.ZIndex = if state == "block" then 1 else 4
+	if shade then
+		cell.shade.BackgroundColor3 = Color3.fromHex(t.edge)
+		cell.shade.BackgroundTransparency = Config.DIM_TRANSPARENCY
+	end
 end
 
-local function markLook(mark: BoardModel.Mark): (Color3, "square" | "ring")
-	if mark == "hit" then
-		return HIT, "square"
-	elseif mark == "sunk" then
-		return SUNK, "square"
+-- Podoba moře podle obtížnosti stolu (SeaTheme.forLevel).
+function BoardFlat.setTheme(self: BoardFlat, theme: SeaTheme.Theme)
+	if self.theme == theme then
+		return
 	end
-	return WATER, "ring"
-end
-
-local function setText(cell: Cell, text: string?, color: Color3)
-	cell.label.Text = text or ""
-	cell.label.TextColor3 = color
-	cell.label.Visible = text ~= nil
+	self.theme = theme
+	paintStatic(self)
 end
 
 local function setBands(self: BoardFlat, ar: number?, ac: number?)
@@ -864,22 +993,13 @@ function BoardFlat.render(self: BoardFlat, state: BoardModel.State, result: stri
 			for col, cell in line do
 				local view = BoardModel.cell(state, row, col)
 				local kind = view.kind
-				local textColor = INK
-				if view.mark and kind ~= "goal" then
-					local fill, shape = markLook(view.mark)
-					textColor = paint(cell, fill, if kind == "dim" then Config.DIM_TRANSPARENCY else 0, shape)
-				elseif kind == "goal" then
-					paint(cell, SUN, 0, "ball")
-					cell.stroke.Thickness = 3
-					cell.stroke.Enabled = true
-				elseif kind == "run" then
-					paint(cell, WHITE, 0, "ball")
-					cell.stroke.Thickness = 2
-					cell.stroke.Enabled = true
+				local dim = kind == "dim"
+				-- Míření má přednost před značkou výstřelu.
+				if kind == "goal" or kind == "run" then
+					look(self, cell, kind, view.text)
 				else
-					paint(cell, cell.color, if kind == "dim" then Config.DIM_TRANSPARENCY else 0, "ball")
+					look(self, cell, view.mark or "water", view.text, dim)
 				end
-				setText(cell, view.text, textColor)
 			end
 		end
 	end
@@ -924,18 +1044,12 @@ function BoardFlat.renderOwn(
 	for row, line in self.cells do
 		for col, cell in line do
 			local view = BoardModel.ownCell(ships, blocked, foeMarks, row, col)
-			if view.mark then
-				local fill, shape = markLook(view.mark)
-				setText(cell, view.text, paint(cell, fill, 0, shape))
-			elseif view.ship then
-				setText(cell, view.text, paint(cell, SHIP, 0, "square"))
-			elseif view.blocked then
-				paint(cell, cell.color, Config.DIM_TRANSPARENCY, "ball")
-				setText(cell, "×", BLOCK)
-			else
-				paint(cell, cell.color, 0, "ball")
-				setText(cell, nil, INK)
-			end
+			local state: State = if view.mark
+				then view.mark
+				elseif view.ship then "ship"
+				elseif view.blocked then "block"
+				else "water"
+			look(self, cell, state, view.text)
 		end
 	end
 end

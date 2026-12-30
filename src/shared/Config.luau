@@ -17,8 +17,9 @@ return table.freeze({
 	CHAIR_DISTANCE = 8.8, -- jak daleko od středu stolu stojí židle
 	SEAT_HEIGHT = 1.8, -- střed neviditelného sedadla nad podlahou židle
 	CELL_STEP = 0.55, -- vzdálenost sousedních políček
-	BOARD_LEFT = -3.025, -- x sloupce s čísly řádků u strany 1 (deska je souměrná, strana 2 je má o 11 kroků dál)
-	BOARD_TOP = { -6.625, 0.575 }, -- z řádku s čísly sloupců na desce 1 a 2 u strany 1
+	-- Mřížka 11 × 11 (čísla a moře) leží uprostřed desky, kolem je rám půl políčka.
+	BOARD_LEFT = -2.75, -- x sloupce s čísly řádků u strany 1 (strana 2 je má o 10 kroků dál, na druhé straně)
+	BOARD_TOP = { -6.35, 0.85 }, -- z řádku s čísly sloupců na desce 1 a 2 u strany 1
 	PLATE_TOP = 3.112, -- výška horní plochy desky s mřížkou
 	-- Kamera u sedícího hráče na straně 1. Body určují jen směr pohledu (sklon asi 60°),
 	-- vzdálenost a posun dopočítá CameraController, aby deska ležela ve volné části obrazovky.
@@ -26,10 +27,10 @@ return table.freeze({
 	CAMERA_TARGET = { 0, 3.1, -1 }, -- kam
 	CAMERA_OWN_OFFSET = { 0, 9.5, 9.5 }, -- pohled na vlastní moře (rozmísťování, střílí soupeř)
 	CAMERA_OWN_TARGET = { 0, 3.1, 6 },
-	CAMERA_FILL = 0.9,
-	HALO_SIZE = 1.05, -- svatozář políček posledního výstřelu jako díl políčka
+	CAMERA_FILL = 0.9, -- jakou část volné plochy obrazovky deska zabere
+	HALO_SIZE = 1.05, -- obrys políček posledního výstřelu jako díl políčka (hladina i telefon)
 	HALO_BLINK = 0.3, -- délka jednoho bliknutí po dopadu v sekundách
-	HALO_BLINKS = 3, -- kolikrát svatozář po dopadu blikne -- jakou část volné plochy obrazovky deska zabere
+	HALO_BLINKS = 3, -- kolikrát svatozář po dopadu blikne
 	PLATE_SIZE = 6.6, -- strana desky s mřížkou
 	PLATE_Z = 3.6, -- vzdálenost středu desky od středu stolu (moře soupeře u strany 1 je v -Z)
 	CAMERA_SECONDS = 0.6, -- délka plynulého přesunu kamery
@@ -37,12 +38,19 @@ return table.freeze({
 	CAMERA_ABOVE = 4, -- návrat kamery: kolik nad postavu
 	BAND_WIDTH = 0.9, -- šířka pruhu jako díl políčka
 	BAND_HEIGHT = 0.01, -- tloušťka pruhu nad deskou
-	MARKER_LIFT = 0.015, -- o kolik je značka nad deskou
-	PICK_LIFT = 0.15, -- rovina pro klepnutí nad deskou jako díl políčka (vrchlík koule)
+	MARKER_LIFT = 0.015, -- o kolik je dno lodi nad deskou (hladina leží pod ním)
+	PICK_LIFT = 0.02, -- rovina pro klepnutí nad deskou jako díl políčka (hladina)
 	DIM_TRANSPARENCY = 0.6, -- políčka mimo zamířený obdélník
-	VALUE_LIFT = 0.33, -- hodnota políčka na kouli: výška nad deskou jako díl políčka (vrchol koule)
+	VALUE_LIFT = 0.33, -- dřív hodnota na kouli, hodnoty jsou teď na hladině; smaže se při úklidu
 	SHIP_DECK = 0.36, -- výška paluby lodi jako díl políčka, značky a hodnoty na lodi leží nad ní
-	SUNK_SHADE = 0.35, -- jas barev potopené lodi (1 = beze změny)
+	SUNK_SHADE = 0.6, -- jas barev vraku potopené lodi (1 = beze změny)
+	-- Moře na deskách (SeaSurface): hladina je jeden tenký díl se SurfaceGui nad každou deskou.
+	SEA_LIFT = 0.006, -- o kolik je hladina nad deskou ve studech
+	SEA_PIXELS = 100, -- body SurfaceGui na stud, určují ostrost čísel
+	SEA_LIGHT = 0, -- jak moc světlo ve scéně ovlivní barvy hladiny (0 až 1)
+	SEA_DRIFT_SECONDS = 7, -- jeden pomalý posun vlnek hladiny tam (a stejně dlouho zpátky)
+	WRECK_TILT = 14, -- náklon vraku potopené lodi ve stupních
+	WRECK_SINK = 0.12, -- o kolik studů vrak klesne
 	FOE_SHIP_TRANSPARENCY = 0.5, -- lodě soupeře ukázané po konci partie
 	PHONE_SHORT_SIDE = 500, -- kratší strana obrazovky telefonu je pod touto hodnotou
 	FLAT_PADDING = 4, -- okraj ploché mřížky v bodech

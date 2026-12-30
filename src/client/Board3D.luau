@@ -1,77 +1,72 @@
 --!strict
--- Míření a lodě na 3D stole. Jen vykresluje stav z BoardModel, nic nerozhoduje.
+-- Moře a lodě na 3D stole. Jen vykresluje stav z BoardModel, nic nerozhoduje.
 -- Všechny díly vznikají jen na klientovi ve vlastní složce ve Workspace, soupeř je nevidí.
+-- Políčka kreslí hladina (SeaSurface), tady vznikají jen lodě, vraky a hodnoty nad palubou.
 --
 -- Souřadnice jsou vůči pivotu stolu (střed stolu na podlaze). Fyzické políčko (pr, pc), obojí 1..10,
 -- má střed x = BOARD_LEFT + pc * CELL_STEP, z = BOARD_TOP[deska] + pr * CELL_STEP.
 -- Index 0 je řádek nebo sloupec s čísly na okraji.
 -- Strana 1 sedí u +Z, moře soupeře je deska 1 a logické políčko = fyzické.
--- Strana 2 sedí u -Z a vidí stůl otočeně, moře soupeře je deska 2 a fyzické = (11 - řádek, 11 - sloupec).
--- Čísla na okraji (logický index 0) jsou proto u strany 2 na fyzickém indexu 11, aby pruh vedl od čísla k políčku.
+-- Strana 2 sedí u -Z a vidí stůl otočeně, moře soupeře je deska 2 a fyzické = (10 - řádek, 10 - sloupec).
+-- Mřížka s čísly tak u obou stran leží na indexech 0 až 10, uprostřed desky.
 -- Vlastní deska se převádí stejně, jen leží na druhé desce.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
 local BoardModel = require(script.Parent.BoardModel)
+local SeaSurface = require(script.Parent.SeaSurface)
 
 local SIZE: number = Config.GRID_SIZE
 local STEP: number = Config.CELL_STEP
 local LEFT: number = Config.BOARD_LEFT
 local TOP: { number } = Config.BOARD_TOP
 local PLATE_TOP: number = Config.PLATE_TOP
-local BAND_COLOR: Color3 = Color3.new(1, 0.82, 0.25)
-local BAND_WIDTH: number = Config.BAND_WIDTH * STEP -- šířka pruhu jako díl políčka
-local BAND_HEIGHT: number = Config.BAND_HEIGHT -- tloušťka pruhu nad deskou
-local MARKER_LIFT: number = Config.MARKER_LIFT -- o kolik je značka nad deskou (nad pruhem)
-local PICK_LIFT: number = Config.PICK_LIFT * STEP -- výška roviny pro klepnutí nad deskou, zhruba střed vrchlíku koule
-local VALUE_Y: number = PLATE_TOP + Config.VALUE_LIFT * STEP -- hodnota na kouli
-local DECK: number = Config.SHIP_DECK * STEP -- o kolik výš leží značka nebo hodnota na lodi
-local SHIP_TEXT: Color3 = Color3.new(1, 1, 1) -- hodnota na tmavé palubě
+local MARKER_LIFT: number = Config.MARKER_LIFT -- o kolik je dno lodi nad deskou
+local PICK_LIFT: number = Config.PICK_LIFT * STEP -- výška roviny pro klepnutí nad deskou
+local DECK: number = Config.SHIP_DECK * STEP -- výška paluby lodi nad jejím dnem
+local DECK_LABEL_Y: number = PLATE_TOP + MARKER_LIFT + DECK + 0.01 -- hodnota nad palubou
+local DECK_LABEL_SIZE = 0.62 -- strana štítku nad palubou jako díl políčka
+local DECK_PIXELS = 100 -- body SurfaceGui na stud u štítku nad palubou
 
--- Druh značky na jméno modelu v Assets.
-local TEMPLATE_NAMES: { [string]: string } = {
-	goal = "mireni",
-	run = "mezisoucet",
-	hit = "zasah",
-	miss = "voda",
-	sunk = "potopena",
-	zakaz = "zakaz",
-	ship2 = "lod2",
-	ship3 = "lod3",
-}
+-- Barvy posledních výstřelů jako ve výpisu: hráč žlutě, soupeř fialově.
+local MINE_COLOR = Color3.fromHex("ffd23f")
+local FOE_COLOR = Color3.fromHex("b48cff")
 
 export type Desk = "enemy" | "own"
 
-type Marker = { kind: string, model: Model, label: TextLabel?, parts: { BasePart }, fade: number, lift: number }
-type Label = { part: BasePart, text: TextLabel, color: Color3, y: number, onShip: boolean? }
-type Ship = { model: Model, parts: { BasePart }, colors: { [BasePart]: Color3 }, sunk: boolean, fade: number }
+-- Hodnota nad palubou lodi: malý štítek, u zásahu s červeným podkladem.
+type DeckLabel = { part: BasePart, back: Frame, text: TextLabel, signature: string }
+type Ship = {
+	model: Model,
+	parts: { BasePart },
+	colors: { [BasePart]: Color3 },
+	base: CFrame, -- poloha nepotopené lodi
+	sunk: boolean,
+	fade: number,
+	outline: Highlight?,
+}
 
 type Fields = {
 	pivot: CFrame,
 	side: number,
 	enemy: number, -- deska s mořem soupeře
 	own: number, -- vlastní deska
-	turn: CFrame, -- otočení čísel a značek, aby je hráč četl správně
+	turn: CFrame, -- otočení hladiny a štítků, aby je hráč četl správně
 	folder: Folder,
-	balls: { [string]: BasePart }, -- klíč "deska:pr:pc"
-	ballModifier: { [BasePart]: number }, -- původní LocalTransparencyModifier
-	hiddenGuis: { [SurfaceGui]: boolean }, -- původní Enabled
-	markers: { [string]: Marker }, -- klíč "pr:pc" na moři soupeře
-	labels: { [string]: Label }, -- hodnoty bez značky na moři soupeře
-	ownMarkers: { [string]: Marker }, -- klíč "pr:pc" na vlastní desce
-	ownLabels: { [string]: Label }, -- hodnoty na vlastních lodích
-	ships: { [string]: Ship }, -- vlastní lodě, klíč jsou jejich políčka
-	foeShips: { [string]: Ship }, -- lodě soupeře po konci partie
-	foeCells: { [string]: boolean }, -- fyzická políčka "pr:pc" pod loděmi soupeře
-	lastState: BoardModel.State?, -- poslední stav z render, kvůli renderFoeShips
+	theme: SeaTheme.Theme,
+	enemySea: SeaSurface.SeaSurface,
+	ownSea: SeaSurface.SeaSurface,
+	deckLabels: { [string]: DeckLabel }, -- klíč "deska:pr:pc"
 	templates: { [string]: Model },
-	labelTemplate: BasePart, -- Popisek z Assets.stul, jen se klonuje
-	bandRow: BasePart,
-	bandCol: BasePart,
-	halos: { [string]: BasePart }, -- svatozáře posledních výstřelů, klíč "deska:pr:pc"
-	haloSets: { [number]: string }, -- políčka svatozáří na desce jako text, kvůli poznání změny
+	ships: { [string]: Ship }, -- vlastní lodě, klíč jsou jejich políčka
+	wrecks: { [string]: Ship }, -- potopené lodě soupeře
+	foeShips: { [string]: Ship }, -- zbylé lodě soupeře po konci partie
+	foeCells: { [string]: boolean }, -- fyzická políčka "pr:pc" pod zbylými loděmi soupeře
+	lastState: BoardModel.State?, -- poslední stav z render, kvůli renderFoeShips
+	lastWrecks: { { string } },
 	alive: boolean,
 }
 
@@ -80,14 +75,10 @@ Board3D.__index = Board3D
 
 export type Board3D = typeof(setmetatable({} :: Fields, Board3D))
 
-local function key(board: number, pr: number, pc: number): string
-	return `{board}:{pr}:{pc}`
-end
-
 -- Logický index (0 = číslo na okraji) na fyzický podle strany.
 local function physical(side: number, row: number, col: number): (number, number)
 	if side == 2 then
-		return SIZE + 1 - row, SIZE + 1 - col
+		return SIZE - row, SIZE - col
 	end
 	return row, col
 end
@@ -112,17 +103,6 @@ local function quiet(part: BasePart)
 	part.CastShadow = false
 end
 
-local function textOf(root: Instance): TextLabel?
-	-- Popisek může být sám kořen (číslo na okraji), nebo díl uvnitř modelu (značka).
-	local popisek = if root:FindFirstChild("Gui") then root else root:FindFirstChild("Popisek", true)
-	local gui = popisek and popisek:FindFirstChild("Gui")
-	local text = gui and gui:FindFirstChild("Text")
-	if text and text:IsA("TextLabel") then
-		return text
-	end
-	return nil
-end
-
 local function partsOf(model: Model): { BasePart }
 	local out: { BasePart } = {}
 	for _, item in model:GetDescendants() do
@@ -133,22 +113,14 @@ local function partsOf(model: Model): { BasePart }
 	return out
 end
 
-local function setOnTop(label: TextLabel, onTop: boolean)
-	local gui = label.Parent
-	if gui and gui:IsA("SurfaceGui") then
-		gui.AlwaysOnTop = onTop
-	end
-end
-
 -- Svislá polovina dílu (i otočeného válce) ve světě.
 local function halfHeight(part: BasePart): number
 	local cf, s = part.CFrame, part.Size
 	return (math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z) / 2
 end
 
--- Model značky z Assets: počátek je na horní ploše dlaždice, 1 jednotka = 1 políčko.
--- Dlaždice pod počátkem by na stole zakryla pruh, proto se zahodí.
--- Lodě mají počátek uprostřed pod trupem, délku podél X a příď k +X, dlaždici nemají.
+-- Model lodi z Assets: počátek je uprostřed pod trupem, délka podél X, příď k +X, 1 jednotka = 1 políčko.
+-- Případná dlaždice pod počátkem by zakryla hladinu, proto se zahodí.
 local function prepareTemplate(name: string): Model
 	local assets = ReplicatedStorage:WaitForChild("Assets")
 	local source = assets:WaitForChild(name)
@@ -162,7 +134,7 @@ local function prepareTemplate(name: string): Model
 				quiet(item)
 			end
 		elseif item:IsA("SurfaceGui") and item.Face ~= Enum.NormalId.Top then
-			-- Popisek na boku lodi má jen ukázkové číslo, hodnoty jsou na políčkách.
+			-- Popisek na boku lodi má jen ukázkové číslo, hodnoty jsou nad palubou.
 			local text = item:FindFirstChild("Text")
 			if text and text:IsA("TextLabel") then
 				text.Text = ""
@@ -174,250 +146,90 @@ local function prepareTemplate(name: string): Model
 	return model
 end
 
-local function makeBand(folder: Folder): BasePart
-	local part = Instance.new("Part")
-	part.Name = "Pruh"
-	part.Material = Enum.Material.SmoothPlastic
-	part.Color = BAND_COLOR
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Transparency = 1
-	part.Size = Vector3.new(STEP, BAND_HEIGHT, STEP)
-	quiet(part)
-	part.Parent = folder
-	return part
-end
-
--- Koule na deskách: najde je podle polohy, provaz mezi deskami vyjde mimo mřížku.
-local function findBalls(tableModel: Model, pivot: CFrame): { [string]: BasePart }
-	local balls: { [string]: BasePart } = {}
-	for _, item in tableModel:GetDescendants() do
-		if item:IsA("Part") and item.Shape == Enum.PartType.Ball then
-			local p = pivot:PointToObjectSpace(item.Position)
-			if math.abs(p.Y - PLATE_TOP) < STEP then
-				for board = 1, 2 do
-					local pc = math.round((p.X - LEFT) / STEP)
-					local pr = math.round((p.Z - TOP[board]) / STEP)
-					local exact = spot(board, pr, pc, p.Y)
-					if
-						pr >= 1
-						and pr <= SIZE
-						and pc >= 1
-						and pc <= SIZE
-						and (exact - p).Magnitude < STEP * 0.25
-					then
-						balls[key(board, pr, pc)] = item
-					end
-				end
-			end
-		end
-	end
-	return balls
-end
-
-function Board3D.new(tableModel: Model, side: number): Board3D
+function Board3D.new(tableModel: Model, side: number, theme: SeaTheme.Theme?): Board3D
 	local pivot = tableModel:GetPivot()
 	local enemy = if side == 2 then 2 else 1
 	local own = if side == 2 then 1 else 2
+	local look = theme or SeaTheme.more
 
 	local folder = Instance.new("Folder")
 	folder.Name = "Board3D"
 
-	local stul = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("stul")
-	local template = stul:FindFirstChild("Popisek", true)
-	assert(template and template:IsA("BasePart"), "Assets.stul nemá díl Popisek")
-
-	local templates: { [string]: Model } = {}
-	for kind, name in TEMPLATE_NAMES do
-		templates[kind] = prepareTemplate(name)
-	end
+	-- Text na horní straně dílu má horní okraj k -X dílu. Otočení o -90° ho natočí od hráče
+	-- strany 1 (k -Z), strana 2 sedí naproti, proto +90°. Ověřeno ve Studiu.
+	local turn = CFrame.Angles(0, if side == 2 then math.pi / 2 else -math.pi / 2, 0)
 
 	local self: Fields = {
 		pivot = pivot,
 		side = side,
 		enemy = enemy,
 		own = own,
-		-- Text na horní straně dílu má horní okraj k -X dílu. Otočení o -90° ho natočí od hráče
-		-- strany 1 (k -Z), strana 2 sedí naproti, proto +90°. Ověřeno ve Studiu.
-		turn = CFrame.Angles(0, if side == 2 then math.pi / 2 else -math.pi / 2, 0),
+		turn = turn,
 		folder = folder,
-		balls = findBalls(tableModel, pivot),
-		ballModifier = {},
-		hiddenGuis = {},
-		markers = {},
-		labels = {},
-		ownMarkers = {},
-		ownLabels = {},
+		theme = look,
+		enemySea = SeaSurface.new(folder, pivot, enemy, turn, look),
+		ownSea = SeaSurface.new(folder, pivot, own, turn, look),
+		deckLabels = {},
+		templates = { ship2 = prepareTemplate("lod2"), ship3 = prepareTemplate("lod3") },
 		ships = {},
+		wrecks = {},
 		foeShips = {},
 		foeCells = {},
 		lastState = nil,
-		templates = templates,
-		labelTemplate = template :: BasePart,
-		bandRow = makeBand(folder),
-		bandCol = makeBand(folder),
-		halos = {},
-		haloSets = {},
+		lastWrecks = {},
 		alive = true,
 	}
-	for _, ball in self.balls do
-		self.ballModifier[ball] = ball.LocalTransparencyModifier
-	end
-
-	-- Čísla, která má ručně postavený stůl, jsou natočená jen pro stranu 1. Lokálně se schovají.
-	for _, item in tableModel:GetDescendants() do
-		if item:IsA("SurfaceGui") and item.Parent and item.Parent.Name == "Popisek" then
-			self.hiddenGuis[item] = item.Enabled
-			item.Enabled = false
-		end
-	end
-
-	-- Čísla řádků a sloupců na obou deskách, natočená pro stranu hráče.
-	local labelY = PLATE_TOP + BAND_HEIGHT + 0.004 + template.Size.Y / 2
-	for _, board in { enemy, own } do
-		for n = 1, SIZE do
-			for _, rc in { { n, 0 }, { 0, n } } do
-				local pr, pc = physical(side, rc[1], rc[2])
-				local label = template:Clone() :: BasePart
-				quiet(label)
-				label.Name = "Cislo"
-				label.CFrame = pivot * CFrame.new(spot(board, pr, pc, labelY)) * self.turn
-				local text = textOf(label)
-				if text then
-					text.Text = tostring(n)
-				end
-				label.Parent = folder
-			end
-		end
-	end
 
 	folder.Parent = Workspace
 	return setmetatable(self, Board3D)
 end
 
--- Pruh mezi dvěma logickými políčky moře soupeře (včetně krajních).
-local function placeBand(self: Board3D, part: BasePart, r0: number, c0: number, r1: number, c1: number)
-	local ar, ac = physical(self.side, r0, c0)
-	local br, bc = physical(self.side, r1, c1)
-	local y = PLATE_TOP + BAND_HEIGHT / 2 + 0.002
-	local a = spot(self.enemy, ar, ac, y)
-	local b = spot(self.enemy, br, bc, y)
-	part.Size = Vector3.new(math.abs(b.X - a.X) + BAND_WIDTH, BAND_HEIGHT, math.abs(b.Z - a.Z) + BAND_WIDTH)
-	part.CFrame = self.pivot * CFrame.new((a + b) / 2)
-	part.Transparency = 0
+-- Svítivý obrys lodi na radaru, jinde žádný.
+local function outlineShip(self: Board3D, ship: Ship)
+	local color = self.theme.shipOutline
+	if not color then
+		if ship.outline then
+			ship.outline:Destroy()
+			ship.outline = nil
+		end
+		return
+	end
+	local h = ship.outline
+	if not h then
+		h = Instance.new("Highlight")
+		assert(h)
+		h.Name = "Obrys"
+		h.FillTransparency = 1
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Adornee = ship.model
+		h.Parent = ship.model
+		ship.outline = h
+	end
+	h.OutlineColor = Color3.fromHex(color)
+	h.OutlineTransparency = ship.fade
 end
 
--- Značka na políčku. Model se vytvoří jen při změně druhu, jinak se jen upraví.
--- lift: o kolik výš než obvykle (na palubě lodi), fade: průhlednost (ztlumení), onTop: text přes lodě.
-local function placeMarker(
-	self: Board3D,
-	layer: { [string]: Marker },
-	cellKey: string,
-	kind: string,
-	board: number,
-	pr: number,
-	pc: number,
-	lift: number,
-	text: string?,
-	fade: number,
-	onTop: boolean
-)
-	local marker = layer[cellKey]
-	if marker and marker.kind ~= kind then
-		marker.model:Destroy()
-		marker = nil
+-- Podoba moře podle obtížnosti stolu (SeaTheme.forLevel).
+function Board3D.setTheme(self: Board3D, theme: SeaTheme.Theme)
+	if not self.alive or self.theme == theme then
+		return
 	end
-	if not marker then
-		local model = self.templates[kind]:Clone()
-		marker = { kind = kind, model = model, label = textOf(model), parts = partsOf(model), fade = 0, lift = -1 }
-		layer[cellKey] = marker
-	end
-	local m = marker :: Marker
-	if m.lift ~= lift then
-		m.model:PivotTo(self.pivot * CFrame.new(spot(board, pr, pc, PLATE_TOP + MARKER_LIFT + lift)) * self.turn)
-		m.lift = lift
-	end
-	if m.fade ~= fade then
-		for _, part in m.parts do
-			part.LocalTransparencyModifier = fade
-		end
-		m.fade = fade
-	end
-	local label = m.label
-	if label then
-		label.Text = text or ""
-		label.TextTransparency = fade
-		setOnTop(label, onTop)
-	end
-	if m.model.Parent == nil then
-		m.model.Parent = self.folder
-	end
-end
-
--- Hodnota políčka bez značky: malý text na kouli, nebo na palubě lodi (přes loď, bílý s obrysem).
-local function placeLabel(
-	self: Board3D,
-	layer: { [string]: Label },
-	cellKey: string,
-	board: number,
-	pr: number,
-	pc: number,
-	y: number,
-	text: string,
-	fade: number,
-	onShip: boolean
-)
-	local entry = layer[cellKey]
-	if not entry then
-		local part = self.labelTemplate:Clone()
-		quiet(part)
-		part.Name = "Hodnota"
-		local label = textOf(part)
-		if not label then
-			part:Destroy()
-			return
-		end
-		entry = { part = part, text = label, color = label.TextColor3, y = -1, onShip = nil }
-		layer[cellKey] = entry
-	end
-	local e = entry :: Label
-	if e.y ~= y then
-		e.part.CFrame = self.pivot * CFrame.new(spot(board, pr, pc, y)) * self.turn
-		e.y = y
-	end
-	if e.onShip ~= onShip then
-		e.text.TextColor3 = if onShip then SHIP_TEXT else e.color
-		e.text.TextStrokeTransparency = if onShip then 0 else 1
-		setOnTop(e.text, onShip)
-		e.onShip = onShip
-	end
-	e.text.Text = text
-	e.text.TextTransparency = fade
-	if e.part.Parent == nil then
-		e.part.Parent = self.folder
-	end
-end
-
-local function sweepMarkers(layer: { [string]: Marker }, seen: { [string]: boolean })
-	for cellKey, marker in layer do
-		if not seen[cellKey] then
-			marker.model:Destroy()
-			layer[cellKey] = nil
+	self.theme = theme
+	self.enemySea:setTheme(theme)
+	self.ownSea:setTheme(theme)
+	for _, cache in { self.ships, self.wrecks, self.foeShips } do
+		for _, ship in cache do
+			outlineShip(self, ship)
 		end
 	end
-end
-
-local function sweepLabels(layer: { [string]: Label }, seen: { [string]: boolean })
-	for cellKey, entry in layer do
-		if not seen[cellKey] then
-			entry.part:Destroy()
-			layer[cellKey] = nil
-		end
+	for _, entry in self.deckLabels do
+		entry.signature = "" -- barvy štítků se překreslí při dalším vykreslení
 	end
 end
 
 -- Lodě na desce: lod2 nebo lod3 přes jejich políčka. Vodorovná loď (stejný řádek) má příď vpravo
 -- od hráče, svislá od hráče. cells dostane fyzická políčka "pr:pc" pod loděmi.
+-- Potopená loď ztmavne, klesne a nakloní se (vrak). Lodě, které jsou v skip, se vynechají.
 local function syncShips(
 	self: Board3D,
 	cache: { [string]: Ship },
@@ -425,13 +237,17 @@ local function syncShips(
 	ships: { { string } },
 	isSunk: ({ string }) -> boolean,
 	fade: number,
-	cells: { [string]: boolean }
+	cells: { [string]: boolean },
+	skip: { [string]: Ship }?
 )
 	local seen: { [string]: boolean } = {}
 	for _, ship in ships do
 		local sorted = table.clone(ship)
 		table.sort(sorted)
 		local id = table.concat(sorted, ";")
+		if skip and skip[id] then
+			continue
+		end
 		local sum = Vector3.zero
 		local n = 0
 		local firstRow: number? = nil
@@ -456,15 +272,19 @@ local function syncShips(
 				local model = self.templates[if n >= 3 then "ship3" else "ship2"]:Clone()
 				-- Model má příď k +X. Strana 1: vpravo je +X, od hráče -Z. Strana 2 vidí stůl otočeně.
 				local angle = (if horizontal then 0 else math.pi / 2) + (if self.side == 2 then math.pi else 0)
-				model:PivotTo(self.pivot * CFrame.new(sum / n) * CFrame.Angles(0, angle, 0))
+				local base = self.pivot * CFrame.new(sum / n) * CFrame.Angles(0, angle, 0)
+				model:PivotTo(base)
 				local parts = partsOf(model)
 				local colors: { [BasePart]: Color3 } = {}
 				for _, part in parts do
 					colors[part] = part.Color
 				end
-				entry = { model = model, parts = parts, colors = colors, sunk = false, fade = 0 }
-				cache[id] = entry
+				local created: Ship =
+					{ model = model, parts = parts, colors = colors, base = base, sunk = false, fade = 0, outline = nil }
+				cache[id] = created
 				model.Parent = self.folder
+				outlineShip(self, created)
+				entry = created
 			end
 			local e = entry :: Ship
 			local sunk = isSunk(ship)
@@ -472,6 +292,12 @@ local function syncShips(
 				for part, color in e.colors do
 					part.Color = if sunk then color:Lerp(Color3.new(0, 0, 0), 1 - Config.SUNK_SHADE) else color
 				end
+				-- Vrak klesne a nakloní se kolem své délky (osa X modelu).
+				e.model:PivotTo(
+					if sunk
+						then e.base * CFrame.new(0, -Config.WRECK_SINK, 0) * CFrame.Angles(math.rad(Config.WRECK_TILT), 0, 0)
+						else e.base
+				)
 				e.sunk = sunk
 			end
 			if e.fade ~= fade then
@@ -479,6 +305,7 @@ local function syncShips(
 					part.LocalTransparencyModifier = fade
 				end
 				e.fade = fade
+				outlineShip(self, e)
 			end
 		end
 	end
@@ -490,66 +317,128 @@ local function syncShips(
 	end
 end
 
--- Moře soupeře: míření, značky výstřelů a hodnoty políček.
-function Board3D.render(self: Board3D, state: BoardModel.State)
+-- Hodnota nad palubou lodi. state: "ship" (bílé číslo), "hit" nebo "sunk" (číslo na barevném štítku).
+local function placeDeckLabel(
+	self: Board3D,
+	seen: { [string]: boolean },
+	board: number,
+	pr: number,
+	pc: number,
+	text: string,
+	state: string
+)
+	local k = `{board}:{pr}:{pc}`
+	seen[k] = true
+	local entry = self.deckLabels[k]
+	if not entry then
+		local part = Instance.new("Part")
+		part.Name = "Hodnota"
+		part.Transparency = 1
+		part.Size = Vector3.new(STEP * DECK_LABEL_SIZE, 0.01, STEP * DECK_LABEL_SIZE)
+		part.CFrame = self.pivot * CFrame.new(spot(board, pr, pc, DECK_LABEL_Y)) * self.turn
+		quiet(part)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Top
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = DECK_PIXELS
+		gui.LightInfluence = 0
+		gui.AlwaysOnTop = true -- přes trup lodi
+		gui.Parent = part
+		local back = Instance.new("Frame")
+		back.Size = UDim2.fromScale(1, 1)
+		back.BorderSizePixel = 0
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0.25, 0)
+		c.Parent = back
+		back.Parent = gui
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextStrokeTransparency = 0
+		label.Parent = back
+		part.Parent = self.folder
+		entry = { part = part, back = back, text = label, signature = "" }
+		self.deckLabels[k] = entry
+	end
+	local e = entry :: DeckLabel
+	local signature = `{state}|{text}`
+	if e.signature == signature then
+		return
+	end
+	e.signature = signature
+	local t = self.theme
+	local fill = if state == "hit" then t.hit elseif state == "sunk" then t.sunk else nil
+	e.back.BackgroundTransparency = if fill then 0 else 1
+	if fill then
+		e.back.BackgroundColor3 = Color3.fromHex(fill)
+	end
+	e.text.Text = text
+	e.text.TextStrokeColor3 = Color3.fromHex(fill or t.textStroke)
+end
+
+local function sweepDeckLabels(self: Board3D, board: number, seen: { [string]: boolean })
+	local prefix = `{board}:`
+	for k, entry in self.deckLabels do
+		if string.sub(k, 1, #prefix) == prefix and not seen[k] then
+			entry.part:Destroy()
+			self.deckLabels[k] = nil
+		end
+	end
+end
+
+-- Vzhled políčka moře soupeře podle BoardModel. Míření má přednost před značkou výstřelu.
+local function enemyLook(view: BoardModel.CellView): SeaSurface.Look
+	local kind = view.kind
+	local dim = kind == "dim"
+	if kind == "goal" then
+		return { state = "goal", text = view.text }
+	elseif kind == "run" then
+		return { state = "run", text = view.text }
+	elseif view.mark then
+		return { state = view.mark, text = view.text, dim = dim }
+	end
+	return { state = "water", text = view.text, dim = dim }
+end
+
+-- Moře soupeře: míření, výsledky výstřelů a vraky potopených lodí.
+-- wrecks: potopené lodě soupeře ze shot.sunk (políčka "řádek,sloupec"), nil nechá poslední.
+function Board3D.render(self: Board3D, state: BoardModel.State, wrecks: { { string } }?)
 	if not self.alive then
 		return
 	end
 	self.lastState = state
-	local seenMarkers: { [string]: boolean } = {}
-	local seenLabels: { [string]: boolean } = {}
+	if wrecks then
+		self.lastWrecks = wrecks
+	end
+	-- Políčka pod vraky a pod zbylými loděmi soupeře mají hodnotu nad palubou.
+	local cells: { [string]: boolean } = table.clone(self.foeCells)
+	syncShips(self, self.wrecks, self.enemy, self.lastWrecks, function(): boolean
+		return true
+	end, 0, cells)
+
+	local seen: { [string]: boolean } = {}
 	for row = 1, SIZE do
 		for col = 1, SIZE do
 			local view = BoardModel.cell(state, row, col)
+			local look = enemyLook(view)
 			local pr, pc = physical(self.side, row, col)
-			local cellKey = `{pr}:{pc}`
-			local kind = view.kind
-			-- Míření má přednost před značkou výstřelu.
-			local markKind: string? = if kind == "goal" or kind == "run" then kind else view.mark
-			local onShip = self.foeCells[cellKey] == true
-			local fade = if kind == "dim" then Config.DIM_TRANSPARENCY else 0
-
-			local ball = self.balls[key(self.enemy, pr, pc)]
-			if ball then
-				ball.LocalTransparencyModifier = if markKind or onShip
-					then 1
-					elseif kind == "dim" then Config.DIM_TRANSPARENCY
-					else self.ballModifier[ball] or 0
+			local text = view.text
+			if cells[`{pr}:{pc}`] and text and look.state ~= "goal" and look.state ~= "run" then
+				-- Vrak je bez čísel, aby ho nezakrývaly. Jinak je hodnota nad palubou
+				-- a pod průhlednou lodí by prosvítala podruhé.
+				if view.mark ~= "sunk" then
+					placeDeckLabel(self, seen, self.enemy, pr, pc, text, view.mark or "ship")
+				end
+				look = { state = look.state, dim = look.dim }
 			end
-
-			if markKind then
-				seenMarkers[cellKey] = true
-				placeMarker(
-					self,
-					self.markers,
-					cellKey,
-					markKind,
-					self.enemy,
-					pr,
-					pc,
-					if onShip then DECK else 0,
-					view.text,
-					fade,
-					onShip
-				)
-			elseif view.text then
-				seenLabels[cellKey] = true
-				local y = if onShip then PLATE_TOP + MARKER_LIFT + DECK + 0.01 else VALUE_Y
-				placeLabel(self, self.labels, cellKey, self.enemy, pr, pc, y, view.text, fade, onShip)
-			end
+			self.enemySea:setCell(row, col, look)
 		end
 	end
-	sweepMarkers(self.markers, seenMarkers)
-	sweepLabels(self.labels, seenLabels)
-
-	local ar, ac = state.row, state.col
-	if ar and ac then
-		placeBand(self, self.bandRow, ar, 0, ar, ac)
-		placeBand(self, self.bandCol, 0, ac, ar, ac)
-	else
-		self.bandRow.Transparency = 1
-		self.bandCol.Transparency = 1
-	end
+	sweepDeckLabels(self, self.enemy, seen)
+	self.enemySea:setBands(state.row, state.col)
 end
 
 -- Vlastní deska: lodě s hodnotami, křížky při rozmísťování a výstřely soupeře.
@@ -562,7 +451,6 @@ function Board3D.renderOwn(
 	end
 	local foeMarks = own.foeMarks
 	local shipSet = BoardModel.cellSet(own.ships)
-	local shipCells: { [string]: boolean } = {}
 	syncShips(self, self.ships, self.own, own.ships, function(ship: { string }): boolean
 		for _, cell in ship do
 			if foeMarks[cell] == "sunk" then
@@ -570,57 +458,40 @@ function Board3D.renderOwn(
 			end
 		end
 		return false
-	end, 0, shipCells)
+	end, 0, {})
 
-	local seenMarkers: { [string]: boolean } = {}
-	local seenLabels: { [string]: boolean } = {}
+	local seen: { [string]: boolean } = {}
 	for row = 1, SIZE do
 		for col = 1, SIZE do
 			local view = BoardModel.ownCell(shipSet, own.blocked, foeMarks, row, col)
-			local pr, pc = physical(self.side, row, col)
-			local cellKey = `{pr}:{pc}`
-			local markKind: string? = view.mark or (if view.blocked then "zakaz" else nil)
-			local lift = if view.ship then DECK else 0
-
-			local ball = self.balls[key(self.own, pr, pc)]
-			if ball then
-				ball.LocalTransparencyModifier = if markKind or view.ship then 1 else self.ballModifier[ball] or 0
-			end
-
-			if markKind then
-				seenMarkers[cellKey] = true
-				placeMarker(self, self.ownMarkers, cellKey, markKind, self.own, pr, pc, lift, view.text, 0, view.ship)
-			elseif view.ship and view.text then
-				seenLabels[cellKey] = true
-				local y = PLATE_TOP + MARKER_LIFT + DECK + 0.01
-				placeLabel(self, self.ownLabels, cellKey, self.own, pr, pc, y, view.text, 0, true)
+			local look: SeaSurface.Look = if view.mark
+				then { state = view.mark } -- zásahy jsou jen na lodích, hodnota je nad palubou
+				elseif view.ship then { state = "ship" }
+				elseif view.blocked then { state = "block" }
+				else { state = "water" }
+			self.ownSea:setCell(row, col, look)
+			local text = view.text
+			-- Vrak je bez čísel, aby ho nezakrývaly.
+			if view.ship and text and view.mark ~= "sunk" then
+				local pr, pc = physical(self.side, row, col)
+				placeDeckLabel(self, seen, self.own, pr, pc, text, view.mark or "ship")
 			end
 		end
 	end
-	sweepMarkers(self.ownMarkers, seenMarkers)
-	sweepLabels(self.ownLabels, seenLabels)
+	sweepDeckLabels(self, self.own, seen)
 end
 
--- Lodě soupeře po konci partie, poloprůhledné. nil je schová.
+-- Lodě soupeře po konci partie, poloprůhledné. Potopené už leží jako vraky. nil je schová.
 function Board3D.renderFoeShips(self: Board3D, ships: { { string } }?)
 	if not self.alive then
 		return
 	end
 	local cells: { [string]: boolean } = {}
-	syncShips(self, self.foeShips, self.enemy, ships or {}, function(ship: { string }): boolean
-		local state = self.lastState
-		if not state then
-			return false
-		end
-		for _, cell in ship do
-			if state.marks[cell] == "sunk" then
-				return true
-			end
-		end
+	syncShips(self, self.foeShips, self.enemy, ships or {}, function(): boolean
 		return false
-	end, Config.FOE_SHIP_TRANSPARENCY, cells)
+	end, Config.FOE_SHIP_TRANSPARENCY, cells, self.wrecks)
 	self.foeCells = cells
-	-- Značky a hodnoty pod loděmi se zvednou na palubu, koule pod nimi zmizí.
+	-- Hodnoty pod loděmi se zvednou na palubu.
 	local state = self.lastState
 	if state then
 		Board3D.render(self, state)
@@ -628,7 +499,7 @@ function Board3D.renderFoeShips(self: Board3D, ships: { { string } }?)
 end
 
 -- Políčko pod bodem obrazovky (InputObject.Position, tedy bez horní lišty): logický řádek, sloupec a deska.
--- Klepnutí mezi koulemi patří nejbližšímu políčku, mimo obě mřížky vrací nil.
+-- Klepnutí na linku patří nejbližšímu políčku, mimo obě mřížky vrací nil.
 function Board3D.pick(self: Board3D, screenPosition: Vector2): (number?, number?, Desk?)
 	local camera = Workspace.CurrentCamera
 	if not self.alive or not camera then
@@ -646,71 +517,16 @@ function Board3D.pick(self: Board3D, screenPosition: Vector2): (number?, number?
 	end
 	local hit = origin + direction * t
 	local pc = math.round((hit.X - LEFT) / STEP)
-	if pc < 1 or pc > SIZE then
-		return nil, nil, nil
-	end
 	for _, desk: Desk in { "enemy" :: Desk, "own" :: Desk } do
 		local board = if desk == "enemy" then self.enemy else self.own
 		local pr = math.round((hit.Z - TOP[board]) / STEP)
-		if pr >= 1 and pr <= SIZE then
-			-- Převod je sám sobě inverzní.
-			local row, col = physical(self.side, pr, pc)
+		-- Převod je sám sobě inverzní.
+		local row, col = physical(self.side, pr, pc)
+		if row >= 1 and row <= SIZE and col >= 1 and col <= SIZE then
 			return row, col, desk
 		end
 	end
 	return nil, nil, nil
-end
-
--- Barvy posledních výstřelů jako ve výpisu: hráč žlutě, soupeř fialově.
-local MINE_COLOR = Color3.fromHex("ffd23f")
-local FOE_COLOR = Color3.fromHex("b48cff")
-
-local function haloSet(self: Board3D, board: number, cells: { [string]: boolean }, color: Color3)
-	local list = {}
-	for cell in cells do
-		table.insert(list, cell)
-	end
-	table.sort(list)
-	local signature = table.concat(list, ";")
-	if self.haloSets[board] == signature then
-		return
-	end
-	self.haloSets[board] = signature
-	local prefix = `{board}:`
-	for k, part in self.halos do
-		if string.sub(k, 1, #prefix) == prefix then
-			part:Destroy()
-			self.halos[k] = nil
-		end
-	end
-	local size = STEP * Config.HALO_SIZE
-	for _, cell in list do
-		local row, col = parseCell(cell)
-		if row and col then
-			local pr, pc = physical(self.side, row, col)
-			local part = Instance.new("Part")
-			part.Name = "Svatozar"
-			part.Shape = Enum.PartType.Cylinder
-			part.Material = Enum.Material.Neon
-			part.Color = color
-			part.TopSurface = Enum.SurfaceType.Smooth
-			part.BottomSurface = Enum.SurfaceType.Smooth
-			-- Válec má osu v X, otočením o 90° kolem Z leží jako placka na desce, těsně pod značkami.
-			part.Size = Vector3.new(BAND_HEIGHT, size, size)
-			part.CFrame = self.pivot
-				* CFrame.new(spot(board, pr, pc, PLATE_TOP + BAND_HEIGHT * 1.5))
-				* CFrame.Angles(0, 0, math.pi / 2)
-			quiet(part)
-			part.Parent = self.folder
-			self.halos[key(board, pr, pc)] = part
-			-- Po dopadu několikrát blikne a zvětší se, pak zůstane svítit.
-			TweenService:Create(
-				part,
-				TweenInfo.new(Config.HALO_BLINK, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, Config.HALO_BLINKS - 1, true),
-				{ Transparency = 0.8, Size = Vector3.new(BAND_HEIGHT, size * 1.35, size * 1.35) }
-			):Play()
-		end
-	end
 end
 
 -- Políčka posledního výstřelu hráče (na moři soupeře) a soupeře (na vlastním moři), klíče "řádek,sloupec".
@@ -718,8 +534,8 @@ function Board3D.setFresh(self: Board3D, mine: { [string]: boolean }, foe: { [st
 	if not self.alive then
 		return
 	end
-	haloSet(self, self.enemy, mine, MINE_COLOR)
-	haloSet(self, self.own, foe, FOE_COLOR)
+	self.enemySea:setFresh(mine, MINE_COLOR)
+	self.ownSea:setFresh(foe, FOE_COLOR)
 end
 
 function Board3D.destroy(self: Board3D)
@@ -727,31 +543,19 @@ function Board3D.destroy(self: Board3D)
 		return
 	end
 	self.alive = false
-	for ball, value in self.ballModifier do
-		if ball.Parent then
-			ball.LocalTransparencyModifier = value
-		end
-	end
-	for gui, enabled in self.hiddenGuis do
-		if gui.Parent then
-			gui.Enabled = enabled
-		end
-	end
+	self.enemySea:destroy()
+	self.ownSea:destroy()
 	self.folder:Destroy()
 	for _, model in self.templates do
 		model:Destroy()
 	end
 	table.clear(self.templates)
-	table.clear(self.markers)
-	table.clear(self.labels)
-	table.clear(self.ownMarkers)
-	table.clear(self.ownLabels)
+	table.clear(self.deckLabels)
 	table.clear(self.ships)
+	table.clear(self.wrecks)
 	table.clear(self.foeShips)
 	table.clear(self.foeCells)
-	table.clear(self.halos)
 	self.lastState = nil
-	table.clear(self.balls)
 end
 
 return Board3D
