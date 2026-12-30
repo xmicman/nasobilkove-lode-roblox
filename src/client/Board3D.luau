@@ -393,14 +393,15 @@ end
 local function enemyLook(view: BoardModel.CellView): SeaSurface.Look
 	local kind = view.kind
 	local dim = kind == "dim"
-	if kind == "goal" then
+	-- Stejné číslo jako cíl (lehký stůl) vypadá jako cíl.
+	if kind == "goal" or kind == "twin" then
 		return { state = "goal", text = view.text }
 	elseif kind == "run" then
 		return { state = "run", text = view.text }
 	elseif view.mark then
 		return { state = view.mark, text = view.text, dim = dim }
 	end
-	return { state = "water", text = view.text, dim = dim }
+	return { state = "water", text = view.text, dim = dim, glow = view.glow, follow = view.follow }
 end
 
 -- Moře soupeře: míření, výsledky výstřelů a vraky potopených lodí.
@@ -432,13 +433,18 @@ function Board3D.render(self: Board3D, state: BoardModel.State, wrecks: { { stri
 				if view.mark ~= "sunk" then
 					placeDeckLabel(self, seen, self.enemy, pr, pc, text, view.mark or "ship")
 				end
-				look = { state = look.state, dim = look.dim }
+				look = { state = look.state, dim = look.dim, glow = look.glow, follow = look.follow }
 			end
 			self.enemySea:setCell(row, col, look)
 		end
 	end
 	sweepDeckLabels(self, self.enemy, seen)
 	self.enemySea:setBands(state.row, state.col)
+	if state.tapToFire then
+		self.enemySea:setRect(state.row, state.col)
+	else
+		self.enemySea:setRect(nil, nil)
+	end
 end
 
 -- Vlastní deska: lodě s hodnotami, křížky při rozmísťování a výstřely soupeře.

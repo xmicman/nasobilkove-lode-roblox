@@ -24,6 +24,10 @@ export type Theme = {
 	blockText: string, -- křížek, kam loď nesmí
 	blockStroke: string, -- obrys křížku
 	shipOutline: string?, -- svítivý obrys lodí, jen radar
+	-- Lehký stůl: zesvětlení vody podle dosahu čísla a obrys políček, kde může loď pokračovat.
+	glow: string,
+	glowTransparency: { number }, -- průhlednost zesvětlení pro stupeň 1, 2 a 3 (0 = bez zesvětlení)
+	follow: string,
 }
 
 local MORE: Theme = table.freeze({
@@ -47,6 +51,9 @@ local MORE: Theme = table.freeze({
 	blockText = "b3261e",
 	blockStroke = "ffffff",
 	shipOutline = nil,
+	glow = "ffffff",
+	glowTransparency = table.freeze({ 0.82, 0.68, 0.52 }),
+	follow = "ffffff",
 })
 
 local RADAR: Theme = table.freeze({
@@ -70,6 +77,9 @@ local RADAR: Theme = table.freeze({
 	blockText = "ff8a7a",
 	blockStroke = "06303c",
 	shipOutline = "d64bff",
+	glow = "46f0e6",
+	glowTransparency = table.freeze({ 0.82, 0.68, 0.52 }),
+	follow = "ffffff",
 })
 
 local SeaTheme = {
@@ -94,6 +104,8 @@ local SeaTheme = {
 		"runText",
 		"blockText",
 		"blockStroke",
+		"glow",
+		"follow",
 	}),
 }
 

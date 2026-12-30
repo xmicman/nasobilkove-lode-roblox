@@ -13,6 +13,7 @@ local Hints = require(Shared:WaitForChild("Hints"))
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
 local Placement = require(Shared:WaitForChild("Placement"))
 local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
+local Targets = require(Shared:WaitForChild("Targets"))
 local BoardModel = require(script.Parent.BoardModel)
 local Board3D = require(script.Parent.Board3D)
 local BoardFlat = require(script.Parent.BoardFlat)
@@ -144,6 +145,16 @@ local function start(tableId: string, side: number)
 		end
 		local lines = {}
 		local sum = Hints.sum(row, col, aim.flip)
+		if aim.tapToFire then
+			-- Lehký stůl: proč je na políčku to číslo, součet i s výsledkem. Použité číslo se nevystřelí.
+			local n = row * col
+			if phase() == "battle" and aim.fired[n] then
+				table.insert(lines, Texts.error("repeated", n) :: string)
+			end
+			table.insert(lines, Texts.why(n))
+			table.insert(lines, `{Texts.sumLabel(sum.count, sum.size, sum.byRows)}: {Texts.sumResult(sum.count, sum.size)}`)
+			return lines
+		end
 		table.insert(lines, `{Texts.sumLabel(sum.count, sum.size, sum.byRows)}: {Texts.sumTerms(sum.count, sum.size)}`)
 		if phase() == "battle" then
 			local hits = {}
@@ -169,7 +180,10 @@ local function start(tableId: string, side: number)
 		elseif p == "placing" then
 			return if touch then Texts.PLACE_PROMPT else Texts.PLACE_PROMPT_MOUSE
 		elseif p == "battle" then
-			return if payload.yourTurn then Texts.YOUR_TURN else Texts.FOE_TURN
+			if not payload.yourTurn then
+				return Texts.FOE_TURN
+			end
+			return if aim.tapToFire then Texts.YOUR_TURN_TAP else Texts.YOUR_TURN
 		elseif p == "finished" then
 			return `{if payload.won then Texts.WON else Texts.LOST} {Texts.shotCount(#payload.shots, #payload.foeShots)}`
 		end
@@ -246,6 +260,8 @@ local function start(tableId: string, side: number)
 			table.insert(lines, prompt())
 		end
 
+		-- Lehký stůl: číslo zamířeného políčka pro tlačítko výstřelu.
+		local aimed = if aim.row and aim.col then aim.row * aim.col else nil
 		local mine, foe = nil, nil
 		if p == "battle" or p == "finished" then
 			local a, b = lastOf(payload.shots), lastOf(foeShots)
@@ -261,6 +277,10 @@ local function start(tableId: string, side: number)
 			secondsLeft = secondsLeft(),
 			yourTurn = myTurn(),
 			typed = typed,
+			tapToFire = aim.tapToFire,
+			reach = if aimed then Texts.reach(aimed, #MathUtils.cellsFor(aimed)) else Texts.PICK_CELL,
+			fireNumber = aimed,
+			canFire = myTurn() and aimed ~= nil and not aim.fired[aimed],
 			-- Na telefonu na šířku při míření není na výpis místo.
 			showShots = not (phone and aim.row ~= nil and landscape()),
 			mine = mine,
@@ -317,9 +337,16 @@ local function start(tableId: string, side: number)
 			message = nil
 		end
 		local level = Config.TABLES[if payload then payload.tableLevel else 1] or Config.TABLES[1]
-		BoardModel.setLevel(aim, level.showNumbers, level.showSum)
+		BoardModel.setLevel(aim, level.showNumbers, level.showSum, level.tapToFire)
 		flat:setLevelName(level.name)
-		BoardModel.setShots(aim, if payload and payload.shots then payload.shots else {})
+		local shots = if payload and payload.shots then payload.shots else {}
+		BoardModel.setShots(aim, shots)
+		-- Lehký stůl během souboje: dosah čísel a kam střílet po zásahu, jen z vlastních výstřelů.
+		if level.tapToFire and p == "battle" then
+			BoardModel.setTargets(aim, Targets.reach(shots), Targets.follow(shots))
+		else
+			BoardModel.setTargets(aim, {}, {})
+		end
 		deadline = if payload and type(payload.secondsLeft) == "number" then os.clock() + payload.secondsLeft else nil
 		local event = payload and payload.event
 		if type(event) == "table" then
@@ -359,8 +386,9 @@ local function start(tableId: string, side: number)
 		end
 	end
 
+	-- Lehký stůl je bez klávesnice: číslice a mazání se ignorují.
 	local function digit(d: string)
-		if not myTurn() then
+		if not myTurn() or aim.tapToFire then
 			return
 		end
 		-- Nejvýš tři číslice a bez nul na začátku.
@@ -370,14 +398,25 @@ local function start(tableId: string, side: number)
 	end
 
 	local function delete()
-		if myTurn() and typed ~= "" then
+		if myTurn() and not aim.tapToFire and typed ~= "" then
 			typed = string.sub(typed, 1, -2)
 			render()
 		end
 	end
 
 	local function fire()
-		if not myTurn() or typed == "" then
+		if not myTurn() then
+			return
+		end
+		-- Lehký stůl: vystřelí číslo zamířeného políčka, jen když ještě nebylo použité.
+		if aim.tapToFire then
+			local row, col = aim.row, aim.col
+			if row and col and not aim.fired[row * col] then
+				send("fire", { number = row * col })
+			end
+			return
+		end
+		if typed == "" then
 			return
 		end
 		local n = tonumber(typed) :: number

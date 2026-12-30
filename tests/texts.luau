@@ -16,7 +16,7 @@ return function(expect: (string, any, any) -> ())
 	expect(
 		"zásah dvou políček",
 		Texts.shot(true, 24, 10, 2, 0, true),
-		"Super-bomba! Vystřelil jsi 24 = 3 × 8 = 4 × 6. 2 zásahy!"
+		"Vystřelil jsi 24 = 3 × 8 = 4 × 6. 2 zásahy!"
 	)
 	expect("potopení", Texts.shot(true, 30, 10, 1, 1, false), "Vystřelil jsi 30 = 3 × 10 = 5 × 6. 1 zásah! Loď je potopená!")
 	expect("voda od počítače", Texts.shot(false, 49, 10, 0, 0, false), "Počítač vystřelil 49 = 7 × 7. Jen voda.")
@@ -26,6 +26,13 @@ return function(expect: (string, any, any) -> ())
 	expect("otázka při odchodu", Texts.LEAVE_CONFIRM, "Opravdu odejít? Partie skončí.")
 	expect("odejít", Texts.LEAVE_YES, "Odejít")
 	expect("zůstat", Texts.LEAVE_NO, "Zůstat")
+	expect("počítač 40 bez super-bomby", Texts.shot(false, 40, 10, 0, 0, true), "Počítač vystřelil 40 = 4 × 10 = 5 × 8. Jen voda.")
+	expect("součet s výsledkem", Texts.sumResult(4, 6), "6 + 6 + 6 + 6 = 24")
+	expect("proč 24", Texts.why(24), "Proč je tu 24?")
+	expect("dosah 24", Texts.reach(24, 4), "24 zasáhne 4 pole")
+	expect("dosah 49", Texts.reach(49, 1), "49 zasáhne 1 pole")
+	expect("vystřelit 24", Texts.fireNumber(24), "Vystřelit 24")
+	expect("na tahu na lehkém stole", Texts.YOUR_TURN_TAP, "Jsi na tahu. Vyber políčko a vystřel.")
 	expect("přepnout na 3D stůl", Texts.VIEW_3D, "3D stůl")
 	expect("přepnout na mřížku", Texts.VIEW_GRID, "Mřížka")
 end

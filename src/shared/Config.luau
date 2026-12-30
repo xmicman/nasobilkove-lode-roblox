@@ -58,9 +58,10 @@ return table.freeze({
 	BOT_DELAY = 1.5, -- za kolik sekund po předání tahu vystřelí počítač
 	FIRE_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma výstřely jednoho hráče
 	ACTION_COOLDOWN = 0.1, -- nejkratší doba mezi ostatními úkony hráče
+	-- tapToFire: střílí se klepnutím bez klávesnice, svítí stejná čísla a dosah čísla.
 	TABLES = {
-		{ id = "lehky", name = "Lehký stůl", coins = 1, showNumbers = true, showSum = true },
-		{ id = "stredni", name = "Střední stůl", coins = 2, showNumbers = false, showSum = true },
-		{ id = "tezky", name = "Těžký stůl", coins = 3, showNumbers = false, showSum = false },
+		{ id = "lehky", name = "Lehký stůl", coins = 1, showNumbers = true, showSum = true, tapToFire = true },
+		{ id = "stredni", name = "Střední stůl", coins = 2, showNumbers = false, showSum = true, tapToFire = false },
+		{ id = "tezky", name = "Těžký stůl", coins = 3, showNumbers = false, showSum = false, tapToFire = false },
 	},
 })

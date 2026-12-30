@@ -158,6 +158,7 @@ require("./placement")(expect)
 require("./texts")(expect)
 require("./matchview")(expect)
 require("./seatheme")(expect)
+require("./targets")(expect)
 
 print(`{passed} v pořádku, {failed} chyb`)
 process.exit(if failed > 0 then 1 else 0)

@@ -17,15 +17,21 @@ export type State = {
 	-- Obtížnost stolu: hodnoty všech políček a mezisoučty v pruhu.
 	showNumbers: boolean,
 	showSum: boolean,
+	-- Lehký stůl: svítí políčka se stejným číslem, dosah čísla a kam střílet po zásahu.
+	tapToFire: boolean,
+	reach: { [string]: number }, -- kolik políček číslo ještě zasáhne (Targets.reach)
+	follow: { [string]: boolean }, -- kde může pokračovat zasažená loď (Targets.follow)
 	marks: { [string]: Mark }, -- výsledky vlastních výstřelů v moři soupeře, klíč "řádek,sloupec"
 	fired: { [number]: boolean }, -- čísla, která hráč už vystřelil
 }
-export type Kind = "plain" | "inside" | "dim" | "run" | "goal"
+export type Kind = "plain" | "inside" | "dim" | "run" | "goal" | "twin"
 export type CellView = {
-	kind: Kind, -- plain: nic se nemíří, inside: v obdélníku, dim: mimo, run: mezisoučet, goal: cíl
+	kind: Kind, -- plain: nic se nemíří, inside: v obdélníku, dim: mimo, run: mezisoučet, goal: cíl, twin: stejné číslo jako cíl
 	text: string?, -- hodnota, mezisoučet nebo „?“; nil = políčko bez čísla
 	band: boolean, -- leží na pruhu od čísla na okraji k políčku
 	mark: Mark?, -- zásah, voda nebo potopená loď
+	glow: number?, -- lehký stůl: zesvětlení 0 až 3 podle dosahu čísla, nil = bez zesvětlení
+	follow: boolean, -- lehký stůl: tady může pokračovat zasažená loď
 }
 export type OwnView = {
 	ship: boolean,
@@ -46,14 +52,26 @@ function BoardModel.new(size: number, rng: Rng?): State
 		rng = rng or math.random,
 		showNumbers = false,
 		showSum = true,
+		tapToFire = false,
+		reach = {},
+		follow = {},
 		marks = {},
 		fired = {},
 	}
 end
 
 -- Nápověda podle stolu (Config.TABLES[level]).
-function BoardModel.setLevel(state: State, showNumbers: boolean, showSum: boolean)
-	state.showNumbers, state.showSum = showNumbers, showSum
+function BoardModel.setLevel(state: State, showNumbers: boolean, showSum: boolean, tapToFire: boolean?)
+	state.showNumbers, state.showSum, state.tapToFire = showNumbers, showSum, tapToFire == true
+end
+
+-- Lehký stůl: dosah čísel a políčka, kde může pokračovat zasažená loď. Prázdné mimo souboj.
+function BoardModel.setTargets(state: State, reach: { [string]: number }, follow: { string })
+	state.reach = reach
+	table.clear(state.follow)
+	for _, cell in follow do
+		state.follow[cell] = true
+	end
 end
 
 -- Výsledky výstřelů na políčkách: voda na všech políčkách čísla, zásah a potopená loď podle serveru.
@@ -123,28 +141,54 @@ function BoardModel.setFlip(state: State, flip: boolean): boolean
 	return true
 end
 
+-- Lehký stůl: stejná čísla svítí, obdélník se jen obtáhne a nic se neztlumí.
+local function tapCell(state: State, row: number, col: number, mark: Mark?, shown: string?): CellView
+	local key = `{row},{col}`
+	-- Po zásahu se ukáže, kam loď pokračuje, jinak dosah čísla. Odkrytá políčka ani jedno nemají.
+	local follow = not mark and state.follow[key] == true
+	local reach = state.reach[key]
+	local glow = if mark or next(state.follow) ~= nil or not reach then nil else reach - 1
+	local ar, ac = state.row, state.col
+	if not ar or not ac then
+		return { kind = "plain", text = shown, band = false, mark = mark, glow = glow, follow = follow }
+	end
+	local band = (row == ar and col <= ac) or (col == ac and row <= ar)
+	local value = row * col
+	if row == ar and col == ac then
+		return { kind = "goal", text = tostring(value), band = true, mark = mark, glow = glow, follow = follow }
+	end
+	local inside = row <= ar and col <= ac
+	if not mark and value == ar * ac then
+		return { kind = "twin", text = tostring(value), band = band, mark = nil, glow = glow, follow = follow }
+	end
+	return { kind = if inside then "inside" else "plain", text = shown, band = band, mark = mark, glow = glow, follow = follow }
+end
+
 function BoardModel.cell(state: State, row: number, col: number): CellView
 	local mark = state.marks[`{row},{col}`]
 	local value = tostring(row * col)
 	-- Hodnota je vidět na lehkém stole a na zásahu. Voda zůstane prázdná, ať je hned poznat,
 	-- že tam už nic není (vystřelené číslo je ve výpisu posledních výstřelů).
 	local shown = if mark == "miss" then nil elseif state.showNumbers or mark then value else nil
+	if state.tapToFire then
+		return tapCell(state, row, col, mark, shown)
+	end
 	local ar, ac = state.row, state.col
 	if not ar or not ac then
-		return { kind = "plain", text = shown, band = false, mark = mark }
+		return { kind = "plain", text = shown, band = false, mark = mark, follow = false }
 	end
 	local band = (row == ar and col <= ac) or (col == ac and row <= ar)
 	if row == ar and col == ac then
 		local known = state.showNumbers or state.fired[row * col] == true
-		return { kind = "goal", text = if known then value else "?", band = true, mark = mark }
+		return { kind = "goal", text = if known then value else "?", band = true, mark = mark, follow = false }
 	end
 	if row > ar or col > ac then
-		return { kind = "dim", text = shown, band = false, mark = mark }
+		return { kind = "dim", text = shown, band = false, mark = mark, follow = false }
 	end
 	if state.showSum and not mark and ((state.flip and row == ar) or (not state.flip and col == ac)) then
-		return { kind = "run", text = value, band = band, mark = nil }
+		return { kind = "run", text = value, band = band, mark = nil, follow = false }
 	end
-	return { kind = "inside", text = shown, band = band, mark = mark }
+	return { kind = "inside", text = shown, band = band, mark = mark, follow = false }
 end
 
 -- Lodě jako množina políček pro ownCell.

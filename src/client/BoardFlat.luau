@@ -54,6 +54,8 @@ local BACKDROP_BLEED = 200 -- telefon: o kolik pozadí přesahuje okraj ScreenGu
 local JUMP_ZONE = 96 -- telefon: výška pruhu dole, do kterého zasahuje tlačítko pro skok
 local VIEW_W = 110 -- telefon: šířka přepínače pohledu nahoře v panelu
 local VIEW_H = 36 -- telefon: výška přepínače pohledu
+local TEXT_MAX = 18 -- největší písmo čísla v políčku, se zesvětlením roste
+local TEXT_GROW = 3 -- o kolik bodů roste písmo s každým stupněm zesvětlení
 
 export type Mode = "enemy" | "own" | "hidden"
 
@@ -73,6 +75,9 @@ type Cell = {
 	rings: { UIStroke }, -- dva kruhy na vodě
 	shade: Frame, -- ztlumení mimo zamířený obdélník a u křížků
 	label: TextLabel,
+	labelSize: UITextSizeConstraint,
+	glow: Frame, -- lehký stůl: zesvětlení vody podle dosahu čísla
+	follow: UIStroke, -- lehký stůl: obrys, kde může loď pokračovat
 	signature: string, -- poslední vzhled, mění se jen rozdíly
 }
 
@@ -86,6 +91,8 @@ type Fields = {
 	theme: SeaTheme.Theme,
 	rowBand: Frame,
 	colBand: Frame,
+	rect: Frame, -- lehký stůl: obrys obdélníku od rohu k zamířenému políčku
+	rectStroke: UIStroke,
 	rowLabels: { TextLabel },
 	colLabels: { TextLabel },
 	cells: { { Cell } },
@@ -186,6 +193,7 @@ local function paintStatic(self: any)
 			label.TextColor3 = Color3.fromHex(t.edgeText)
 		end
 	end
+	self.rectStroke.Color = Color3.fromHex(t.goal)
 	for _, line in self.cells do
 		for _, cell in line do
 			cell.signature = ""
@@ -272,6 +280,16 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	-- Pruhy leží pod políčky, od čísla na okraji k zamířenému políčku.
 	local rowBand = band(grid, "RowBand")
 	local colBand = band(grid, "ColBand")
+	local rect = Instance.new("Frame")
+	rect.Name = "Rect"
+	rect.BackgroundTransparency = 1
+	rect.BorderSizePixel = 0
+	rect.Visible = false
+	rect.ZIndex = 6
+	local rectStroke = Instance.new("UIStroke")
+	rectStroke.Thickness = 2
+	rectStroke.Parent = rect
+	rect.Parent = grid
 
 	local size = 10
 	local rowLabels: { TextLabel } = {}
@@ -291,6 +309,8 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		theme = theme,
 		rowBand = rowBand,
 		colBand = colBand,
+		rect = rect,
+		rectStroke = rectStroke,
 		rowLabels = rowLabels,
 		colLabels = colLabels,
 		cells = {},
@@ -398,8 +418,33 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 			label.Text = ""
 			label.Visible = false
 			label.ZIndex = 4
-			sizeLimit(label, 18, 6)
+			local labelSize = sizeLimit(label, TEXT_MAX, 6)
 			label.Parent = tile
+
+			local glow = Instance.new("Frame")
+			glow.Name = "Glow"
+			glow.Size = UDim2.fromScale(1, 1)
+			glow.BorderSizePixel = 0
+			glow.Visible = false
+			glow.ZIndex = 3
+			corner(glow, UDim.new(0.18, 0))
+			glow.Parent = tile
+
+			-- Obrys tam, kde může loď pokračovat, leží přes políčko jako obrys posledního výstřelu.
+			local followFrame = Instance.new("Frame")
+			followFrame.Name = "Follow"
+			followFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+			followFrame.Position = UDim2.fromScale(0.5, 0.5)
+			followFrame.Size = UDim2.fromScale(TILE_SCALE, TILE_SCALE)
+			followFrame.BackgroundTransparency = 1
+			followFrame.BorderSizePixel = 0
+			followFrame.ZIndex = 5
+			corner(followFrame, UDim.new(0.22, 0))
+			local follow = Instance.new("UIStroke")
+			follow.Thickness = 3
+			follow.Enabled = false
+			follow.Parent = followFrame
+			followFrame.Parent = button
 
 			local shade = Instance.new("Frame")
 			shade.Name = "Shade"
@@ -425,6 +470,9 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 				rings = rings,
 				shade = shade,
 				label = label,
+				labelSize = labelSize,
+				glow = glow,
+				follow = follow,
 				signature = "",
 			}
 		end
@@ -945,8 +993,10 @@ export type State = "water" | "miss" | "hit" | "sunk" | "goal" | "run" | "ship" 
 
 -- Vzhled políčka podle stavu, stejné stavy a barvy jako SeaSurface na 3D stole.
 -- Mění se jen to, co se od minula liší.
-local function look(self: BoardFlat, cell: Cell, state: State, text: string?, dim: boolean?)
-	local signature = `{state}|{text or ""}|{if dim then 1 else 0}`
+-- glow a follow: lehký stůl, zesvětlení vody 0 až 3 a obrys, kde může loď pokračovat.
+local function look(self: BoardFlat, cell: Cell, state: State, text: string?, dim: boolean?, glowLevel: number?, follow: boolean?)
+	local g = if state == "water" then glowLevel or 0 else 0
+	local signature = `{state}|{text or ""}|{if dim then 1 else 0}|{g}|{if follow then 1 else 0}`
 	if cell.signature == signature then
 		return
 	end
@@ -990,6 +1040,16 @@ local function look(self: BoardFlat, cell: Cell, state: State, text: string?, di
 	cell.label.TextColor3 = Color3.fromHex(textColor)
 	cell.label.TextStrokeColor3 = Color3.fromHex(strokeColor)
 	cell.label.TextStrokeTransparency = strokeT
+	-- Lehký stůl: světlejší voda a větší číslo podle dosahu, obrys tam, kde může loď pokračovat.
+	cell.glow.Visible = g > 0
+	if g > 0 then
+		cell.glow.BackgroundColor3 = Color3.fromHex(t.glow)
+		cell.glow.BackgroundTransparency = t.glowTransparency[g]
+	end
+	cell.label.Size = UDim2.fromScale(0.86, 0.62 + 0.08 * g)
+	cell.labelSize.MaxTextSize = TEXT_MAX + TEXT_GROW * g
+	cell.follow.Enabled = state == "water" and follow == true
+	cell.follow.Color = Color3.fromHex(t.follow)
 	local shade = dim == true or state == "block"
 	cell.shade.Visible = shade
 	-- Křížek leží nad ztlumením, aby byl čitelný. Jinak ztlumení zakryje celé políčko.
@@ -1007,6 +1067,17 @@ function BoardFlat.setTheme(self: BoardFlat, theme: SeaTheme.Theme)
 	end
 	self.theme = theme
 	paintStatic(self)
+end
+
+-- Lehký stůl: obrys obdélníku od rohu k zamířenému políčku. nil ho schová.
+local function setRect(self: BoardFlat, ar: number?, ac: number?)
+	if ar and ac then
+		self.rect.Position = UDim2.fromScale(1 / 11, 1 / 11)
+		self.rect.Size = UDim2.fromScale(ac / 11, ar / 11)
+		self.rect.Visible = true
+	else
+		self.rect.Visible = false
+	end
 end
 
 local function setBands(self: BoardFlat, ar: number?, ac: number?)
@@ -1035,17 +1106,20 @@ function BoardFlat.render(self: BoardFlat, state: BoardModel.State, result: stri
 	local ar, ac = state.row, state.col
 	if self.mode == "enemy" then
 		setBands(self, ar, ac)
+		setRect(self, if state.tapToFire then ar else nil, ac)
 		showHalos(self, self.fresh.enemy, SUN)
 		for row, line in self.cells do
 			for col, cell in line do
 				local view = BoardModel.cell(state, row, col)
 				local kind = view.kind
 				local dim = kind == "dim"
-				-- Míření má přednost před značkou výstřelu.
-				if kind == "goal" or kind == "run" then
-					look(self, cell, kind, view.text)
+				-- Míření má přednost před značkou výstřelu. Stejné číslo jako cíl vypadá jako cíl.
+				if kind == "goal" or kind == "twin" then
+					look(self, cell, "goal", view.text)
+				elseif kind == "run" then
+					look(self, cell, "run", view.text)
 				else
-					look(self, cell, view.mark or "water", view.text, dim)
+					look(self, cell, view.mark or "water", view.text, dim, view.glow, view.follow)
 				end
 			end
 		end
@@ -1087,6 +1161,7 @@ function BoardFlat.renderOwn(
 		return
 	end
 	setBands(self, nil, nil)
+	setRect(self, nil, nil)
 	showHalos(self, self.fresh.own, PURPLE)
 	for row, line in self.cells do
 		for col, cell in line do

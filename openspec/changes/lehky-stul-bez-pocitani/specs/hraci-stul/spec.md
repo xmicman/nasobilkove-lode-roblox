@@ -50,8 +50,8 @@ Když hráč na lehkém stole zasáhl loď, která ještě není potopená, hra 
 - **THEN** zvýrazněná jsou jen [6,3] a [6,6]
 
 #### Scenario: Dvě zasažené lodě
-- **WHEN** hráč zasáhl [6,4] a [6,5] jedné lodi a [2,9] jiné lodi a žádná z nich není potopená
-- **THEN** zvýrazněná jsou [6,3] a [6,6] a k tomu [1,9], [3,9], [2,8] a [2,10]
+- **WHEN** hráč zasáhl [6,4] a [6,5] jedné lodi a [9,9] jiné lodi a žádná z nich není potopená
+- **THEN** zvýrazněná jsou [6,3] a [6,6] a k tomu [8,9], [10,9], [9,8] a [9,10]
 
 #### Scenario: Po potopení
 - **WHEN** hráč loď potopí a žádná jiná zasažená loď nezbývá

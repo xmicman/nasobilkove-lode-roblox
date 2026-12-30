@@ -31,15 +31,24 @@ local HALO_PX = 5 -- tloušťka obrysu posledního výstřelu
 local BAND_TRANSPARENCY = 0.7 -- výplň pruhu od čísla k zamířenému políčku, čísla na něm zůstanou čitelná
 local BAND_PX = 3 -- žlutý okraj pruhu v bodech
 local RADAR_RINGS = { 0.35, 0.65, 0.95 } -- kruhy radaru jako díl moře
+local FOLLOW_PX = 5 -- lehký stůl: obrys políčka, kde může loď pokračovat
+local RECT_PX = 3 -- lehký stůl: obrys obdélníku od rohu k zamířenému políčku
+local TEXT_MAX = 30 -- největší písmo čísla na hladině, se zesvětlením roste
+local TEXT_GROW = 5 -- o kolik bodů roste písmo s každým stupněm zesvětlení
 
 export type State = "water" | "miss" | "hit" | "sunk" | "goal" | "run" | "ship" | "block"
-export type Look = { state: State, text: string?, dim: boolean? }
+-- glow: lehký stůl, zesvětlení vody 0 až 3 podle dosahu čísla. follow: obrys, kde může loď pokračovat.
+export type Look = { state: State, text: string?, dim: boolean?, glow: number?, follow: boolean? }
 
 type CellUi = {
 	tile: Frame, -- výplň políčka
 	outer: Frame, -- vnější kruh vody
 	inner: Frame, -- vnitřní kruh vody
 	label: TextLabel,
+	labelSize: UITextSizeConstraint,
+	glow: Frame, -- zesvětlení vody
+	follow: Frame, -- obrys, kde může loď pokračovat
+	followStroke: UIStroke,
 	shade: Frame, -- ztlumení
 	halo: Frame,
 	haloStroke: UIStroke,
@@ -56,6 +65,8 @@ type Fields = {
 	rings: { UIStroke },
 	rowBand: Frame,
 	colBand: Frame,
+	rect: Frame, -- lehký stůl: obrys obdélníku od rohu k zamířenému políčku
+	rectStroke: UIStroke,
 	rowLabels: { TextLabel },
 	colLabels: { TextLabel },
 	cells: { { CellUi } },
@@ -98,11 +109,12 @@ local function frame(parent: Instance, name: string, z: number): Frame
 	return f
 end
 
-local function maxText(label: TextLabel, max: number)
+local function maxText(label: TextLabel, max: number): UITextSizeConstraint
 	local c = Instance.new("UITextSizeConstraint")
 	c.MaxTextSize = max
 	c.MinTextSize = 6
 	c.Parent = label
+	return c
 end
 
 -- Kruh se svítivým obrysem uprostřed políčka.
@@ -195,6 +207,12 @@ function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CF
 		edge.Parent = b
 		b.Visible = false
 	end
+	local rect = frame(gui, "Obdelnik", 7)
+	rect.Visible = false
+	round(rect, 0.02)
+	local rectStroke = Instance.new("UIStroke")
+	rectStroke.Thickness = RECT_PX
+	rectStroke.Parent = rect
 
 	local function edgeLabel(name: string, text: string, row: number, col: number): TextLabel
 		local label = Instance.new("TextLabel")
@@ -242,6 +260,10 @@ function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CF
 			outerStroke.Name = "Obrys"
 			innerStroke.Name = "Obrys"
 
+			local glow = frame(tile, "Zesvetleni", 7)
+			glow.Size = UDim2.fromScale(1, 1)
+			round(glow, 0.18)
+
 			local label = Instance.new("TextLabel")
 			label.Name = "Cislo"
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -252,7 +274,7 @@ function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CF
 			label.TextScaled = true
 			label.Text = ""
 			label.ZIndex = 8
-			maxText(label, 30)
+			local labelSize = maxText(label, TEXT_MAX)
 			label.Parent = tile
 
 			local shade = frame(slot, "Ztlumeni", 9)
@@ -269,11 +291,25 @@ function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CF
 			haloStroke.Thickness = HALO_PX
 			haloStroke.Parent = halo
 
+			local follow = frame(slot, "Pokracovani", 10)
+			follow.AnchorPoint = Vector2.new(0.5, 0.5)
+			follow.Position = UDim2.fromScale(0.5, 0.5)
+			follow.Size = UDim2.fromScale(1 - 2 * INSET, 1 - 2 * INSET)
+			follow.Visible = false
+			round(follow, 0.22)
+			local followStroke = Instance.new("UIStroke")
+			followStroke.Thickness = FOLLOW_PX
+			followStroke.Parent = follow
+
 			line[col] = {
 				tile = tile,
 				outer = outer,
 				inner = inner,
 				label = label,
+				labelSize = labelSize,
+				glow = glow,
+				follow = follow,
+				followStroke = followStroke,
 				shade = shade,
 				halo = halo,
 				haloStroke = haloStroke,
@@ -293,6 +329,8 @@ function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CF
 		rings = rings,
 		rowBand = rowBand,
 		colBand = colBand,
+		rect = rect,
+		rectStroke = rectStroke,
 		rowLabels = rowLabels,
 		colLabels = colLabels,
 		cells = cells,
@@ -352,6 +390,7 @@ function SeaSurface._paintStatic(self: SeaSurface)
 			edge.Color = hex(t.goal)
 		end
 	end
+	self.rectStroke.Color = hex(t.goal)
 	self:_paintLabels()
 end
 
@@ -388,7 +427,8 @@ end
 -- Vzhled jednoho políčka. Mění se jen to, co se od minula liší.
 function SeaSurface.setCell(self: SeaSurface, row: number, col: number, look: Look)
 	local k = `{row},{col}`
-	local signature = `{look.state}|{look.text or ""}|{if look.dim then 1 else 0}`
+	local glowLevel = look.glow or 0
+	local signature = `{look.state}|{look.text or ""}|{if look.dim then 1 else 0}|{glowLevel}|{if look.follow then 1 else 0}`
 	self.looks[k] = look
 	if self.signatures[k] == signature then
 		return
@@ -438,6 +478,19 @@ function SeaSurface.setCell(self: SeaSurface, row: number, col: number, look: Lo
 	ui.label.TextStrokeColor3 = hex(strokeColor)
 	ui.label.TextStrokeTransparency = strokeT
 
+	-- Lehký stůl: světlejší voda a větší číslo podle dosahu, obrys tam, kde může loď pokračovat.
+	local glowT = if state == "water" and glowLevel > 0 then t.glowTransparency[glowLevel] else nil
+	ui.glow.Visible = glowT ~= nil
+	if glowT then
+		ui.glow.BackgroundColor3 = hex(t.glow)
+		ui.glow.BackgroundTransparency = glowT
+	end
+	local grow = if state == "water" then glowLevel else 0
+	ui.label.Size = UDim2.fromScale(0.86, 0.62 + 0.08 * grow)
+	ui.labelSize.MaxTextSize = TEXT_MAX + TEXT_GROW * grow
+	ui.follow.Visible = state == "water" and look.follow == true
+	ui.followStroke.Color = hex(t.follow)
+
 	local dim = look.dim == true or state == "block"
 	ui.shade.Visible = dim
 	-- Křížek leží nad ztlumením, aby byl čitelný. Jinak ztlumení zakryje celé políčko.
@@ -466,6 +519,16 @@ function SeaSurface.setBands(self: SeaSurface, row: number?, col: number?)
 		self.colBand.Visible = false
 	end
 	self:_paintLabels()
+end
+
+-- Lehký stůl: obrys obdélníku od rohu k zamířenému políčku. nil ho schová.
+function SeaSurface.setRect(self: SeaSurface, row: number?, col: number?)
+	if row and col then
+		self.rect.Position, self.rect.Size = at(1, 1, col, row)
+		self.rect.Visible = true
+	else
+		self.rect.Visible = false
+	end
 end
 
 -- Obrys políček posledního výstřelu, klíče "řádek,sloupec". Nová políčka několikrát bliknou.

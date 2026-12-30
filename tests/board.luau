@@ -1,6 +1,7 @@
 --!strict
 -- Testy míření na mřížce. Spouští je tests/run.luau.
 local BoardModel = require("../src/client/BoardModel")
+local Targets = require("../src/shared/Targets")
 
 return function(expect: (string, any, any) -> ())
 	local function never(_a: number, _b: number): number
@@ -128,6 +129,40 @@ return function(expect: (string, any, any) -> ())
 	local mid = level(false, true)
 	BoardModel.setShots(mid, { { number = 20, hit = {}, sunk = {} } })
 	expect("na vystřeleném políčku není mezisoučet", { BoardModel.cell(mid, 4, 5).kind, BoardModel.cell(mid, 3, 5).kind }, { "inside", "run" })
+
+	-- Lehký stůl s výstřelem klepnutím: stejná čísla svítí, nic se neztlumí, místo mezisoučtů dvojčata.
+	local tap = BoardModel.new(10, never)
+	BoardModel.setLevel(tap, true, true, true)
+	BoardModel.setTargets(tap, Targets.reach({}), Targets.follow({}))
+	BoardModel.tap(tap, 4, 6)
+	expect(
+		"lehký stůl 24 svítí",
+		kinds(tap, { { 4, 6 }, { 3, 8 }, { 6, 4 }, { 8, 3 }, { 1, 6 }, { 3, 3 }, { 9, 9 } }),
+		{ "goal:24:true", "twin:24:false", "twin:24:false", "twin:24:false", "inside:6:true", "inside:9:false", "plain:81:false" }
+	)
+	local function glows(state, cells: { { number } })
+		local out = {}
+		for _, c in cells do
+			local view = BoardModel.cell(state, c[1], c[2])
+			table.insert(out, `{view.glow or "-"}:{view.follow}`)
+		end
+		return out
+	end
+	expect("lehký stůl dosah", glows(tap, { { 4, 6 }, { 4, 9 }, { 6, 8 }, { 7, 7 } }), { "3:false", "2:false", "1:false", "0:false" })
+	BoardModel.tap(tap, 7, 7)
+	expect("lehký stůl 49 jen jednou", kinds(tap, { { 7, 7 }, { 4, 6 } }), { "goal:49:true", "inside:24:false" })
+	-- Po zásahu [6,4] svítí sousedé, zesvětlení zmizí.
+	local hitShots = { { number = 24, hit = { "6,4" }, sunk = {} } }
+	BoardModel.setShots(tap, hitShots)
+	BoardModel.setTargets(tap, Targets.reach(hitShots), Targets.follow(hitShots))
+	expect(
+		"lehký stůl po zásahu",
+		glows(tap, { { 5, 4 }, { 7, 4 }, { 6, 3 }, { 6, 5 }, { 9, 9 }, { 6, 4 } }),
+		{ "-:true", "-:true", "-:true", "-:true", "-:false", "-:false" }
+	)
+	BoardModel.tap(tap, 4, 6)
+	expect("lehký stůl voda před dvojčetem", kinds(tap, { { 4, 6 }, { 3, 8 }, { 6, 4 } }), { "goal:24:true", "plain::false", "plain:24:false" })
+	expect("střední stůl beze změny", BoardModel.cell(level(false, true), 3, 5).glow, nil)
 
 	-- Vlastní moře
 	local ships = BoardModel.cellSet({ { "5,5", "5,6" } })

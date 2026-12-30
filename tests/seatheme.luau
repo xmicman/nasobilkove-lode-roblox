@@ -21,6 +21,12 @@ return function(expect: (string, any, any) -> ())
 			end
 		end
 		expect(`{theme.id}: všechny barvy platné`, missing, {})
+		local g = theme.glowTransparency
+		expect(
+			`{theme.id}: zesvětlení ve třech stupních`,
+			#g == 3 and g[1] > g[2] and g[2] > g[3] and g[3] > 0 and g[1] < 1,
+			true
+		)
 		expect(`{theme.id}: průhlednost linek`, type(theme.lineTransparency) == "number" and theme.lineTransparency >= 0 and theme.lineTransparency < 1, true)
 		for _, pair in READABLE do
 			local c = SeaTheme.contrast(theme[pair[1]], theme[pair[2]])

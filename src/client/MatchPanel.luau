@@ -51,6 +51,11 @@ export type View = {
 	secondsLeft: number?,
 	yourTurn: boolean,
 	typed: string,
+	-- Lehký stůl: místo klávesnice dosah čísla a tlačítko s číslem zamířeného políčka.
+	tapToFire: boolean,
+	reach: string, -- „24 zasáhne 4 pole“, nebo výzva vybrat políčko
+	fireNumber: number?, -- číslo zamířeného políčka
+	canFire: boolean, -- na tahu a číslo ještě nebylo vystřelené
 	showShots: boolean,
 	mine: ShotLine?,
 	foe: ShotLine?,
@@ -73,6 +78,9 @@ type Fields = {
 	keypad: Frame,
 	keys: { TextButton },
 	fire: TextButton,
+	tapBox: Frame, -- lehký stůl: dosah a velké tlačítko
+	reachLabel: TextLabel,
+	tapFire: TextButton,
 	again: TextButton,
 	connections: { RBXScriptConnection },
 	view: View?,
@@ -251,6 +259,22 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	fire:SetAttribute("Row", 1)
 	on(fire, callbacks.onFire)
 
+	-- Lehký stůl: nahoře dosah čísla, pod ním velké tlačítko, stejně vysoké jako klávesnice.
+	local tapBox = Instance.new("Frame")
+	tapBox.Name = "TapToFire"
+	tapBox.BackgroundTransparency = 1
+	tapBox.Size = UDim2.fromScale(1, 1)
+	tapBox.Parent = actions
+	local reachLabel = makeLabel(tapBox, "Reach")
+	reachLabel.BackgroundColor3 = DEEP
+	reachLabel.BackgroundTransparency = 0.15
+	reachLabel.Font = FONT_BIG
+	corner(reachLabel, 12)
+	padding(reachLabel, 6, 10)
+	sizeLimit(reachLabel, 24, 10)
+	local tapFire = makeButton(tapBox, "Fire", Texts.FIRE, SUN, INK)
+	on(tapFire, callbacks.onFire)
+
 	local again = makeButton(actions, "Again", Texts.AGAIN, GREEN, WHITE)
 	again.Size = UDim2.new(1, 0, 0, START_HEIGHT)
 	on(again, callbacks.onAgain)
@@ -273,6 +297,9 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 		keypad = keypad,
 		keys = keys,
 		fire = fire,
+		tapBox = tapBox,
+		reachLabel = reachLabel,
+		tapFire = tapFire,
 		again = again,
 		connections = connections,
 		view = nil,
@@ -302,6 +329,10 @@ function MatchPanel._layoutActions(self: MatchPanel)
 	self.random.Position = UDim2.new(0.5, GAP / 2, 0, 0)
 	self.ready.Position = UDim2.new(0, 0, 0, keyH + GAP)
 	self.timer.Position = UDim2.new(0.5, GAP / 2, 0, keyH + GAP)
+	self.reachLabel.Position = UDim2.new(0, 0, 0, 0)
+	self.reachLabel.Size = UDim2.new(1, 0, 0, keyH)
+	self.tapFire.Position = UDim2.new(0, 0, 0, keyH + GAP)
+	self.tapFire.Size = UDim2.new(1, 0, 0, keyH)
 end
 
 function MatchPanel.setPhone(self: MatchPanel, isPhone: boolean)
@@ -390,11 +421,14 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	-- Akce podle fáze.
 	local showStart = phase == "idle" and view.canStart
 	local showPlace = phase == "placing"
-	local showKeys = phase == "battle"
+	local battle = phase == "battle"
+	local showKeys = battle and not view.tapToFire
+	local showTap = battle and view.tapToFire
 	local showAgain = phase == "finished"
 	self.start.Visible = showStart
 	self.placeBox.Visible = showPlace
 	self.keypad.Visible = showKeys
+	self.tapBox.Visible = showTap
 	self.again.Visible = showAgain
 
 	if showPlace then
@@ -407,12 +441,17 @@ function MatchPanel.render(self: MatchPanel, view: View)
 			setEnabled(key, view.yourTurn)
 		end
 		setEnabled(self.fire, view.yourTurn and view.typed ~= "")
-		self.fire.Text = if view.typed ~= "" then `{Texts.FIRE} {view.typed}` else Texts.FIRE
+		self.fire.Text = if view.typed ~= "" then Texts.fireNumber(view.typed) else Texts.FIRE
+	end
+	if showTap then
+		self.reachLabel.Text = view.reach
+		self.tapFire.Text = if view.fireNumber then Texts.fireNumber(view.fireNumber) else Texts.FIRE
+		setEnabled(self.tapFire, view.canFire)
 	end
 
 	local height = if showStart or showAgain
 		then START_HEIGHT
-		elseif showPlace or showKeys then 2 * keyH + GAP
+		elseif showPlace or showKeys or showTap then 2 * keyH + GAP
 		else 0
 	self.flat:setActionsHeight(height)
 end

@@ -35,6 +35,9 @@ local Texts = {
 	YOU_START = "Začínáš! Zamiř a vystřel.",
 	FOE_STARTS = "Začíná počítač.",
 	YOUR_TURN = "Jsi na tahu. Zamiř, nebo rovnou zadej číslo.",
+	-- Lehký stůl: střílí se klepnutím, bez klávesnice.
+	YOUR_TURN_TAP = "Jsi na tahu. Vyber políčko a vystřel.",
+	PICK_CELL = "Vyber políčko.",
 	FOE_TURN = "Počítač míří…",
 	NOW_YOU = "Jsi na tahu!",
 	DELETE = "Smazat",
@@ -43,6 +46,7 @@ local Texts = {
 	SUNK = "Loď je potopená!",
 	FOE_SUNK = "Potopil ti loď!",
 	WATER = "Jen voda.",
+	-- Zatím se nikde neukazuje, vrátí se jako nápis při dopadu bomby (strely-a-dopady).
 	SUPER_BOMB = "Super-bomba!",
 
 	-- Konec
@@ -70,6 +74,26 @@ function Texts.sumTerms(count: number, size: number): string
 	return table.concat(terms, " + ")
 end
 
+-- Součet s výsledkem: „6 + 6 + 6 + 6 = 24“.
+function Texts.sumResult(count: number, size: number): string
+	return `{Texts.sumTerms(count, size)} = {count * size}`
+end
+
+-- Lehký stůl: „Proč je tu 24?“
+function Texts.why(n: number): string
+	return `Proč je tu {n}?`
+end
+
+-- Lehký stůl: kolik políček číslo zasáhne, „24 zasáhne 4 pole“ (1 až 4 pole).
+function Texts.reach(n: number, count: number): string
+	return `{n} zasáhne {count} pole`
+end
+
+-- Tlačítko výstřelu s číslem: „Vystřelit 24“.
+function Texts.fireNumber(n: number | string): string
+	return `{Texts.FIRE} {n}`
+end
+
 -- „od souseda 24: 24 + 4“, při odečítání „od souseda 32: 32 − 4“.
 function Texts.neighbour(n: number, d: number): string
 	return `od souseda {n}: {n} {if d > 0 then "+" else "−"} {math.abs(d)}`
@@ -92,13 +116,11 @@ function Texts.factors(n: number, size: number): string
 end
 
 -- Zpráva po výstřelu. byYou: vystřelil hráč, jinak počítač.
-function Texts.shot(byYou: boolean, n: number, size: number, hits: number, sunk: number, superBomb: boolean): string
+-- superBomb se ve zprávě neukazuje, kolik políček číslo zasáhlo, je vidět ve výpisu výstřelů.
+function Texts.shot(byYou: boolean, n: number, size: number, hits: number, sunk: number, _superBomb: boolean): string
 	local who = if byYou then "Vystřelil jsi" else "Počítač vystřelil"
 	local result = if hits > 0 then plural(hits, "zásah", "zásahy", "zásahů") .. "!" else Texts.WATER
 	local parts = { `{who} {n} = {Texts.factors(n, size)}.`, result }
-	if superBomb then
-		table.insert(parts, 1, Texts.SUPER_BOMB)
-	end
 	if sunk > 0 then
 		table.insert(parts, if byYou then Texts.SUNK else Texts.FOE_SUNK)
 	end
