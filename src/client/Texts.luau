@@ -7,6 +7,9 @@ local Texts = {
 	LEAVE_CONFIRM = "Opravdu odejít? Partie skončí.",
 	LEAVE_YES = "Odejít",
 	LEAVE_NO = "Zůstat",
+	-- Přepínač pohledu na telefonu: popisek říká, kam se přepne.
+	VIEW_3D = "3D stůl",
+	VIEW_GRID = "Mřížka",
 	-- Výzva, když ještě není zamířeno.
 	AIM_PROMPT = "Klepni na políčko v moři soupeře.",
 	AIM_PROMPT_MOUSE = "Klikni na políčko v moři soupeře.",

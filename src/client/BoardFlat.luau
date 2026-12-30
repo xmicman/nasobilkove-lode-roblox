@@ -52,6 +52,8 @@ local LEAVE_PHONE = 120 -- telefon: šířka tlačítka Odejít, vedle něj je �
 local JUMP_SPACE = 100 -- telefon: šířka místa vpravo dole pro tlačítko Robloxu pro skok
 local BACKDROP_BLEED = 200 -- telefon: o kolik pozadí přesahuje okraj ScreenGui do bezpečné oblasti
 local JUMP_ZONE = 96 -- telefon: výška pruhu dole, do kterého zasahuje tlačítko pro skok
+local VIEW_W = 110 -- telefon: šířka přepínače pohledu nahoře v panelu
+local VIEW_H = 36 -- telefon: výška přepínače pohledu
 
 export type Mode = "enemy" | "own" | "hidden"
 
@@ -59,6 +61,7 @@ export type Callbacks = {
 	onTap: (row: number, col: number) -> (),
 	onFlip: (flip: boolean) -> (),
 	onLeave: () -> (),
+	onView: () -> (), -- přepínač pohledu na telefonu
 }
 
 type Cell = {
@@ -97,6 +100,7 @@ type Fields = {
 	infoMax: number, -- největší výška info na počítači (zpráva a dva výstřely)
 	free: { x0: number, y0: number, x1: number, y1: number }, -- volná plocha v bodech ScreenGui
 	leave: TextButton,
+	viewButton: TextButton, -- telefon: přepnutí mezi plochou mřížkou a 3D stolem
 	backdrop: Frame, -- telefon: pevné pozadí pod panelem, ať pod ním neprosvítá stůl
 	levelLabel: TextLabel, -- obtížnost stolu vedle Odejít
 	confirm: Frame, -- otázka „Opravdu odejít?“ přes celou obrazovku
@@ -301,6 +305,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		infoMax = 72,
 		free = { x0 = 0, y0 = 0, x1 = 1, y1 = 1 },
 		leave = nil :: any,
+		viewButton = nil :: any,
 		backdrop = nil :: any,
 		levelLabel = nil :: any,
 		confirm = nil :: any,
@@ -528,6 +533,28 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	leave.Parent = gui
 	self.leave = leave
 
+	-- Přepínač pohledu, jen na telefonu. Popisek říká, kam se přepne.
+	local viewButton = Instance.new("TextButton")
+	viewButton.Name = "View"
+	viewButton.BackgroundColor3 = SLAB
+	viewButton.BorderSizePixel = 0
+	viewButton.AutoButtonColor = true
+	viewButton.Font = FONT_BIG
+	viewButton.TextColor3 = INK
+	viewButton.TextScaled = true
+	viewButton.Text = Texts.VIEW_3D
+	viewButton.Visible = false
+	corner(viewButton, UDim.new(0, 12))
+	local viewPad = Instance.new("UIPadding")
+	viewPad.PaddingTop = UDim.new(0, 6)
+	viewPad.PaddingBottom = UDim.new(0, 6)
+	viewPad.PaddingLeft = UDim.new(0, 10)
+	viewPad.PaddingRight = UDim.new(0, 10)
+	viewPad.Parent = viewButton
+	sizeLimit(viewButton, 20, 10)
+	viewButton.Parent = gui
+	self.viewButton = viewButton
+
 	local levelLabel = Instance.new("TextLabel")
 	levelLabel.Name = "Level"
 	-- Jen popisek bez rámečku, aby nevypadal jako tlačítko.
@@ -612,6 +639,12 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	local yes = confirmButton("Yes", Texts.LEAVE_YES, SLAB, INK, true)
 	local no = confirmButton("No", Texts.LEAVE_NO, GREEN, WHITE, false)
 
+	table.insert(
+		self.connections,
+		viewButton.Activated:Connect(function()
+			callbacks.onView()
+		end)
+	)
 	table.insert(
 		self.connections,
 		leave.Activated:Connect(function()
@@ -767,7 +800,7 @@ function BoardFlat._layout(self: BoardFlat)
 			self.free = { x0 = 0, y0 = top, x1 = pad + side, y1 = top + h }
 		else
 			-- Na výšku: mřížka nahoře přes šířku, panel pod ní. Panel potřebuje místo na dva příklady, info a akce.
-			local need = 2 * self.eqHeight + 4 * GAP + MIN_INFO + GAP + actionsH
+			local need = 2 * self.eqHeight + 4 * GAP + MIN_INFO + GAP + actionsH + VIEW_H + GAP
 			local side = math.min(w - 2 * pad, h - need - JUMP_ZONE - 3 * pad)
 			self.board.Position = UDim2.fromOffset((w - side) / 2, top + pad)
 			self.board.Size = UDim2.fromOffset(side, side)
@@ -787,6 +820,14 @@ function BoardFlat._layout(self: BoardFlat)
 			self:_placeLevel(pad + lw + GAP, top + h - pad, w - 2 * pad - lw - GAP - JUMP_SPACE, leaveH, true)
 			self.free = { x0 = 0, y0 = top, x1 = w, y1 = y - pad }
 		end
+		-- Přepínač pohledu nahoře v panelu vpravo, panel začíná pod ním.
+		local pp, ps = self.panel.Position, self.panel.Size
+		self.viewButton.Visible = true
+		self.viewButton.Position = UDim2.fromOffset(pp.X.Offset + ps.X.Offset - VIEW_W, pp.Y.Offset)
+		self.viewButton.Size = UDim2.fromOffset(VIEW_W, VIEW_H)
+		panelH -= VIEW_H + GAP
+		self.panel.Position = UDim2.fromOffset(pp.X.Offset, pp.Y.Offset + VIEW_H + GAP)
+		self.panel.Size = UDim2.fromOffset(ps.X.Offset, panelH)
 		-- Mřížka uvnitř desky s okrajem FLAT_PADDING.
 		self.grid.Size = UDim2.new(1, -2 * pad, 1, -2 * pad)
 		-- Info jen tak vysoké, jak potřebuje zpráva, nejvýš do zbytku panelu. Panel drží dole u palce.
@@ -801,6 +842,7 @@ function BoardFlat._layout(self: BoardFlat)
 		local eqSpace = if self.eqCount > 0 then self.eqCount * self.eqHeight + (self.eqCount + 1) * GAP + GAP else 0
 		self.board.Visible = false
 		self.backdrop.Visible = false
+		self.viewButton.Visible = false
 		local pw = math.min(DESKTOP_PANEL_WIDTH, w / 2 - DESKTOP_MARGIN)
 		local ph = eqSpace + self.infoHeight
 		self.panel.Position = UDim2.fromOffset(DESKTOP_MARGIN, top + h - DESKTOP_MARGIN - ph)
@@ -843,6 +885,11 @@ end
 -- Má se Odejít nejdřív zeptat? Otevřená otázka zůstane, i když partie mezitím skončí.
 function BoardFlat.setLeaveConfirm(self: BoardFlat, needed: boolean)
 	self.leaveConfirm = needed
+end
+
+-- Popisek přepínače: ve standardním pohledu nabízí mřížku, v kompaktním 3D stůl.
+function BoardFlat.setView(self: BoardFlat, standard: boolean)
+	self.viewButton.Text = if standard then Texts.VIEW_GRID else Texts.VIEW_3D
 end
 
 function BoardFlat.setPhone(self: BoardFlat, isPhone: boolean)

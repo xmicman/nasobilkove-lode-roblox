@@ -26,4 +26,6 @@ return function(expect: (string, any, any) -> ())
 	expect("otázka při odchodu", Texts.LEAVE_CONFIRM, "Opravdu odejít? Partie skončí.")
 	expect("odejít", Texts.LEAVE_YES, "Odejít")
 	expect("zůstat", Texts.LEAVE_NO, "Zůstat")
+	expect("přepnout na 3D stůl", Texts.VIEW_3D, "3D stůl")
+	expect("přepnout na mřížku", Texts.VIEW_GRID, "Mřížka")
 end

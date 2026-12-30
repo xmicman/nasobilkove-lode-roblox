@@ -35,6 +35,9 @@ type Session = {
 local session: Session? = nil
 -- Poslední pohled ze serveru. Může přijít dřív, než se sezení spustí.
 local latest: any = nil
+-- Telefon: false kompaktní pohled s plochou mřížkou (výchozí), true hraní na 3D stole.
+-- Platí, dokud hráč hru nezavře, i po odchodu od stolu. Nikam se neukládá.
+local standardView = false
 
 stateEvent.OnClientEvent:Connect(function(payload: any)
 	latest = payload
@@ -184,7 +187,10 @@ local function start(tableId: string, side: number)
 		local foeMarks = BoardModel.marks(foeShots, SIZE)
 
 		-- Mřížka na telefonu: vlastní moře při rozmísťování, moře soupeře při míření, jinak 3D stůl.
-		local mode = if p == "placing"
+		-- Ve standardním pohledu je mřížka schovaná pořád a hraje se na 3D stole.
+		local mode = if phone and standardView
+			then "hidden"
+			elseif p == "placing"
 			then "own"
 			elseif p == nil or p == "idle" or myTurn() then "enemy"
 			else "hidden"
@@ -401,7 +407,13 @@ local function start(tableId: string, side: number)
 			end
 		end,
 		onLeave = leaveSeat,
+		onView = function()
+			standardView = not standardView
+			flat:setView(standardView)
+			render()
+		end,
 	})
+	flat:setView(standardView)
 	panel = MatchPanel.new(flat, {
 		onStart = function()
 			if phase() == "idle" and payload.canStart then
@@ -437,7 +449,8 @@ local function start(tableId: string, side: number)
 	send("sync")
 
 	local connections: { RBXScriptConnection } = {}
-	-- Na počítači se míří a rozmisťuje přímo na 3D stole, na telefonu na ploché mřížce.
+	-- Na počítači a v standardním pohledu telefonu se míří a rozmisťuje přímo na 3D stole,
+	-- v kompaktním pohledu telefonu na ploché mřížce.
 	table.insert(
 		connections,
 		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
@@ -456,7 +469,7 @@ local function start(tableId: string, side: number)
 				end
 				return
 			end
-			if phone or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch) then
+			if (phone and not standardView) or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch) then
 				return
 			end
 			local row, col, desk = board3d:pick(Vector2.new(input.Position.X, input.Position.Y))
