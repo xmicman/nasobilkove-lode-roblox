@@ -58,6 +58,7 @@ local function sideFrame(side: number): CFrame
 	return CFrame.new()
 end
 
+-- Výška podlahy v bodě (x, z): první díl shora, který jde trefit paprskem. Postavy se přeskočí.
 local function floorHeight(x: number, z: number): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -251,6 +252,8 @@ end
 function TableService.onChange(callback: ChangeCallback)
 	table.insert(listeners, callback)
 end
+
+TableService.floorHeight = floorHeight
 
 function TableService.start()
 	if started then

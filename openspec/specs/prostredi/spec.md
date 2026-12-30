@@ -1,0 +1,84 @@
+# prostredi Specification
+
+## Purpose
+Okolí hracího stolu: ostrůvek v zátoce, den a noc podle obtížnosti stolu a pohyb hráče po ostrůvku. Na pravidla hry nemá vliv.
+
+## Requirements
+
+### Requirement: Ostrůvek kolem stolu
+Server SHALL při startu postavit kolem stolu zátoku s palubou v úrovni podlahy stolu. Ručně postavené věci ve `Workspace` MUST NOT změnit ani smazat. Když už tam zátoka nebo ručně postavený stůl je, další nestaví.
+
+#### Scenario: Prázdná šablona
+- **WHEN** se hra spustí v prázdném Baseplate
+- **THEN** stůl i obě židle stojí na palubě, kolem je písek a moře a šedá deska není vidět
+
+#### Scenario: Ručně postavená zátoka
+- **WHEN** ve `Workspace` už je model `Zatoka`
+- **THEN** server druhou nevytvoří a stávající nechá beze změny
+
+#### Scenario: Ručně postavený stůl
+- **WHEN** ve `Workspace` už je `GameTable` s oběma sedadly a žádná `Zatoka`
+- **THEN** server zátoku nepostaví a stůl i jeho okolí zůstanou beze změny
+
+### Requirement: Klid kolem mřížky
+Sedící hráč SHALL mít kolem desky jen klidné, málo syté barvy. V záběru za soupeřem MUST NOT nic blikat ani se hýbat. Prostředí MUST NOT zakrýt mřížku ani zachytit klepnutí na políčko.
+
+#### Scenario: Pohled z obou stran
+- **WHEN** hráč sedí na `Seat1` nebo na `Seat2` a míří na moře soupeře
+- **THEN** na obou stranách vidí celou desku, strom ani jeho stín na ni nezasahují a klepnutí na [6,5] zamíří na [6,5]
+
+### Requirement: Den a noc podle stolu
+U lehkého a středního stolu SHALL být den, u těžkého noc, podle obtížnosti v pohledu ze serveru. Dokud pohled nepřijde, MUST být den. Během rozehrané partie se den a noc MUST NOT přepnout. Změna MUST platit jen pro hráče, který u stolu sedí, a po jeho odchodu se MUST vždy vrátit den. Přechod trvá nejvýš 2 sekundy. Čísla na mřížce MUST být v noci stejně čitelná jako ve dne.
+
+#### Scenario: Usednutí k těžkému stolu
+- **WHEN** se hráč posadí ke stolu a server pošle pohled s obtížností 3
+- **THEN** do 2 sekund je noc, svítí 4 lampiony a maják a mřížka je stejně jasná jako ve dne
+
+#### Scenario: Před pohledem ze serveru
+- **WHEN** se hráč posadí k těžkému stolu a pohled ze serveru ještě nepřišel
+- **THEN** je pořád den
+
+#### Scenario: Změna obtížnosti během partie
+- **WHEN** hráč hraje u stolu s obtížností 2 a obtížnost stolu se během souboje změní na 3
+- **THEN** zůstane den, noc nastane až s novou partií
+
+#### Scenario: Dva hráči na serveru
+- **WHEN** jeden hráč sedí u těžkého stolu a druhý stojí na ostrůvku
+- **THEN** první vidí noc a druhý den
+
+#### Scenario: Odchod od těžkého stolu
+- **WHEN** hráč klepne na Odejít nebo se mu obnoví postava
+- **THEN** do 2 sekund je zase den a lampiony nesvítí
+
+### Requirement: Okolí s méně efekty
+S přepínačem „Efekty: méně“ se mraky, lampiony ani světlo majáku MUST NOT hýbat a den a noc se MUST přepnout hned, bez přechodu. Lampiony a maják v noci dál svítí. Volba platí i po odchodu od stolu.
+
+#### Scenario: Těžký stůl s méně efekty
+- **WHEN** hráč má Efekty na „méně“ a posadí se k těžkému stolu
+- **THEN** noc nastane hned, lampiony a maják svítí, ale světlo majáku se neotáčí a lampiony se nehoupou
+
+#### Scenario: Po odchodu
+- **WHEN** hráč s Efekty na „méně“ odejde od stolu a stojí na ostrůvku
+- **THEN** je hned den a mraky ani lampiony se nehýbou
+
+### Requirement: Stůl v noci
+Vlastní lodě, vraky, plameny a mlha SHALL být v noci dobře vidět. Mlha MUST NOT oslňovat. Lodě se MUST NOT zesvětlovat vlastními světly, jen celkovým osvětlením noci.
+
+#### Scenario: Lodě a vraky v noci
+- **WHEN** hráč u těžkého stolu rozmístí lodě a později mu počítač jednu potopí
+- **THEN** vlastní lodě i vrak jsou zřetelně vidět a plameny na zasažených políčkách svítí
+
+#### Scenario: Mlha v noci
+- **WHEN** hráč u těžkého stolu rozmísťuje lodě
+- **THEN** mlha nad mořem soupeře je vidět, ale nesvítí jasněji než mřížka
+
+### Requirement: Pohyb po ostrůvku
+Hráč SHALL začínat na písku čelem ke stolu a dojít k oběma židlím bez skákání. Z ostrůvku MUST NOT spadnout ani odejít do moře.
+
+#### Scenario: Začátek hry
+- **WHEN** se hráč připojí
+- **THEN** stojí na písku na straně `Seat1`, vidí stůl a dojde k němu
+
+#### Scenario: Okraj ostrůvku
+- **WHEN** hráč jde ze středu k moři, i když přitom skáče
+- **THEN** zastaví se na písku a do vody nespadne

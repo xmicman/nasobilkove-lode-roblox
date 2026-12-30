@@ -20,6 +20,7 @@ local Board3D = require(script.Parent.Board3D)
 local BoardFlat = require(script.Parent.BoardFlat)
 local CameraController = require(script.Parent.CameraController)
 local EndBanner = require(script.Parent.EndBanner)
+local EnvironmentController = require(script.Parent.EnvironmentController)
 local MatchPanel = require(script.Parent.MatchPanel)
 local ShotFx = require(script.Parent.ShotFx)
 local SoundFx = require(script.Parent.SoundFx)
@@ -47,6 +48,8 @@ local standardView = false
 local soundOn = true
 local fewerEffects = false -- méně efektů: bez letu, otřesu, záblesků, zrcadla a mlhy
 local sounds = SoundFx.new()
+-- Den a noc a pohyb okolí. Mimo stůl je vždy den.
+local environment = EnvironmentController.new()
 
 stateEvent.OnClientEvent:Connect(function(payload: any)
 	latest = payload
@@ -133,6 +136,8 @@ local function start(tableId: string, side: number)
 	local fx = ShotFx.new()
 	local banner = EndBanner.new()
 	local sawBattle = false -- souboj proběhl v tomto sezení: konec partie se ukáže s animací
+	local lightDecided = false -- den nebo noc už podle pohledu ze serveru nastavené
+	environment:setSeated(true)
 	type Effect = { by: string, number: number, started: number, text: string? }
 	local effect: Effect? = nil
 	local effectGeneration = 0
@@ -564,6 +569,12 @@ local function start(tableId: string, side: number)
 			typed = ""
 			message = nil
 		end
+		-- Noc u těžkého stolu podle obtížnosti z pohledu serveru. Během rozehrané partie se nepřepne,
+		-- jen první pohled po usednutí rozhodne i uprostřed partie.
+		if payload and type(payload.tableLevel) == "number" and (not lightDecided or (p ~= "placing" and p ~= "battle")) then
+			lightDecided = true
+			environment:setNight(payload.tableLevel == Config.ENV_NIGHT_LEVEL)
+		end
 		local level = Config.TABLES[if payload then payload.tableLevel else 1] or Config.TABLES[1]
 		BoardModel.setLevel(aim, level.showNumbers, level.showSum, level.tapToFire)
 		flat:setLevelName(level.name)
@@ -698,6 +709,7 @@ local function start(tableId: string, side: number)
 		end,
 		onEffects = function()
 			fewerEffects = not fewerEffects
+			environment:setFewerEffects(fewerEffects)
 			flat:setToggles(soundOn, fewerEffects)
 			-- Běžící efekt se dokončí hned, mlha zmizí nebo se vrátí.
 			if fewerEffects then
@@ -820,6 +832,9 @@ local function start(tableId: string, side: number)
 			effect = nil
 			fx:destroy()
 			banner:destroy()
+			-- Po odchodu od stolu je vždy den.
+			environment:setSeated(false)
+			environment:setNight(false)
 			CameraController.stand()
 		end,
 	}

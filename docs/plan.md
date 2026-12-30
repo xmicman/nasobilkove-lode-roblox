@@ -13,10 +13,11 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 5 | `lehky-stul-bez-pocitani` | dítě klepne a vystřelí, svítí všechna stejná čísla | hotovo |
 | 6 | `strely-a-dopady` | rakety, bomby, voda, výbuch, potopení | hotovo |
 | 7 | `zrcadlo-mlha-zvuky` | záblesk úhlopříčky, mlha, zvuky, méně efektů, nápis na konci partie | hotovo |
-| 8 | `hra-ve-dvou` | partie dvou hráčů, odchod soupeře, odveta | |
-| 9 | `ukladani-a-odmeny` | mince, album, objevy, denní úkol přežijí odpojení | |
-| 10 | `lobby` | víc stolů, stany, molo, maják | |
-| 11 | `publikovani` | hra na Robloxu, odznaky, dětské účty | |
+| 8 | `prostredi-zatoka` | ostrůvek se stromem a majákem kolem stolu, noc u těžkého stolu | hotovo |
+| 9 | `hra-ve-dvou` | partie dvou hráčů, odchod soupeře, odveta | |
+| 10 | `ukladani-a-odmeny` | mince, album, objevy, denní úkol přežijí odpojení | |
+| 11 | `lobby` | víc stolů v zátoce, stany, molo | |
+| 12 | `publikovani` | hra na Robloxu, odznaky, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.
 

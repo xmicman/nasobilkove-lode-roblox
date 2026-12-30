@@ -93,6 +93,34 @@ return table.freeze({
 		win = { id = "", speed = 1 }, -- výhra
 		lose = { id = "", speed = 1 }, -- prohra, klidná znělka
 	},
+	-- Okolí stolu (EnvironmentService na serveru, EnvironmentController na klientovi).
+	ENV_LIFT = 3, -- o kolik nad podlahu se postaví paluba zátoky (zakryje Baseplate)
+	ENV_FADE_SECONDS = 1.5, -- přechod mezi dnem a nocí
+	ENV_TICK = 0.1, -- jak často se posouvají mraky a lampiony (nejvýš desetkrát za sekundu)
+	ENV_NIGHT_LEVEL = 3, -- obtížnost stolu, u které je noc
+	CLOUD_DRIFT = 6, -- jak daleko se mrak posune tam a zpět ve studech
+	CLOUD_SECONDS = 40, -- délka jednoho pohybu mraku tam a zpět
+	LANTERN_SWAY = 3, -- houpání lampionů ve stupních
+	LANTERN_SECONDS = 4, -- délka jednoho zhoupnutí
+	BEACON_SECONDS = 12, -- jedna otočka světla majáku
+	BEACON_LENGTH = 60, -- délka paprsku majáku ve studech
+	-- Osvětlení: barvy jako hex, ClockTime v hodinách. Hladina světlo ignoruje (SEA_LIGHT).
+	DAY = {
+		clockTime = 14,
+		brightness = 2.5,
+		ambient = "8c96a0",
+		outdoorAmbient = "a0aab4",
+		density = 0.28,
+		atmosphere = "d3f0f7",
+	},
+	NIGHT = {
+		clockTime = 0,
+		brightness = 1.5,
+		ambient = "4a5a86",
+		outdoorAmbient = "5a6ea0",
+		density = 0.25,
+		atmosphere = "2c5488",
+	},
 	-- tapToFire: střílí se klepnutím bez klávesnice, svítí stejná čísla a dosah čísla.
 	TABLES = {
 		{ id = "lehky", name = "Lehký stůl", coins = 1, showNumbers = true, showSum = true, tapToFire = true },
