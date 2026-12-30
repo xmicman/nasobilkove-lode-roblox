@@ -203,6 +203,17 @@ function GameLogic.fire(state: State, player: number, raw: any): (Shot?, string?
 	return shot, nil
 end
 
+-- Propadnutí tahu: tah přejde na soupeře bez výstřelu. Počet propadnutí si drží volající.
+function GameLogic.pass(state: State, player: number): string?
+	if state.phase ~= "battle" then
+		return "wrong_phase"
+	elseif state.turn ~= player then
+		return "not_your_turn"
+	end
+	state.turn = 3 - player
+	return nil
+end
+
 -- Jediná podoba stavu, která smí opustit server. Soupeřovy lodě až po konci partie.
 function GameLogic.view(state: State, player: number): { [string]: any }
 	local me, foe = state.players[player], state.players[3 - player]

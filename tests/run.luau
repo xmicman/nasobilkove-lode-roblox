@@ -113,6 +113,32 @@ for _, p in data.partie do
 	end
 end
 
+-- Propadnutí tahu
+for _, c in data.propadnuti do
+	local state = GameLogic.new(1)
+	state.phase = c.faze
+	state.turn = c.naTahu
+	local err = GameLogic.pass(state, c.hrac)
+	expect(`{c.nazev}: chyba`, err or "", c.chyba)
+	expect(`{c.nazev}: na tahu`, state.turn, c.potom)
+	expect(`{c.nazev}: bez výstřelu`, #state.players[1].shots + #state.players[2].shots, 0)
+end
+
+-- Pravidla u stolu
+local TableRules = require("../src/shared/TableRules")
+for _, c in data.stul.odchod do
+	expect(`odchod {c.faze}, počítač {c.protiPocitaci}`, TableRules.onLeave(c.faze, c.protiPocitaci), c.vysledek)
+end
+for _, c in data.stul.tah do
+	expect(`tah po {c.sekundy} s`, TableRules.turnStep(c.sekundy), c.stav)
+end
+for _, c in data.stul.propadnuti do
+	expect(`po {c.pocet}. propadnutí`, TableRules.afterForfeit(c.pocet), c.dal)
+end
+for _, c in data.stul.start do
+	expect(`start: {c.nazev}`, TableRules.startTogether(c.sedi, c.partie, c.chteji), c.zacne)
+end
+
 -- Počítač
 for _, b in data.pocitac do
 	local state = GameLogic.new(1)

@@ -22,7 +22,17 @@ local Texts = {
 	-- Začátek
 	START = "Hrát s počítačem",
 	START_HINT = "Zahraj si proti počítači.",
-	SEAT_TAKEN = "U stolu sedí ještě někdo. Hra ve dvou přijde brzy.",
+	-- Ve dvou
+	TOGETHER = "Hrát spolu",
+	TOGETHER_HINT = "Můžete hrát spolu. Klepněte oba na Hrát spolu.",
+	BUSY = "Tady se zrovna hraje. Počkej na konec partie.",
+	WAIT_AGAIN = "Čekáme na soupeře.",
+	TURN_WARNING = "Jsi na tahu. Vyber políčko a vystřel.",
+	FORFEIT_YOU = "Tah přešel na soupeře.",
+	FORFEIT_FOE = "Soupeř nevystřelil. Jsi na tahu!",
+	FOE_LEFT = "Soupeř odešel. Dohraje za něj počítač.",
+	FOE_REPLACED = "Za soupeře teď hraje počítač.",
+	REPLACED = "Za tebe teď dohraje počítač.",
 
 	-- Rozmístění
 	PLACE_PROMPT = "Klepni na své moře a polož loď.",
@@ -40,13 +50,16 @@ local Texts = {
 	YOU_START = "Začínáš! Zamiř a vystřel.",
 	YOU_START_TAP = "Začínáš!", -- lehký stůl: co dělat, říká tlačítko výstřelu
 	FOE_STARTS = "Začíná počítač.",
+	FOE_STARTS_PLAYER = "Začíná soupeř.",
 	YOUR_TURN = "Jsi na tahu. Zamiř, nebo rovnou zadej číslo.",
 	-- Lehký stůl: střílí se klepnutím, bez klávesnice.
 	PICK_CELL = "Vyber políčko.",
 	FOE_TURN = "Počítač míří…",
+	FOE_TURN_PLAYER = "Soupeř míří…",
 	-- Během letu střel, než dopadnou.
 	SHOT_FLYING = "Střela letí…",
 	FOE_FLYING = "Letí střela počítače…",
+	FOE_FLYING_PLAYER = "Letí střela soupeře…",
 	NOW_YOU = "Jsi na tahu!",
 	DELETE = "Smazat",
 	FIRE = "Vystřelit",
@@ -60,6 +73,7 @@ local Texts = {
 	-- Konec
 	WON = "Vyhrál jsi!",
 	LOST = "Tentokrát vyhrál počítač.",
+	LOST_PLAYER = "Tentokrát vyhrál soupeř.",
 	AGAIN = "Hrát znovu",
 }
 
@@ -125,10 +139,39 @@ function Texts.factors(n: number, size: number): string
 	return table.concat(parts, " = ")
 end
 
--- Zpráva po výstřelu. byYou: vystřelil hráč, jinak počítač.
+-- Soupeř je počítač ("computer"), nebo druhý hráč ("player"). Bez údaje počítač.
+local function isPlayer(foe: string?): boolean
+	return foe == "player"
+end
+
+function Texts.foeStarts(foe: string?): string
+	return if isPlayer(foe) then Texts.FOE_STARTS_PLAYER else Texts.FOE_STARTS
+end
+
+function Texts.foeTurn(foe: string?): string
+	return if isPlayer(foe) then Texts.FOE_TURN_PLAYER else Texts.FOE_TURN
+end
+
+function Texts.foeFlying(foe: string?): string
+	return if isPlayer(foe) then Texts.FOE_FLYING_PLAYER else Texts.FOE_FLYING
+end
+
+function Texts.lost(foe: string?): string
+	return if isPlayer(foe) then Texts.LOST_PLAYER else Texts.LOST
+end
+
+-- Zpráva po výstřelu. byYou: vystřelil hráč, jinak soupeř (počítač, nebo druhý hráč).
 -- superBomb se ve zprávě neukazuje, kolik políček číslo zasáhlo, je vidět ve výpisu výstřelů.
-function Texts.shot(byYou: boolean, n: number, size: number, hits: number, sunk: number, _superBomb: boolean): string
-	local who = if byYou then "Vystřelil jsi" else "Počítač vystřelil"
+function Texts.shot(
+	byYou: boolean,
+	n: number,
+	size: number,
+	hits: number,
+	sunk: number,
+	_superBomb: boolean,
+	foe: string?
+): string
+	local who = if byYou then "Vystřelil jsi" elseif isPlayer(foe) then "Soupeř vystřelil" else "Počítač vystřelil"
 	local result = if hits > 0 then plural(hits, "zásah", "zásahy", "zásahů") .. "!" else Texts.WATER
 	local parts = { `{who} {n} = {Texts.factors(n, size)}.`, result }
 	if sunk > 0 then
@@ -137,19 +180,20 @@ function Texts.shot(byYou: boolean, n: number, size: number, hits: number, sunk:
 	return table.concat(parts, " ")
 end
 
-function Texts.shotCount(you: number, foe: number): string
-	return `Výstřelů: ty {you}, počítač {foe}.`
+function Texts.shotCount(you: number, foeCount: number, foe: string?): string
+	local name = if isPlayer(foe) then "soupeř" else "počítač"
+	return `Výstřelů: ty {you}, {name} {foeCount}.`
 end
 
 -- Odmítnutý úkon. Číslo mimo tabulku vysvětlí MathUtils.whyMissing, tady se vrátí nil.
 -- nil znamená „nic neříkat“.
-function Texts.error(code: string, n: number?): string?
+function Texts.error(code: string, n: number?, foe: string?): string?
 	if code == "repeated" and n then
 		return `{n} už jsi zkusil, vyber jiné číslo.`
 	elseif code == "bad_number" then
 		return "Zadej číslo od 1 do 100."
 	elseif code == "not_your_turn" then
-		return "Chvilku počkej, teď hraje počítač."
+		return if isPlayer(foe) then "Chvilku počkej, teď hraje soupeř." else "Chvilku počkej, teď hraje počítač."
 	elseif code == "blocked" then
 		return "Sem se loď nevejde, dotýkala by se jiné. Zkus jiné místo nebo směr."
 	elseif code == "full" then

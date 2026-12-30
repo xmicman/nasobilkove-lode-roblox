@@ -56,6 +56,9 @@ return table.freeze({
 	FLAT_PADDING = 4, -- okraj ploché mřížky v bodech
 	-- Partie
 	BOT_DELAY = 4, -- za kolik sekund po předání tahu vystřelí počítač (po efektu, zdržení a přesunu kamery)
+	TURN_WARN = 60, -- partie dvou hráčů: po kolika sekundách bez výstřelu přijde upozornění
+	TURN_FORFEIT = 60, -- za kolik dalších sekund tah propadne
+	FORFEITS_TO_BOT = 3, -- po kolikátém propadnutí za hráče dohraje počítač
 	FIRE_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma výstřely jednoho hráče
 	ACTION_COOLDOWN = 0.1, -- nejkratší doba mezi ostatními úkony hráče
 	-- Efekt výstřelu (ShotTimeline a ShotFx na klientovi), časy v sekundách od výstřelu.

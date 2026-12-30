@@ -36,6 +36,30 @@ return function(expect: (string, any, any) -> ())
 	expect("začátek na lehkém stole", Texts.YOU_START_TAP, "Začínáš!")
 	expect("let střely", Texts.SHOT_FLYING, "Střela letí…")
 	expect("let střely počítače", Texts.FOE_FLYING, "Letí střela počítače…")
+
+	-- Soupeř je druhý hráč
+	expect("začíná soupeř", Texts.foeStarts("player"), "Začíná soupeř.")
+	expect("začíná počítač", Texts.foeStarts("computer"), "Začíná počítač.")
+	expect("soupeř míří", Texts.foeTurn("player"), "Soupeř míří…")
+	expect("let střely soupeře", Texts.foeFlying("player"), "Letí střela soupeře…")
+	expect(
+		"výstřel soupeře",
+		Texts.shot(false, 12, 10, 0, 0, false, "player") .. " " .. Texts.NOW_YOU,
+		"Soupeř vystřelil 12 = 2 × 6 = 3 × 4. Jen voda. Jsi na tahu!"
+	)
+	expect("prohra se soupeřem", Texts.lost("player"), "Tentokrát vyhrál soupeř.")
+	expect("prohra s počítačem", Texts.lost("computer"), "Tentokrát vyhrál počítač.")
+	expect("výstřelů se soupeřem", Texts.shotCount(9, 10, "player"), "Výstřelů: ty 9, soupeř 10.")
+	expect("výstřelů s počítačem", Texts.shotCount(9, 10), "Výstřelů: ty 9, počítač 10.")
+	expect("soupeř hraje", Texts.error("not_your_turn", nil, "player"), "Chvilku počkej, teď hraje soupeř.")
+	expect("odešel", Texts.FOE_LEFT, "Soupeř odešel. Dohraje za něj počítač.")
+	expect("za soupeře počítač", Texts.FOE_REPLACED, "Za soupeře teď hraje počítač.")
+	expect("propadnutí", Texts.FORFEIT_YOU, "Tah přešel na soupeře.")
+	expect("za tebe počítač", Texts.REPLACED, "Za tebe teď dohraje počítač.")
+	expect("čekání na odvetu", Texts.WAIT_AGAIN, "Čekáme na soupeře.")
+	expect("cizí partie", Texts.BUSY, "Tady se zrovna hraje. Počkej na konec partie.")
+	expect("upozornění", Texts.TURN_WARNING, "Jsi na tahu. Vyber políčko a vystřel.")
+	expect("hrát spolu", Texts.TOGETHER, "Hrát spolu")
 	expect("přepnout na 3D stůl", Texts.VIEW_3D, "3D stůl")
 	expect("přepnout na mřížku", Texts.VIEW_GRID, "Mřížka")
 	expect("zvuk zapnutý", Texts.SOUND_ON, "Zvuk: ano")

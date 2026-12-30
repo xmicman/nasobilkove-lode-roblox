@@ -74,5 +74,30 @@ return function(expect: (string, any, any) -> ())
 	expect("konec: bez odpočtu", final.secondsLeft, nil)
 
 	-- Bez partie
-	expect("bez partie", MatchView.idle(3, true), { phase = "idle", tableLevel = 3, canStart = true })
+	expect("bez partie", MatchView.idle(3, true), { phase = "idle", tableLevel = 3, canStart = true, reason = "alone", waitingAgain = false })
+	expect("čeká na konec cizí partie", MatchView.idle(1, false, "busy").reason, "busy")
+	expect("hrát spolu, už klepl", MatchView.idle(1, true, "together", true).waitingAgain, true)
+
+	-- Partie dvou hráčů: pohled jedné strany nikdy neprozradí lodě druhé.
+	local duo = GameLogic.new(1)
+	duo.players[1].ships = mine
+	duo.players[2].ships = foes
+	for side = 1, 2 do
+		local view = MatchView.build(duo, side, { remaining = 50, vsPlayer = true })
+		expect(`dva hráči, rozmísťování, strana {side}: soupeř`, view.foe, "player")
+		expect(`dva hráči, rozmísťování, strana {side}: lodě soupeře utajené`, leaked(duo, side, 3 - side), {})
+	end
+	duo.players[1].ready, duo.players[2].ready = true, true
+	GameLogic.start(duo, 1)
+	GameLogic.fire(duo, 1, 50)
+	for side = 1, 2 do
+		local view = MatchView.build(duo, side, { first = 1, vsPlayer = true, event = { kind = "forfeit", by = 2 } })
+		expect(`dva hráči, souboj, strana {side}: lodě soupeře utajené`, leaked(duo, side, 3 - side), {})
+		expect(`dva hráči, souboj, strana {side}: bez foeShips`, view.foeShips, nil)
+		expect(`propadnutí z pohledu strany {side}`, view.event, { kind = "forfeit", by = if side == 2 then "you" else "foe" })
+	end
+	local warned = MatchView.build(duo, 2, { vsPlayer = true, turnWarning = true, foeReplaced = true })
+	expect("upozornění jen hráči na tahu", { warned.turnWarning, MatchView.build(duo, 1, { turnWarning = true }).turnWarning }, { true, false })
+	expect("za soupeře hraje počítač", warned.foeReplaced, true)
+	expect("soupeř odešel", MatchView.build(duo, 1, { event = { kind = "foe_left" } }).event, { kind = "foe_left" })
 end

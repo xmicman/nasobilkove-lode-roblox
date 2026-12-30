@@ -149,7 +149,15 @@ local function start(tableId: string, side: number)
 	end
 
 	local function myTurn(): boolean
-		return payload ~= nil and payload.phase == "battle" and payload.yourTurn == true
+		return payload ~= nil and payload.phase == "battle" and payload.yourTurn == true and payload.youReplaced ~= true
+	end
+
+	-- Soupeř: "computer", nebo "player". Když za druhého hráče dohrává počítač, texty mluví o počítači.
+	local function foeKind(): string?
+		if payload and payload.foeReplaced then
+			return "computer"
+		end
+		return if payload then payload.foe else nil
 	end
 
 	-- Hráč smí mířit čísly a střílet: je na tahu a žádná střela neletí.
@@ -249,17 +257,24 @@ local function start(tableId: string, side: number)
 			return ""
 		end
 		if e then
-			return if e.by == "you" then Texts.SHOT_FLYING else Texts.FOE_FLYING
+			return if e.by == "you" then Texts.SHOT_FLYING else Texts.foeFlying(foeKind())
 		end
 		local p = phase()
 		local touch = UserInputService.TouchEnabled
 		if p == "idle" then
-			return if payload.canStart then Texts.START_HINT else Texts.SEAT_TAKEN
+			if payload.reason == "busy" then
+				return Texts.BUSY
+			elseif payload.reason == "together" then
+				return if payload.waitingAgain then Texts.WAIT_AGAIN else Texts.TOGETHER_HINT
+			end
+			return Texts.START_HINT
 		elseif p == "placing" then
 			return if touch then Texts.PLACE_PROMPT else Texts.PLACE_PROMPT_MOUSE
 		elseif p == "battle" then
-			if not payload.yourTurn then
-				return Texts.FOE_TURN
+			if payload.youReplaced then
+				return Texts.REPLACED
+			elseif not payload.yourTurn then
+				return Texts.foeTurn(foeKind())
 			end
 			return Texts.YOUR_TURN
 		elseif p == "finished" then
@@ -350,8 +365,24 @@ local function start(tableId: string, side: number)
 		flat:renderOwn(BoardModel.cellSet(ships), blocked, foeMarks)
 
 		local lines = {}
+		-- Dlouho na tahu (jen ve dvou): laskavé upozornění nad vším ostatním.
+		if canAct() and payload.turnWarning then
+			table.insert(lines, Texts.TURN_WARNING)
+		end
 		if message then
 			table.insert(lines, message)
+		end
+		-- Za odešlého soupeře hraje počítač: připomínka po celý souboj (zpráva o odchodu se hned přepíše).
+		if p == "battle" and payload.foeReplaced and message ~= Texts.FOE_LEFT then
+			table.insert(lines, Texts.FOE_REPLACED)
+		end
+		if p == "finished" and payload.waitingAgain then
+			table.insert(lines, Texts.WAIT_AGAIN)
+		end
+		-- Lodě jsou hotové, soupeř ještě rozmisťuje: jen čekání, žádná výzva k Hotovo.
+		local placingDone = p == "placing" and payload.ready == true
+		if placingDone then
+			lines = { Texts.WAITING }
 		end
 		for _, line in hintLines() do
 			table.insert(lines, line)
@@ -372,9 +403,17 @@ local function start(tableId: string, side: number)
 		panel:render({
 			phase = shownPhase,
 			canStart = payload ~= nil and payload.canStart == true,
+			-- Ve dvou se hraje spolu, kdo už klepl, čeká. Po odchodu soupeře se nabídne počítač.
+			startText = if payload and payload.reason == "together" then Texts.TOGETHER else Texts.START,
+			startEnabled = not (payload and payload.waitingAgain),
+			againText = if payload and payload.together then Texts.TOGETHER
+				elseif payload and payload.alone and payload.foe == "player" then Texts.START
+				else Texts.AGAIN,
+			againEnabled = not (payload and payload.waitingAgain),
 			info = table.concat(lines, "\n"),
 			vertical = vertical,
 			allPlaced = p == "placing" and Placement.nextLength(ships) == nil,
+			placingDone = placingDone,
 			secondsLeft = secondsLeft(),
 			yourTurn = canAct(),
 			typed = typed,
@@ -382,8 +421,9 @@ local function start(tableId: string, side: number)
 			-- Lehký stůl: jedno tlačítko. Když hráč nemůže střílet, říká proč (letí střela, hraje počítač).
 			-- Jinak „Vystřelit 24“ a pod tím dosah, bez míření výzva vybrat políčko.
 			fireTitle = if effect
-				then (if effect.by == "you" then Texts.SHOT_FLYING else Texts.FOE_FLYING)
-				elseif not canAct() then Texts.FOE_TURN
+				then (if effect.by == "you" then Texts.SHOT_FLYING else Texts.foeFlying(foeKind()))
+				elseif payload and payload.youReplaced then Texts.REPLACED
+				elseif not canAct() then Texts.foeTurn(foeKind())
 				elseif aimed then Texts.fireNumber(aimed)
 				else Texts.PICK_CELL,
 			fireNote = if not aimed or not canAct() then ""
@@ -405,8 +445,8 @@ local function start(tableId: string, side: number)
 				local won = payload.won == true
 				banner:show(
 					won,
-					if won then Texts.WON else Texts.LOST,
-					Texts.shotCount(#allShots, #allFoeShots),
+					if won then Texts.WON else Texts.lost(foeKind()),
+					Texts.shotCount(#allShots, #allFoeShots, foeKind()),
 					sawBattle and not fewerEffects
 				)
 			end
@@ -436,7 +476,7 @@ local function start(tableId: string, side: number)
 		local kind = event.kind
 		if kind == "start" then
 			if event.first ~= "you" then
-				return Texts.FOE_STARTS
+				return Texts.foeStarts(foeKind())
 			end
 			return if aim.tapToFire then Texts.YOU_START_TAP else Texts.YOU_START
 		elseif kind == "shot" then
@@ -445,7 +485,8 @@ local function start(tableId: string, side: number)
 			if not shot then
 				return nil
 			end
-			local text = Texts.shot(event.by == "you", shot.number, SIZE, #shot.hit, #shot.sunk, shot.superBomb == true)
+			local text =
+				Texts.shot(event.by == "you", shot.number, SIZE, #shot.hit, #shot.sunk, shot.superBomb == true, foeKind())
 			-- Výsledek partie ukazuje velký nápis (EndBanner), zpráva říká jen, co výstřel udělal.
 			if payload.phase ~= "finished" and event.by == "foe" and payload.yourTurn then
 				text ..= " " .. Texts.NOW_YOU
@@ -461,7 +502,13 @@ local function start(tableId: string, side: number)
 			if event.code == "not_in_table" and type(event.number) == "number" then
 				return MathUtils.whyMissing(event.number)
 			end
-			return Texts.error(event.code, event.number)
+			return Texts.error(event.code, event.number, foeKind())
+		elseif kind == "forfeit" then
+			return if event.by == "you" then Texts.FORFEIT_YOU else Texts.FORFEIT_FOE
+		elseif kind == "foe_left" then
+			return Texts.FOE_LEFT
+		elseif kind == "replaced" then
+			return Texts.REPLACED
 		end
 		return nil
 	end
@@ -723,7 +770,7 @@ local function start(tableId: string, side: number)
 	flat:setToggles(soundOn, fewerEffects)
 	panel = MatchPanel.new(flat, {
 		onStart = function()
-			if phase() == "idle" and payload.canStart then
+			if phase() == "idle" and payload.canStart and not payload.waitingAgain then
 				send("start")
 			end
 		end,
@@ -745,7 +792,7 @@ local function start(tableId: string, side: number)
 		onDelete = delete,
 		onFire = fire,
 		onAgain = function()
-			if phase() == "finished" then
+			if phase() == "finished" and not payload.waitingAgain then
 				send("again")
 			end
 		end,

@@ -45,9 +45,14 @@ export type ShotLine = { number: number, top: string, bottom: string }
 export type View = {
 	phase: string?, -- "idle", "placing", "battle", "finished", nil = bez partie
 	canStart: boolean,
+	startText: string, -- „Hrát s počítačem“ nebo „Hrát spolu“
+	startEnabled: boolean, -- false: už klepl a čeká na soupeře
+	againText: string, -- „Hrát znovu“, „Hrát spolu“ nebo „Hrát s počítačem“
+	againEnabled: boolean,
 	info: string, -- zpráva a nápověda, víc řádků
 	vertical: boolean,
 	allPlaced: boolean,
+	placingDone: boolean, -- hráč klepl na Hotovo a čeká na soupeře
 	secondsLeft: number?,
 	yourTurn: boolean,
 	typed: string,
@@ -426,7 +431,12 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	self.message.Text = view.info
 	self.message.Visible = view.info ~= ""
 	-- Info je jen tak vysoké, jak je potřeba, ať nezakrývá stůl. Na telefonu podle délky zprávy.
-	local messageH = if self.isPhone then self:_messageHeight(view.info) else MESSAGE_DESKTOP
+	-- Vedle samotného tlačítka startu nebo Hrát znovu je zpráva stejně vysoká jako tlačítko (vyšší, jen když se text nevejde).
+	local single = (phase == "idle" and view.canStart) or phase == "finished"
+	local messageH = if self.isPhone then self:_messageHeight(view.info)
+		elseif single and view.info ~= "" then math.max(START_HEIGHT, self:_messageHeight(view.info))
+		else MESSAGE_DESKTOP
+	self.message.TextYAlignment = if single and not self.isPhone then Enum.TextYAlignment.Center else Enum.TextYAlignment.Top
 	self.flat:setInfoHeight(messageH + (if shotsH > 0 then shotsH + GAP else 0))
 
 	-- Akce podle fáze.
@@ -441,10 +451,20 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	self.keypad.Visible = showKeys
 	self.tapFire.Visible = showTap
 	self.again.Visible = showAgain
+	if showStart then
+		self.start.Text = view.startText
+		setEnabled(self.start, view.startEnabled)
+	end
+	if showAgain then
+		self.again.Text = view.againText
+		setEnabled(self.again, view.againEnabled)
+	end
 
 	if showPlace then
 		self.direction.Text = if view.vertical then Texts.VERTICAL else Texts.HORIZONTAL
-		setEnabled(self.ready, view.allPlaced)
+		setEnabled(self.ready, view.allPlaced and not view.placingDone)
+		setEnabled(self.direction, not view.placingDone)
+		setEnabled(self.random, not view.placingDone)
 		self.timer.Text = if view.secondsLeft then Texts.secondsLeft(view.secondsLeft) else ""
 	end
 	if showKeys then

@@ -184,5 +184,31 @@
        "ocekavano": [["launch", 0], ["splash", 1.0]]}
     ],
     "najednouStejnych": [{"hraje": 0, "smi": true}, {"hraje": 1, "smi": true}, {"hraje": 2, "smi": false}]
+  },
+  "propadnuti": [
+    {"nazev": "Propadnutí tahu", "faze": "battle", "naTahu": 1, "hrac": 1, "chyba": "", "potom": 2},
+    {"nazev": "Hráč není na tahu", "faze": "battle", "naTahu": 2, "hrac": 1, "chyba": "not_your_turn", "potom": 2},
+    {"nazev": "Při rozmísťování", "faze": "placing", "naTahu": 1, "hrac": 1, "chyba": "wrong_phase", "potom": 1},
+    {"nazev": "Po konci", "faze": "finished", "naTahu": 1, "hrac": 1, "chyba": "wrong_phase", "potom": 1}
+  ],
+  "stul": {
+    "popis": "Pravidla u stolu (TableRules). odchod: faze, protiPocitaci -> vysledek. tah: sekundy -> stav. propadnuti: pocet -> dal.",
+    "odchod": [
+      {"faze": "placing", "protiPocitaci": true, "vysledek": "cancel"},
+      {"faze": "placing", "protiPocitaci": false, "vysledek": "cancel"},
+      {"faze": "battle", "protiPocitaci": true, "vysledek": "cancel"},
+      {"faze": "battle", "protiPocitaci": false, "vysledek": "bot"},
+      {"faze": "finished", "protiPocitaci": false, "vysledek": "keep"},
+      {"faze": "finished", "protiPocitaci": true, "vysledek": "keep"}
+    ],
+    "tah": [{"sekundy": 0, "stav": "ok"}, {"sekundy": 59, "stav": "ok"}, {"sekundy": 60, "stav": "warn"}, {"sekundy": 119, "stav": "warn"}, {"sekundy": 120, "stav": "forfeit"}],
+    "propadnuti": [{"pocet": 1, "dal": "continue"}, {"pocet": 2, "dal": "continue"}, {"pocet": 3, "dal": "bot"}],
+    "start": [
+      {"nazev": "sedí jeden", "sedi": 1, "partie": false, "chteji": 0, "zacne": false},
+      {"nazev": "druhý si sedne", "sedi": 2, "partie": false, "chteji": 0, "zacne": true},
+      {"nazev": "po konci chce jen jeden", "sedi": 2, "partie": true, "chteji": 1, "zacne": false},
+      {"nazev": "po konci chtějí oba", "sedi": 2, "partie": true, "chteji": 2, "zacne": true},
+      {"nazev": "přisednutí k rozehrané partii", "sedi": 2, "partie": true, "chteji": 0, "zacne": false}
+    ]
   }
 }
