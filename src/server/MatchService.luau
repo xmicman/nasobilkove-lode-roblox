@@ -14,7 +14,9 @@ local GameLogic = require(Shared:WaitForChild("GameLogic"))
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
 local MatchView = require(Shared:WaitForChild("MatchView"))
 local Placement = require(Shared:WaitForChild("Placement"))
+local Progress = require(Shared:WaitForChild("Progress"))
 local TableRules = require(Shared:WaitForChild("TableRules"))
+local ProfileService = require(script.Parent.ProfileService)
 local TableService = require(script.Parent.TableService)
 
 local MatchService = {}
@@ -37,6 +39,7 @@ type Match = {
 	turnId: number, -- roste s každou změnou tahu, staré kontroly limitu podle něj poznají, že už neplatí
 	turnStarted: number,
 	warned: boolean,
+	gains: { Progress.Gain }, -- co která strana v partii získala (jen výstřely člověka)
 }
 
 type Timing = { fire: number, action: number }
@@ -104,6 +107,7 @@ local function viewFor(match: Match, side: number, event: MatchView.RawEvent?): 
 		turnWarning = match.warned and match.state.turn == side,
 		alone = other == nil,
 		together = other ~= nil and other ~= foe.player,
+		rewards = match.gains[side],
 	})
 end
 
@@ -258,6 +262,12 @@ afterTurnChange = function(match: Match)
 	match.turnStarted = os.clock()
 	match.warned = false
 	if match.state.phase == "finished" then
+		-- Konec partie: postup lidí se uloží hned.
+		for _, s in match.sides do
+			if s.player then
+				ProfileService.saveSoon(s.player)
+			end
+		end
 		refreshOthers(match)
 		return
 	elseif match.state.phase ~= "battle" then
@@ -303,6 +313,7 @@ local function newMatch(tableId: string, humans: { [number]: Player })
 		turnId = 0,
 		turnStarted = os.clock(),
 		warned = false,
+		gains = { Progress.emptyGain(), Progress.emptyGain() },
 	}
 	for side, s in sides do
 		if s.bot then
@@ -436,6 +447,12 @@ local handlers: { [string]: Handler } = {
 			return
 		end
 		local raw = rawget(data, "number")
+		local hitsBefore: { string } = {}
+		for _, old in match.state.players[side].shots do
+			for _, cell in old.hit do
+				table.insert(hitsBefore, cell)
+			end
+		end
 		local shot, err = GameLogic.fire(match.state, side, raw)
 		if not shot then
 			sendTo(
@@ -443,6 +460,13 @@ local handlers: { [string]: Handler } = {
 				viewFor(match, side, { kind = "error", code = err or "bad_number", number = MathUtils.parseNumber(raw) })
 			)
 			return
+		end
+		-- Odměny jen za výstřely člověka; výhru dostane, jen když ji vystřelil sám.
+		local level = match.state.tableLevel
+		local gains = match.gains[side]
+		Progress.addGain(gains, ProfileService.shot(player, shot.number, shot.hit, hitsBefore, level))
+		if match.state.phase == "finished" and match.state.winner == side then
+			Progress.addGain(gains, ProfileService.win(player, level))
 		end
 		send(match, { kind = "shot", by = side, number = shot.number })
 		afterTurnChange(match)

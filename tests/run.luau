@@ -178,6 +178,90 @@ for _, o in data.denniUkol.odmena do
 end
 expect("tři stoly", #Config.TABLES, 3)
 
+-- Postup hráče
+local Progress = require("../src/shared/Progress")
+local function stateFrom(raw: any): Progress.State
+	local p = Progress.new()
+	for k, v in raw or {} do
+		(p :: any)[k] = if k == "day" then dayNumber(v) else v
+	end
+	return p
+end
+for _, c in data.postup.vystrely do
+	local p = stateFrom(c.stav)
+	local before = p.coins
+	local total = Progress.emptyGain()
+	local hits: { string } = {}
+	for _, v in c.vystrely do
+		local hit = keys(v.zasahy)
+		Progress.addGain(total, Progress.shot(p, v.cislo, hit, table.clone(hits), c.stul, dayNumber(c.den)))
+		for _, cell in hit do
+			table.insert(hits, cell)
+		end
+	end
+	expect(`{c.nazev}: mince`, p.coins - before, c.mince)
+	expect(`{c.nazev}: zisk v souhrnu`, total.coins + (total.daily or 0), c.mince)
+	if c.noveKarty then
+		expect(`{c.nazev}: nové karty`, sorted(total.cards), c.noveKarty)
+	end
+	if c.karty then
+		expect(`{c.nazev}: karty`, p.cards, c.karty)
+	end
+	if c.noveObjevy then
+		expect(`{c.nazev}: nové objevy`, sorted(total.finds), c.noveObjevy)
+	end
+	local summary = Progress.summary(p, dayNumber(c.den))
+	if c.denniPocet then
+		expect(`{c.nazev}: denní úkol`, summary.dailyCount, c.denniPocet)
+	end
+	if c.denniHotovo ~= nil then
+		expect(`{c.nazev}: denní úkol splněn`, summary.dailyDone, c.denniHotovo)
+	end
+	if c.splnenychDnu then
+		expect(`{c.nazev}: splněné dny`, p.completedDays, c.splnenychDnu)
+	end
+end
+for _, c in data.postup.vyhra do
+	local p = Progress.new()
+	local gain = Progress.win(p, c.stul)
+	expect(`výhra na stole {c.stul}`, { gain.coins, p.coins, p.wins }, { c.mince, c.mince, 1 })
+end
+for _, c in data.postup.slouceni do
+	local merged = Progress.merge(stateFrom(c.ulozeno), stateFrom(c.zmeny))
+	expect(`{c.nazev}: mince`, merged.coins, c.mince)
+	if c.karty then
+		expect(`{c.nazev}: karty`, merged.cards, c.karty)
+	end
+	if c.denniHotovo ~= nil then
+		expect(`{c.nazev}: denní úkol`, merged.dailyDone, c.denniHotovo)
+	end
+	if c.splnenychDnu then
+		expect(`{c.nazev}: splněné dny`, merged.completedDays, c.splnenychDnu)
+	end
+	if c.denniPocet then
+		expect(`{c.nazev}: čísla dne`, #merged.dailyShots, c.denniPocet)
+	end
+end
+for _, c in data.postup.poskozene do
+	local p = Progress.sanitize(c.data)
+	expect(`{c.nazev}`, { p.coins, p.cards, p.finds }, { c.mince, c.karty, c.objevy })
+end
+-- Zisk se zapíše do změn od posledního uložení a uložený stav se jen doplní.
+do
+	local state, delta = Progress.new(), Progress.new()
+	local day = dayNumber("2026-12-30")
+	for _, n in { 15, 40, 50 } do
+		Progress.track(delta, Progress.shot(state, n, { "3,5" }, {}, 1, day), state)
+	end
+	Progress.track(delta, Progress.win(state, 2), state)
+	local saved = Progress.sanitize({ coins = 500, wins = 3, completedDays = 6, cards = { 49 } })
+	local merged = Progress.merge(saved, delta)
+	expect("změny: mince", delta.coins, 30 + 100 + 100)
+	expect("změny po uložení", { merged.coins, merged.wins, merged.completedDays }, { 730, 4, 7 })
+	expect("změny: karty", merged.cards, { 15, 40, 49, 50 })
+	expect("souhrn: řada dne", Progress.summary(merged, day).dailyRow, 5)
+end
+
 -- Efekty: zvuky výstřelu a nejvýš dva stejné zvuky najednou
 local ShotTimeline = require("../src/shared/ShotTimeline")
 local SoundPlan = require("../src/shared/SoundPlan")

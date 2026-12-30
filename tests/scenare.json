@@ -210,5 +210,34 @@
       {"nazev": "po konci chtějí oba", "sedi": 2, "partie": true, "chteji": 2, "zacne": true},
       {"nazev": "přisednutí k rozehrané partii", "sedi": 2, "partie": true, "chteji": 0, "zacne": false}
     ]
+  },
+  "postup": {
+    "popis": "Postup hráče (Progress). stav: výchozí uložený stav, den: dnešní den v UTC. Za výstřely se kontroluje celkový zisk mincí a co přibylo.",
+    "vystrely": [
+      {"nazev": "Zásah 24 na středním stole", "stul": 2, "den": "2026-12-30", "vystrely": [{"cislo": 24, "zasahy": [[4, 6], [6, 4]]}], "mince": 40, "noveKarty": [24], "karty": [24]},
+      {"nazev": "Voda kartu nedá", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 49, "zasahy": []}], "mince": 0, "noveKarty": [], "karty": [], "noveObjevy": ["ctverec"]},
+      {"nazev": "Karta už je v albu", "stul": 1, "den": "2026-12-30", "stav": {"cards": [24]}, "vystrely": [{"cislo": 24, "zasahy": [[4, 6]]}], "mince": 10, "noveKarty": [], "karty": [24]},
+      {"nazev": "Nový objev", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 36, "zasahy": []}], "mince": 0, "noveObjevy": ["ctverec", "trojice", "zrcadlo"]},
+      {"nazev": "Objev podruhé", "stul": 1, "den": "2026-12-30", "stav": {"finds": ["zrcadlo"]}, "vystrely": [{"cislo": 48, "zasahy": []}], "mince": 0, "noveObjevy": []},
+      {"nazev": "Soused", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 24, "zasahy": [[6, 4]]}, {"cislo": 30, "zasahy": [[6, 5]]}], "mince": 20, "noveObjevy": ["soused", "zrcadlo"]},
+      {"nazev": "Denní úkol splněn", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 15, "zasahy": []}, {"cislo": 15, "zasahy": []}, {"cislo": 40, "zasahy": []}, {"cislo": 50, "zasahy": []}], "mince": 100, "denniPocet": 3, "denniHotovo": true, "splnenychDnu": 1},
+      {"nazev": "Číslo mimo řadu", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 15, "zasahy": []}, {"cislo": 40, "zasahy": []}, {"cislo": 21, "zasahy": []}], "mince": 0, "denniPocet": 2, "denniHotovo": false, "splnenychDnu": 0},
+      {"nazev": "Podruhé týž den", "stul": 1, "den": "2026-12-30", "stav": {"day": "2026-12-30", "dailyShots": [15, 40, 50], "dailyDone": true, "completedDays": 1}, "vystrely": [{"cislo": 5, "zasahy": []}, {"cislo": 10, "zasahy": []}, {"cislo": 20, "zasahy": []}], "mince": 0, "denniHotovo": true, "splnenychDnu": 1},
+      {"nazev": "Nový den", "stul": 1, "den": "2026-12-30", "stav": {"day": "2026-12-29", "dailyShots": [2, 4, 6], "dailyDone": true, "completedDays": 1}, "vystrely": [{"cislo": 15, "zasahy": []}], "mince": 0, "denniPocet": 1, "denniHotovo": false, "splnenychDnu": 1},
+      {"nazev": "Sedmý splněný den", "stul": 1, "den": "2026-12-30", "stav": {"completedDays": 6}, "vystrely": [{"cislo": 5, "zasahy": []}, {"cislo": 10, "zasahy": []}, {"cislo": 20, "zasahy": []}], "mince": 400, "splnenychDnu": 7}
+    ],
+    "vyhra": [
+      {"stul": 3, "mince": 150},
+      {"stul": 1, "mince": 50}
+    ],
+    "slouceni": [
+      {"nazev": "Výpadek načtení", "ulozeno": {"coins": 500, "cards": [49]}, "zmeny": {"coins": 40, "cards": [24]}, "mince": 540, "karty": [24, 49]},
+      {"nazev": "Denní úkol dokončený spojením", "ulozeno": {"day": "2026-12-30", "dailyShots": [15, 40], "completedDays": 2}, "zmeny": {"day": "2026-12-30", "dailyShots": [50]}, "mince": 100, "denniHotovo": true, "splnenychDnu": 3},
+      {"nazev": "Starší den změn nepřepíše uložený", "ulozeno": {"day": "2026-12-30", "dailyShots": [15]}, "zmeny": {"day": "2026-12-29", "dailyShots": [2, 4]}, "mince": 0, "denniPocet": 1}
+    ],
+    "poskozene": [
+      {"nazev": "Nesmysl místo dat", "data": "xyz", "mince": 0, "karty": [], "objevy": []},
+      {"nazev": "Špatné hodnoty", "data": {"coins": -5, "cards": [24, 13, 24, "x", 2.5], "finds": ["zrcadlo", "hack"]}, "mince": 0, "karty": [24], "objevy": ["zrcadlo"]}
+    ]
   }
 }

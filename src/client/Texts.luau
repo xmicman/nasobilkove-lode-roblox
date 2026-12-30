@@ -75,6 +75,36 @@ local Texts = {
 	LOST = "Tentokrát vyhrál počítač.",
 	LOST_PLAYER = "Tentokrát vyhrál soupeř.",
 	AGAIN = "Hrát znovu",
+
+	-- Album a odměny
+	ALBUM = "Album",
+	CLOSE = "Zavřít",
+	ALBUM_CARDS = "Karty",
+	ALBUM_FINDS = "Objevy",
+	UNKNOWN_FIND = "?",
+	DAILY_DONE = "Dnešní úkol je splněný.",
+	FIND_NAMES = {
+		zrcadlo = "Zrcadlo",
+		ctverec = "Čtverec",
+		trojice = "Trojice",
+		prouzek = "Proužek",
+		soused = "Soused",
+		dvojity_zasah = "Dvojitý zásah",
+	} :: { [string]: string },
+	FIND_DESCRIPTIONS = {
+		zrcadlo = "Na pořadí nezáleží: a × b = b × a.",
+		ctverec = "Číslo a × a leží přímo na zrcadle.",
+		trojice = "Odkryj jedním číslem přesně tři políčka.",
+		prouzek = "Vystřel prvočíslo.",
+		soused = "Po zásahu tref loď hned vedle.",
+		dvojity_zasah = "Tref jedním číslem lodě na dvou místech.",
+	} :: { [string]: string },
+	RARITY = {
+		bezna = "běžná",
+		neobvykla = "neobvyklá",
+		epicka = "epická",
+		legendarni = "legendární",
+	} :: { [string]: string },
 }
 
 -- „6 × 5 = ?“, místo otazníku může být rozepsané číslo.
@@ -183,6 +213,65 @@ end
 function Texts.shotCount(you: number, foeCount: number, foe: string?): string
 	local name = if isPlayer(foe) then "soupeř" else "počítač"
 	return `Výstřelů: ty {you}, {name} {foeCount}.`
+end
+
+-- „1 mince“, „3 mince“, „0 mincí“, „350 mincí“.
+function Texts.coins(n: number): string
+	if n == 1 then
+		return "1 mince"
+	elseif n >= 2 and n <= 4 then
+		return `{n} mince`
+	end
+	return `{n} mincí`
+end
+
+function Texts.daily(row: number, count: number, needed: number, done: boolean): string
+	if done then
+		return Texts.DAILY_DONE
+	end
+	return `Dnes: vystřel {needed} různá čísla z násobilky {row}. Máš {count} ze {needed}.`
+end
+
+function Texts.days(n: number): string
+	return `Splněné dny: {n}`
+end
+
+function Texts.wins(n: number): string
+	return `Výhry: {n}`
+end
+
+-- Odměny z partie pro nápis na konci. "" znamená nic neukazovat.
+function Texts.rewards(r: any): string
+	if type(r) ~= "table" then
+		return ""
+	end
+	local parts = {}
+	local daily = if type(r.daily) == "number" then r.daily else 0
+	-- Mince za denní úkol jsou v součtu, úkol se jen zmíní.
+	local coins = (if type(r.coins) == "number" then r.coins else 0) + daily
+	local cards = if type(r.cards) == "table" then r.cards else {}
+	local finds = if type(r.finds) == "table" then r.finds else {}
+	if coins > 0 then
+		table.insert(parts, "+" .. Texts.coins(coins))
+	end
+	-- Jedna karta s vzácností, víc karet jen počtem (čísla a vzácnosti jsou v albu).
+	if #cards == 1 then
+		local c = cards[1]
+		table.insert(parts, `Nová karta: {c.number} ({Texts.RARITY[c.rarity] or ""})`)
+	elseif #cards > 1 then
+		table.insert(parts, if #cards <= 4 then `{#cards} nové karty` else `{#cards} nových karet`)
+	end
+	if #finds > 0 then
+		local list = {}
+		for _, f in finds do
+			table.insert(list, Texts.FIND_NAMES[f] or f)
+		end
+		table.insert(parts, (if #finds == 1 then "Objev: " else "Objevy: ") .. table.concat(list, ", "))
+	end
+	if daily > 0 then
+		table.insert(parts, "Denní úkol splněn")
+	end
+	return table.concat(parts, " · ")
 end
 
 -- Odmítnutý úkon. Číslo mimo tabulku vysvětlí MathUtils.whyMissing, tady se vrátí nil.

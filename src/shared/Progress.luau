@@ -1,0 +1,257 @@
+--!strict
+-- Postup hráče: mince, výhry, karty, objevy a denní úkol. Čisté funkce bez hodin a Roblox API,
+-- den dostávají zvenku (os.time() // 86400). Ukládání a posílání řeší server (ProfileService).
+local Config = require("./Config")
+local MathUtils = require("./MathUtils")
+local Rewards = require("./Rewards")
+
+local Progress = {}
+
+export type State = {
+	version: number,
+	coins: number,
+	wins: number,
+	cards: { number }, -- čísla s kartou, seřazená
+	finds: { string }, -- objevy
+	day: number, -- den v UTC, ke kterému patří dailyShots a dailyDone
+	dailyShots: { number }, -- různá čísla dnešní řady
+	dailyDone: boolean,
+	completedDays: number,
+}
+
+-- Co hráč získal jedním výstřelem, výhrou nebo za celou partii.
+export type Gain = {
+	coins: number,
+	cards: { number },
+	finds: { string },
+	daily: number?, -- mince za splněný denní úkol
+	win: boolean,
+}
+
+-- Souhrn pro klienta: jen to, co potřebuje album.
+export type Summary = {
+	coins: number,
+	wins: number,
+	cards: { number },
+	finds: { string },
+	completedDays: number,
+	dailyRow: number,
+	dailyCount: number,
+	dailyNeeded: number,
+	dailyDone: boolean,
+}
+
+Progress.FINDS = { "zrcadlo", "ctverec", "trojice", "prouzek", "soused", "dvojity_zasah" }
+local MAX_COINS = 1e12
+
+function Progress.new(): State
+	return {
+		version = 1,
+		coins = 0,
+		wins = 0,
+		cards = {},
+		finds = {},
+		day = 0,
+		dailyShots = {},
+		dailyDone = false,
+		completedDays = 0,
+	}
+end
+
+function Progress.emptyGain(): Gain
+	return { coins = 0, cards = {}, finds = {}, daily = nil, win = false }
+end
+
+local function insertSorted(list: { number }, n: number)
+	table.insert(list, n)
+	table.sort(list)
+end
+
+-- Nový den smaže rozdělaný denní úkol. Splněné dny zůstávají.
+local function rollDay(p: State, day: number)
+	if p.day ~= day then
+		p.day = day
+		p.dailyShots = {}
+		p.dailyDone = false
+	end
+end
+
+-- Započte jeden výstřel hráče číslem n. hit: zasažená políčka, hitsBefore: jeho zásahy předtím.
+function Progress.shot(p: State, n: number, hit: { string }, hitsBefore: { string }, tableLevel: number, day: number): Gain
+	local gain = Progress.emptyGain()
+	gain.coins = Rewards.coins(#hit, false, tableLevel)
+	if #hit > 0 and not table.find(p.cards, n) then
+		insertSorted(p.cards, n)
+		table.insert(gain.cards, n)
+	end
+	for _, find in Rewards.finds(n, hit, hitsBefore) do
+		if not table.find(p.finds, find) then
+			table.insert(p.finds, find)
+			table.insert(gain.finds, find)
+		end
+	end
+	rollDay(p, day)
+	if not p.dailyDone and Rewards.countsForDaily(n, Rewards.dailyRow(day)) and not table.find(p.dailyShots, n) then
+		table.insert(p.dailyShots, n)
+		if #p.dailyShots >= Config.DAILY_SHOTS then
+			p.dailyDone = true
+			p.completedDays += 1
+			gain.daily = Rewards.dailyCoins(p.completedDays)
+		end
+	end
+	p.coins += gain.coins + (gain.daily or 0)
+	return gain
+end
+
+-- Výhra hráče na stole tableLevel.
+function Progress.win(p: State, tableLevel: number): Gain
+	local gain = Progress.emptyGain()
+	gain.coins = Rewards.coins(0, true, tableLevel)
+	gain.win = true
+	p.coins += gain.coins
+	p.wins += 1
+	return gain
+end
+
+-- Sečte dva zisky (souhrn partie).
+function Progress.addGain(total: Gain, g: Gain): Gain
+	total.coins += g.coins
+	for _, n in g.cards do
+		if not table.find(total.cards, n) then
+			table.insert(total.cards, n)
+		end
+	end
+	for _, f in g.finds do
+		if not table.find(total.finds, f) then
+			table.insert(total.finds, f)
+		end
+	end
+	if g.daily then
+		total.daily = (total.daily or 0) + g.daily
+	end
+	total.win = total.win or g.win
+	return total
+end
+
+-- Zapíše zisk do změn od posledního uložení. state je aktuální stav po zisku (kvůli dennímu úkolu).
+function Progress.track(delta: State, g: Gain, state: State)
+	delta.coins += g.coins + (g.daily or 0)
+	if g.win then
+		delta.wins += 1
+	end
+	for _, n in g.cards do
+		if not table.find(delta.cards, n) then
+			insertSorted(delta.cards, n)
+		end
+	end
+	for _, f in g.finds do
+		if not table.find(delta.finds, f) then
+			table.insert(delta.finds, f)
+		end
+	end
+	if g.daily then
+		delta.completedDays += 1
+	end
+	delta.day = state.day
+	delta.dailyShots = table.clone(state.dailyShots)
+	delta.dailyDone = state.dailyDone
+end
+
+-- Spojí uložený stav se změnami: mince, výhry a dny se sečtou, karty a objevy sjednotí,
+-- u denního úkolu platí novější den. Nikdy nic neubere.
+function Progress.merge(saved: State, delta: State): State
+	local out = Progress.sanitize(saved)
+	out.coins = math.min(out.coins + delta.coins, MAX_COINS)
+	out.wins += delta.wins
+	out.completedDays += delta.completedDays
+	for _, n in delta.cards do
+		if not table.find(out.cards, n) then
+			insertSorted(out.cards, n)
+		end
+	end
+	for _, f in delta.finds do
+		if not table.find(out.finds, f) then
+			table.insert(out.finds, f)
+		end
+	end
+	if delta.day > out.day then
+		out.day = delta.day
+		out.dailyShots = table.clone(delta.dailyShots)
+		out.dailyDone = delta.dailyDone
+	elseif delta.day == out.day and delta.day > 0 then
+		local wasDone = out.dailyDone or delta.dailyDone
+		for _, n in delta.dailyShots do
+			if not table.find(out.dailyShots, n) and #out.dailyShots < Config.DAILY_SHOTS then
+				table.insert(out.dailyShots, n)
+			end
+		end
+		out.dailyDone = wasDone
+		-- Úkol se dokončil až spojením (část čísel byla uložená, část ne): odměna se dá teď.
+		if not wasDone and #out.dailyShots >= Config.DAILY_SHOTS then
+			out.dailyDone = true
+			out.completedDays += 1
+			out.coins = math.min(out.coins + Rewards.dailyCoins(out.completedDays), MAX_COINS)
+		end
+	end
+	return out
+end
+
+local function count(v: any): number
+	if type(v) ~= "number" or v ~= v then
+		return 0
+	end
+	return math.clamp(math.floor(v), 0, MAX_COINS)
+end
+
+-- Z načtených dat (cokoli) udělá platný stav. Neznámé věci zahodí.
+function Progress.sanitize(raw: any): State
+	local p = Progress.new()
+	if type(raw) ~= "table" then
+		return p
+	end
+	p.coins = count(raw.coins)
+	p.wins = count(raw.wins)
+	p.completedDays = count(raw.completedDays)
+	p.day = count(raw.day)
+	p.dailyDone = raw.dailyDone == true
+	if type(raw.cards) == "table" then
+		for _, n in raw.cards do
+			if type(n) == "number" and #MathUtils.cellsFor(n) > 0 and n == math.floor(n) and not table.find(p.cards, n) then
+				insertSorted(p.cards, n)
+			end
+		end
+	end
+	if type(raw.finds) == "table" then
+		for _, f in raw.finds do
+			if type(f) == "string" and table.find(Progress.FINDS, f) and not table.find(p.finds, f) then
+				table.insert(p.finds, f)
+			end
+		end
+	end
+	if type(raw.dailyShots) == "table" then
+		for _, n in raw.dailyShots do
+			if type(n) == "number" and n == math.floor(n) and not table.find(p.dailyShots, n) and #p.dailyShots < Config.DAILY_SHOTS then
+				table.insert(p.dailyShots, n)
+			end
+		end
+	end
+	return p
+end
+
+-- Co uvidí klient v albu, pro den day.
+function Progress.summary(p: State, day: number): Summary
+	local today = p.day == day
+	return {
+		coins = p.coins,
+		wins = p.wins,
+		cards = table.clone(p.cards),
+		finds = table.clone(p.finds),
+		completedDays = p.completedDays,
+		dailyRow = Rewards.dailyRow(day),
+		dailyCount = if today then #p.dailyShots else 0,
+		dailyNeeded = Config.DAILY_SHOTS,
+		dailyDone = today and p.dailyDone,
+	}
+end
+
+return Progress

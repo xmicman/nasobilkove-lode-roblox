@@ -1,0 +1,135 @@
+# postup-hrace Specification
+
+## Purpose
+Co hráč během partie získá, jak se to uloží a jak se to ukáže na konci partie a v albu. Výpočet odměn je v `odmeny`.
+
+## Requirements
+
+### Requirement: Mince za partii
+Server SHALL hráči po každém jeho výstřelu připsat 10 mincí za každé zasažené políčko a po výhře 50 mincí, vše vynásobené stolem (lehký 1×, střední 2×, těžký 3×). Platí stejně proti počítači i proti hráči. Za výstřely, které za hráče udělal počítač, a za výhru, kterou za něj dohrál počítač, MUST NOT dostat nic. Počet výher SHALL vzrůst o 1 po každé výhře hráče.
+
+#### Scenario: Zásah na středním stole
+- **WHEN** hráč na středním stole vystřelí 24 a zasáhne 2 políčka
+- **THEN** má o 40 mincí víc
+
+#### Scenario: Výhra proti počítači na těžkém stole
+- **WHEN** hráč na těžkém stole potopí poslední loď počítače jedním zásahem
+- **THEN** dostane 30 mincí za zásah a 150 za výhru a má o 1 výhru víc
+
+#### Scenario: Za hráče hrál počítač
+- **WHEN** hráči třikrát propadl tah a počítač za něj pak partii vyhrál
+- **THEN** za výstřely počítače ani za výhru nedostane nic, mince z vlastních zásahů mu zůstanou
+
+### Requirement: Karty v albu
+Hráč SHALL získat kartu čísla při prvním výstřelu tím číslem, který něco zasáhl. Každé ze 42 čísel tabulky má jednu kartu. Kartu, kterou už má, MUST NOT dostat znovu.
+
+#### Scenario: První zásah číslem
+- **WHEN** hráč nemá kartu 24 a číslem 24 zasáhne loď
+- **THEN** získá kartu 24 s vzácností běžná
+
+#### Scenario: Voda kartu nedá
+- **WHEN** hráč vystřelí 49 a nic nezasáhne
+- **THEN** kartu 49 nezíská
+
+#### Scenario: Karta už je v albu
+- **WHEN** hráč má kartu 24 a znovu číslem 24 zasáhne loď
+- **THEN** počet jeho karet se nezmění a na konci partie se 24 neukáže jako nová
+
+### Requirement: Objevy
+Hráč SHALL získat objev, na který dosáhl kterýkoli jeho výstřel, nejvýš jednou. Během partie se o objevech MUST NOT mluvit, pojmenují se až v souhrnu na konci partie.
+
+#### Scenario: Nový objev
+- **WHEN** hráč, který ještě nemá žádný objev, vystřelí 36
+- **THEN** získá zrcadlo, čtverec a trojici a během partie o nich nevidí žádnou zprávu
+
+#### Scenario: Objev podruhé
+- **WHEN** hráč má zrcadlo a vystřelí 48
+- **THEN** žádný nový objev nezíská
+
+### Requirement: Denní úkol během hry
+Server SHALL každý den v UTC počítat různá čísla dnešní řady, která hráč vystřelil, ať zasáhla, nebo ne. Po třetím různém čísle je úkol splněný: počet splněných dnů vzroste o 1 a hráč dostane 100 mincí, za každý sedmý splněný den 400. Jeden den MUST jít splnit jen jednou. Další den se počítá znovu od nuly.
+
+#### Scenario: Splnění
+- **WHEN** je 30. prosince 2026 (řada 5) a hráč vystřelí 15, 15, 40 a 50
+- **THEN** po čísle 50 je úkol splněný a hráč dostane 100 mincí
+
+#### Scenario: Číslo mimo řadu
+- **WHEN** je 30. prosince 2026 a hráč vystřelí 15, 40 a 21
+- **THEN** úkol splněný není, má 2 ze 3
+
+#### Scenario: Podruhé týž den
+- **WHEN** hráč dnes úkol splnil a vystřelí další 3 čísla dnešní řady
+- **THEN** mince ani splněné dny se nezmění
+
+### Requirement: Souhrn na konci partie
+Po konci partie SHALL velký nápis kromě výsledku ukázat na jednom krátkém řádku, co hráč v této partii získal: všechny mince včetně denního úkolu, novou kartu s vzácností (při více kartách jen jejich počet), nové objevy s názvem a splněný denní úkol. Když nezískal nic nového kromě mincí, ukáže jen mince.
+
+#### Scenario: Výhra s novou kartou a objevem
+- **WHEN** hráč na lehkém stole vyhrál se 7 zásahy, poprvé zasáhl číslem 49 a poprvé získal čtverec
+- **THEN** pod výsledkem vidí „+120 mincí · Nová karta: 49 (legendární) · Objev: Čtverec“
+
+#### Scenario: Hodně nových věcí
+- **WHEN** hráč na lehkém stole vyhrál se 7 zásahy, získal 7 nových karet a objevy Zrcadlo a Soused a splnil denní úkol
+- **THEN** pod výsledkem vidí „+220 mincí · 7 nových karet · Objevy: Zrcadlo, Soused · Denní úkol splněn“
+
+#### Scenario: Prohra bez nových věcí
+- **WHEN** hráč prohrál se 3 zásahy na středním stole a nic nového nezískal
+- **THEN** pod výsledkem vidí jen „+60 mincí“
+
+### Requirement: Album mimo stůl
+Hráč, který nesedí u stolu, SHALL mít vlevo nahoře tlačítko Album a vedle něj počet svých mincí. Album MUST ukázat:
+- všech 42 karet: získané s vzácností, nezískané jen jako šedé číslo bez vzácnosti;
+- šest objevů: získané s názvem a vysvětlením, nezískané jako otazník;
+- dnešní úkol s postupem;
+- počet splněných dnů a výher.
+
+Dokud hráč sedí u stolu, tlačítko Album ani okno alba se MUST NOT ukazovat.
+
+#### Scenario: Otevření alba
+- **WHEN** hráč s kartami 24 a 49 a objevem zrcadlo klepne na Album
+- **THEN** vidí 24 jako běžnou a 49 jako legendární, ostatních 40 čísel šedě, Zrcadlo s textem „Na pořadí nezáleží: a × b = b × a.“ a pět otazníků
+
+#### Scenario: Dnešní úkol v albu
+- **WHEN** je 30. prosince 2026 a hráč dnes vystřelil 15 a 40
+- **THEN** album ukáže „Dnes: vystřel 3 různá čísla z násobilky 5. Máš 2 ze 3.“
+
+#### Scenario: Usednutí s otevřeným albem
+- **WHEN** má hráč otevřené album a sedne si ke stolu
+- **THEN** album se zavře a tlačítko Album zmizí, po odchodu od stolu se tlačítko vrátí
+
+#### Scenario: Telefon
+- **WHEN** hráč na telefonu na šířku 667 × 375 otevře album
+- **THEN** všech 42 karet je vidět bez posouvání stránky a okno jde zavřít tlačítkem aspoň 44 bodů velkým
+
+### Requirement: Uložení postupu
+Server SHALL uložit mince, výhry, karty, objevy, dnešní úkol a počet splněných dnů tak, aby přežily odpojení i nový server. Ukládá se po konci partie, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
+
+#### Scenario: Odpojení uprostřed partie
+- **WHEN** hráč v partii získal 30 mincí a kartu 24 a pak se odpojí
+- **THEN** po novém připojení má o 30 mincí víc a kartu 24
+
+#### Scenario: Nový server
+- **WHEN** hráč má 500 mincí a připojí se na jiný server téže hry
+- **THEN** vidí 500 mincí a stejné album
+
+### Requirement: Výpadek ukládání
+Když uložený stav nejde načíst nebo uložit, hra SHALL běžet dál beze změny a hráči MUST NOT nic hlásit. Odměny se drží v paměti serveru a načtení i uložení se zkouší znovu. Uložený stav MUST NOT přepsat prázdným nebo starším stavem. Co hráč získal během výpadku, se po úspěšném načtení přičte.
+
+#### Scenario: Načtení selže
+- **WHEN** hráč má uloženo 500 mincí, načtení při připojení selže, hráč získá 40 mincí a další pokus o načtení se povede
+- **THEN** má 540 mincí
+
+#### Scenario: Studio bez přístupu k ukládání
+- **WHEN** hra běží ve Studiu bez zapnutého přístupu k API
+- **THEN** partie i odměny v souhrnu fungují a ve výstupu je jen upozornění pro vývojáře
+
+### Requirement: Klient vidí jen svůj postup
+Server SHALL posílat každému klientovi jen jeho vlastní mince, výhry, karty, objevy a denní úkol. Postup jiných hráčů a nic z uloženého stavu soupeře MUST NOT dostat. Klient nemůže mince ani karty změnit, jen si vyžádat svůj stav.
+
+#### Scenario: Partie dvou hráčů
+- **WHEN** hráč na `Seat1` dostane souhrn na konci partie
+- **THEN** obsahuje jen jeho odměny, ne odměny hráče na `Seat2`
+
+#### Scenario: Podvržený požadavek
+- **WHEN** klient pošle serveru požadavek s počtem mincí
+- **THEN** server ho zahodí a mince se nezmění

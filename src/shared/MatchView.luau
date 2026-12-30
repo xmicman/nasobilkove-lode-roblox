@@ -2,6 +2,8 @@
 -- Stav partie, který server posílá klientovi (MatchState). Bez Roblox API, testuje se v Lune.
 -- Základem je jen GameLogic.view; přidávají se čísla a události bez poloh lodí soupeře.
 local GameLogic = require("./GameLogic")
+local MathUtils = require("./MathUtils")
+local Progress = require("./Progress")
 
 -- Událost z pohledu serveru: first a by jsou čísla hráčů v GameLogic.
 export type RawEvent = {
@@ -23,6 +25,7 @@ export type Extras = {
 	turnWarning: boolean?, -- jsi na tahu dlouho, upozornění
 	alone: boolean?, -- po konci: druhé sedadlo je prázdné, nabízí se Hrát s počítačem
 	together: boolean?, -- po konci: na druhém sedadle sedí někdo nový, nabízí se Hrát spolu
+	rewards: Progress.Gain?, -- co strana v partii získala, posílá se až po konci
 }
 
 export type IdleReason = "alone" | "busy" | "together"
@@ -70,6 +73,15 @@ function MatchView.build(state: GameLogic.State, side: number, extras: Extras): 
 	payload.turnWarning = extras.turnWarning == true and payload.yourTurn == true
 	payload.alone = extras.alone == true and state.phase == "finished"
 	payload.together = extras.together == true and state.phase == "finished"
+	-- Odměny až po konci partie: objevy se pojmenují až tady.
+	local rewards = extras.rewards
+	if state.phase == "finished" and rewards then
+		local cards = {}
+		for _, n in rewards.cards do
+			table.insert(cards, { number = n, rarity = MathUtils.rarity(n) })
+		end
+		payload.rewards = { coins = rewards.coins, cards = cards, finds = table.clone(rewards.finds), daily = rewards.daily }
+	end
 	if state.phase == "placing" and extras.remaining then
 		payload.secondsLeft = math.max(0, math.ceil(extras.remaining))
 	end

@@ -60,6 +60,41 @@ return function(expect: (string, any, any) -> ())
 	expect("cizí partie", Texts.BUSY, "Tady se zrovna hraje. Počkej na konec partie.")
 	expect("upozornění", Texts.TURN_WARNING, "Jsi na tahu. Vyber políčko a vystřel.")
 	expect("hrát spolu", Texts.TOGETHER, "Hrát spolu")
+
+	-- Odměny a album
+	expect("mince", { Texts.coins(1), Texts.coins(3), Texts.coins(0), Texts.coins(5), Texts.coins(350) }, {
+		"1 mince",
+		"3 mince",
+		"0 mincí",
+		"5 mincí",
+		"350 mincí",
+	})
+	expect(
+		"souhrn výhry",
+		Texts.rewards({ coins = 120, cards = { { number = 49, rarity = "legendarni" } }, finds = { "ctverec" } }),
+		"+120 mincí · Nová karta: 49 (legendární) · Objev: Čtverec"
+	)
+	expect("souhrn jen mince", Texts.rewards({ coins = 60, cards = {}, finds = {} }), "+60 mincí")
+	expect("souhrn nic", Texts.rewards({ coins = 0, cards = {}, finds = {} }), "")
+	expect("souhrn denní úkol", Texts.rewards({ coins = 0, cards = {}, finds = {}, daily = 100 }), "+100 mincí · Denní úkol splněn")
+	local seven = {}
+	for _, n in { 18, 27, 36, 12, 16, 4, 5 } do
+		table.insert(seven, { number = n, rarity = "bezna" })
+	end
+	expect(
+		"souhrn s mnoha kartami",
+		Texts.rewards({ coins = 120, cards = seven, finds = { "zrcadlo", "soused", "ctverec", "trojice", "prouzek" }, daily = 100 }),
+		"+220 mincí · 7 nových karet · Objevy: Zrcadlo, Soused, Čtverec, Trojice, Proužek · Denní úkol splněn"
+	)
+	expect(
+		"dvě karty",
+		Texts.rewards({ coins = 20, cards = { { number = 4, rarity = "neobvykla" }, { number = 5, rarity = "epicka" } }, finds = {} }),
+		"+20 mincí · 2 nové karty"
+	)
+	expect("denní úkol v albu", Texts.daily(5, 2, 3, false), "Dnes: vystřel 3 různá čísla z násobilky 5. Máš 2 ze 3.")
+	expect("denní úkol splněn", Texts.daily(5, 3, 3, true), "Dnešní úkol je splněný.")
+	expect("popis zrcadla", Texts.FIND_DESCRIPTIONS.zrcadlo, "Na pořadí nezáleží: a × b = b × a.")
+	expect("dny a výhry", { Texts.days(4), Texts.wins(12) }, { "Splněné dny: 4", "Výhry: 12" })
 	expect("přepnout na 3D stůl", Texts.VIEW_3D, "3D stůl")
 	expect("přepnout na mřížku", Texts.VIEW_GRID, "Mřížka")
 	expect("zvuk zapnutý", Texts.SOUND_ON, "Zvuk: ano")

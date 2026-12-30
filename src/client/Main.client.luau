@@ -16,6 +16,7 @@ local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
 local ShotTimeline = require(Shared:WaitForChild("ShotTimeline"))
 local Targets = require(Shared:WaitForChild("Targets"))
 local BoardModel = require(script.Parent.BoardModel)
+local AlbumView = require(script.Parent.AlbumView)
 local Board3D = require(script.Parent.Board3D)
 local BoardFlat = require(script.Parent.BoardFlat)
 local CameraController = require(script.Parent.CameraController)
@@ -50,6 +51,13 @@ local fewerEffects = false -- méně efektů: bez letu, otřesu, záblesků, zrc
 local sounds = SoundFx.new()
 -- Den a noc a pohyb okolí. Mimo stůl je vždy den.
 local environment = EnvironmentController.new()
+-- Album a mince mimo stůl. Postup posílá server jen tomuto hráči.
+local album = AlbumView.new()
+local progressEvent = remotes:WaitForChild("Progress") :: RemoteEvent
+progressEvent.OnClientEvent:Connect(function(summary: any)
+	album:setSummary(summary)
+end)
+;(remotes:WaitForChild("ProgressRequest") :: RemoteEvent):FireServer()
 
 stateEvent.OnClientEvent:Connect(function(payload: any)
 	latest = payload
@@ -447,6 +455,7 @@ local function start(tableId: string, side: number)
 					won,
 					if won then Texts.WON else Texts.lost(foeKind()),
 					Texts.shotCount(#allShots, #allFoeShots, foeKind()),
+					Texts.rewards(payload.rewards),
 					sawBattle and not fewerEffects
 				)
 			end
@@ -920,6 +929,8 @@ local function update()
 			break
 		end
 	end
+	-- Album jen mimo stůl; usednutí ho zavře.
+	album:setVisible(session == nil and typeof(player:GetAttribute("TableId")) ~= "string")
 	busy = false
 end
 

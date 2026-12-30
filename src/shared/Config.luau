@@ -9,6 +9,10 @@ return table.freeze({
 	DAILY_COINS = 100,
 	DAILY_SHOTS = 3,
 	WEEK_COINS = 300,
+	-- Ukládání postupu hráče (DataStore). Změna názvu úložiště začne všem od nuly.
+	PROFILE_STORE = "Progress_v1",
+	PROFILE_SAVE_SECONDS = 60, -- nejpozději po kolika sekundách od změny se ukládá
+	PROFILE_RETRY = 10, -- za kolik sekund zkusit znovu nepovedené načtení nebo uložení
 	-- Denní úkol: pořadí řad násobilky, den = počet dnů od 1. 1. 1970 v UTC.
 	DAILY_ROWS = { 2, 5, 3, 4, 6, 9, 7, 8 },
 	-- Stůl ve světě. Délky ve studech vůči středu stolu na podlaze (pivot modelu GameTable).

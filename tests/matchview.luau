@@ -100,4 +100,16 @@ return function(expect: (string, any, any) -> ())
 	expect("upozornění jen hráči na tahu", { warned.turnWarning, MatchView.build(duo, 1, { turnWarning = true }).turnWarning }, { true, false })
 	expect("za soupeře hraje počítač", warned.foeReplaced, true)
 	expect("soupeř odešel", MatchView.build(duo, 1, { event = { kind = "foe_left" } }).event, { kind = "foe_left" })
+
+	-- Odměny jen po konci partie, jen vlastní.
+	local gain = { coins = 120, cards = { 49 }, finds = { "ctverec" }, daily = 100, win = true }
+	expect("odměny během partie nejsou", MatchView.build(duo, 1, { rewards = gain }).rewards, nil)
+	duo.phase = "finished"
+	expect("odměny po konci", MatchView.build(duo, 1, { rewards = gain }).rewards, {
+		coins = 120,
+		cards = { { number = 49, rarity = "legendarni" } },
+		finds = { "ctverec" },
+		daily = 100,
+	})
+	expect("bez odměn nic", MatchView.build(duo, 2, {}).rewards, nil)
 end

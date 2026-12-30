@@ -1,5 +1,5 @@
 --!strict
--- Velký nápis na konci partie nahoře ve volné části obrazovky: výsledek a počet výstřelů.
+-- Velký nápis na konci partie nahoře ve volné části obrazovky: výsledek, počet výstřelů a odměny.
 -- Při výhře padají konfety. Jen vzhled na klientovi, výsledek přijde ze serveru.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +21,9 @@ local CONFETTI_COLORS = {
 local CONFETTI_COUNT = 40
 local MAX_WIDTH = 560 -- body
 local MAX_HEIGHT = 120 -- body
+local MAX_HEIGHT_REWARDS = 175 -- body, s řádkem odměn
 local HEIGHT_SHARE = 0.2 -- nejvýš tolik výšky obrazovky
+local HEIGHT_SHARE_REWARDS = 0.32
 local MARGIN = 8 -- body od horního okraje volné plochy
 
 type Fields = {
@@ -29,6 +31,8 @@ type Fields = {
 	card: Frame,
 	title: TextLabel,
 	detail: TextLabel,
+	rewards: TextLabel,
+	hasRewards: boolean,
 	scale: UIScale,
 	confetti: Frame,
 	visible: boolean,
@@ -93,12 +97,28 @@ function EndBanner.new(): EndBanner
 	limit.MaxTextSize = 22
 	limit.Parent = detail
 
+	-- Co hráč v partii získal: mince, nové karty, objevy, denní úkol. Na úzké obrazovce se zalomí.
+	local rewards = Instance.new("TextLabel")
+	rewards.Name = "Odmeny"
+	rewards.BackgroundTransparency = 1
+	rewards.Font = Enum.Font.GothamBold
+	rewards.TextColor3 = WIN_COLOR
+	rewards.TextScaled = true
+	rewards.TextWrapped = true
+	rewards.Visible = false
+	rewards.Parent = card
+	local rewardsLimit = Instance.new("UITextSizeConstraint")
+	rewardsLimit.MaxTextSize = 20
+	rewardsLimit.Parent = rewards
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local self: Fields = {
 		gui = gui,
 		card = card,
 		title = title,
 		detail = detail,
+		rewards = rewards,
+		hasRewards = false,
 		scale = scale,
 		confetti = confetti,
 		visible = false,
@@ -113,8 +133,14 @@ function EndBanner.share(self: EndBanner): number
 		return 0
 	end
 	local viewport = workspace.CurrentCamera.ViewportSize
-	local h = math.min(MAX_HEIGHT, viewport.Y * HEIGHT_SHARE)
-	return (h + 2 * MARGIN) / viewport.Y
+	return (self:_height(viewport) + 2 * MARGIN) / viewport.Y
+end
+
+function EndBanner._height(self: EndBanner, viewport: Vector2): number
+	if self.hasRewards then
+		return math.min(MAX_HEIGHT_REWARDS, viewport.Y * HEIGHT_SHARE_REWARDS)
+	end
+	return math.min(MAX_HEIGHT, viewport.Y * HEIGHT_SHARE)
 end
 
 -- Umístí kartu nahoru doprostřed volné plochy (díly obrazovky jako BoardFlat.freeRect).
@@ -122,7 +148,7 @@ function EndBanner.place(self: EndBanner, free: { x0: number, y0: number, x1: nu
 	local viewport = workspace.CurrentCamera.ViewportSize
 	local freeW = (free.x1 - free.x0) * viewport.X
 	local w = math.min(MAX_WIDTH, freeW * 0.92)
-	local h = math.min(MAX_HEIGHT, viewport.Y * HEIGHT_SHARE)
+	local h = self:_height(viewport)
 	self.card.Size = UDim2.fromOffset(w, h)
 	self.card.Position = UDim2.new((free.x0 + free.x1) / 2, 0, free.y0, MARGIN)
 end
@@ -156,11 +182,23 @@ local function dropConfetti(self: EndBanner, generation: number)
 	end
 end
 
--- Ukáže výsledek. animate: vyskočení a při výhře konfety (ne při „méně efektů“).
-function EndBanner.show(self: EndBanner, won: boolean, title: string, detail: string, animate: boolean)
+-- Ukáže výsledek. rewards: řádek s odměnami, "" = bez něj.
+-- animate: vyskočení a při výhře konfety (ne při „méně efektů“).
+function EndBanner.show(self: EndBanner, won: boolean, title: string, detail: string, rewards: string, animate: boolean)
 	self.generation += 1
 	self.visible = true
 	self.gui.Enabled = true
+	self.hasRewards = rewards ~= ""
+	self.rewards.Text = rewards
+	self.rewards.Visible = self.hasRewards
+	if self.hasRewards then
+		self.title.Position, self.title.Size = UDim2.fromScale(0.05, 0.04), UDim2.fromScale(0.9, 0.4)
+		self.detail.Position, self.detail.Size = UDim2.fromScale(0.05, 0.45), UDim2.fromScale(0.9, 0.17)
+		self.rewards.Position, self.rewards.Size = UDim2.fromScale(0.05, 0.64), UDim2.fromScale(0.9, 0.32)
+	else
+		self.title.Position, self.title.Size = UDim2.fromScale(0.05, 0.06), UDim2.fromScale(0.9, 0.58)
+		self.detail.Position, self.detail.Size = UDim2.fromScale(0.05, 0.66), UDim2.fromScale(0.9, 0.26)
+	end
 	self.title.Text = title
 	self.title.TextColor3 = if won then WIN_COLOR else CALM_COLOR
 	self.detail.Text = detail
