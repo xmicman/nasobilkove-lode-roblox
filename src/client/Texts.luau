@@ -1,16 +1,124 @@
 --!strict
--- Texty pro děti: krátké, česky, nikdy nehodnotí dítě. Bez Roblox API.
+-- Texty pro děti: krátké, česky, nikdy nehodnotí dítě. Bez Roblox API a bez require, testují se v Lune.
 
 local Texts = {
 	LEAVE = "Odejít",
 	-- Výzva, když ještě není zamířeno.
 	AIM_PROMPT = "Klepni na políčko v moři soupeře.",
 	AIM_PROMPT_MOUSE = "Klikni na políčko v moři soupeře.",
+
+	-- Začátek
+	START = "Hrát s počítačem",
+	START_HINT = "Zahraj si proti počítači.",
+	SEAT_TAKEN = "U stolu sedí ještě někdo. Hra ve dvou přijde brzy.",
+
+	-- Rozmístění
+	PLACE_PROMPT = "Klepni na své moře a polož loď.",
+	PLACE_PROMPT_MOUSE = "Klikni na své moře a polož loď.",
+	PLACED = "Loď je na místě. Polož další.",
+	ALL_PLACED = "Všechny lodě jsou schované. Klepni na Hotovo.",
+	LIFTED = "Loď je zvednutá. Polož ji jinam.",
+	HORIZONTAL = "Vodorovně",
+	VERTICAL = "Svisle",
+	RANDOM = "Náhodně",
+	READY = "Hotovo",
+	WAITING = "Lodě jsou schované. Za chvilku začneme.",
+
+	-- Souboj
+	YOU_START = "Začínáš! Zamiř a vystřel.",
+	FOE_STARTS = "Začíná počítač.",
+	YOUR_TURN = "Jsi na tahu. Zamiř, nebo rovnou zadej číslo.",
+	FOE_TURN = "Počítač míří…",
+	NOW_YOU = "Jsi na tahu!",
+	DELETE = "Smazat",
+	FIRE = "Vystřelit",
+	WRONG_ANSWER = "To není ono, zkus to znovu.",
+	SUNK = "Loď je potopená!",
+	FOE_SUNK = "Potopil ti loď!",
+	WATER = "Jen voda.",
+	SUPER_BOMB = "Super-bomba!",
+
+	-- Konec
+	WON = "Vyhrál jsi!",
+	LOST = "Tentokrát vyhrál počítač.",
+	AGAIN = "Hrát znovu",
 }
 
--- „6 × 5 = ?“
-function Texts.equation(a: number, b: number): string
-	return string.format("%d × %d = ?", a, b)
+-- „6 × 5 = ?“, místo otazníku může být rozepsané číslo.
+function Texts.equation(a: number, b: number, result: string?): string
+	return string.format("%d × %d = %s", a, b, result or "?")
+end
+
+local function plural(n: number, one: string, few: string, many: string): string
+	return if n == 1 then `1 {one}` elseif n < 5 then `{n} {few}` else `{n} {many}`
+end
+
+-- Opakovaný součet: „6 řad po 5“ a „5 + 5 + 5 + 5 + 5 + 5“.
+function Texts.sumLabel(count: number, size: number, byRows: boolean): string
+	local groups = if byRows then plural(count, "řada", "řady", "řad") else plural(count, "sloupec", "sloupce", "sloupců")
+	return `{groups} po {size}`
+end
+function Texts.sumTerms(count: number, size: number): string
+	local terms = table.create(count, tostring(size))
+	return table.concat(terms, " + ")
+end
+
+-- „od souseda 24: 24 + 4“, při odečítání „od souseda 32: 32 − 4“.
+function Texts.neighbour(n: number, d: number): string
+	return `od souseda {n}: {n} {if d > 0 then "+" else "−"} {math.abs(d)}`
+end
+
+function Texts.secondsLeft(seconds: number): string
+	return `Zbývá {seconds} s`
+end
+
+-- Rozklady čísla v mřížce: „3 × 8 = 4 × 6“ (každá dvojice jednou, menší číslo první).
+function Texts.factors(n: number, size: number): string
+	local parts = {}
+	for a = 1, size do
+		local b = n // a
+		if n % a == 0 and a <= b and b <= size then
+			table.insert(parts, `{a} × {b}`)
+		end
+	end
+	return table.concat(parts, " = ")
+end
+
+-- Zpráva po výstřelu. byYou: vystřelil hráč, jinak počítač.
+function Texts.shot(byYou: boolean, n: number, size: number, hits: number, sunk: number, superBomb: boolean): string
+	local who = if byYou then "Vystřelil jsi" else "Počítač vystřelil"
+	local result = if hits > 0 then plural(hits, "zásah", "zásahy", "zásahů") .. "!" else Texts.WATER
+	local parts = { `{who} {n} = {Texts.factors(n, size)}.`, result }
+	if superBomb then
+		table.insert(parts, 1, Texts.SUPER_BOMB)
+	end
+	if sunk > 0 then
+		table.insert(parts, if byYou then Texts.SUNK else Texts.FOE_SUNK)
+	end
+	return table.concat(parts, " ")
+end
+
+function Texts.shotCount(you: number, foe: number): string
+	return `Výstřelů: ty {you}, počítač {foe}.`
+end
+
+-- Odmítnutý úkon. Číslo mimo tabulku vysvětlí MathUtils.whyMissing, tady se vrátí nil.
+-- nil znamená „nic neříkat“.
+function Texts.error(code: string, n: number?): string?
+	if code == "repeated" and n then
+		return `{n} už jsi zkusil, vyber jiné číslo.`
+	elseif code == "bad_number" then
+		return "Zadej číslo od 1 do 100."
+	elseif code == "not_your_turn" then
+		return "Chvilku počkej, teď hraje počítač."
+	elseif code == "blocked" then
+		return "Sem se loď nevejde, dotýkala by se jiné. Zkus jiné místo nebo směr."
+	elseif code == "full" then
+		return "Máš už všechny lodě. Klepni na loď a přesuň ji."
+	elseif code == "not_ready" then
+		return "Nejdřív polož všechny lodě."
+	end
+	return nil
 end
 
 return Texts

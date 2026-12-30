@@ -1,12 +1,17 @@
 --!strict
--- Plochá mřížka moře soupeře na telefonu a panel s příkladem a tlačítkem Odejít.
+-- Plochá mřížka na telefonu a panel s příkladem, místem pro zprávu, ovládáním a tlačítkem Odejít.
 -- Jen vykresluje stav z BoardModel. Všechny objekty vzniknou v new(), render() mění jen vlastnosti.
 --
 -- Mřížka má 11 × 11 buněk: první řádek jsou čísla sloupců, první sloupec čísla řádků.
 -- Buňky a pruhy jsou umístěné v poměru (1/11), takže při otočení telefonu se mění jen velikost desky.
+-- Režim mřížky: "enemy" moře soupeře (míření), "own" vlastní moře (rozmístění), "hidden" schovaná (je vidět 3D stůl).
+--
+-- Panel má tři části pod sebou: příklady, info (zpráva nebo nápověda) a akce (klávesnice, tlačítka).
+-- Info a akce plní MatchPanel. Na počítači jsou akce vpravo dole, na telefonu pod info.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BoardModel = require(script.Parent.BoardModel)
@@ -19,6 +24,14 @@ local SLAB = Color3.fromHex("fff6e6")
 local INK = Color3.fromHex("0b2f3f")
 local SUN = Color3.fromHex("ffd23f")
 local WHITE = Color3.new(1, 1, 1)
+-- Výsledky výstřelů se liší tvarem i barvou: zásah je čtverec, voda kroužek, potopená loď tmavý čtverec.
+local HIT = Color3.fromHex("e4572e")
+local SUNK = Color3.fromHex("3b3f46")
+local WATER = Color3.fromHex("8fd3f0")
+local SHIP = Color3.fromHex("1d5e78")
+local BLOCK = Color3.fromHex("b23a3a")
+-- Poslední výstřely jako ve výpisu: hráč žlutě, soupeř fialově.
+local PURPLE = Color3.fromHex("b48cff")
 -- Barvy kuliček po sloupcích, jako COLORS v prototypu.
 local BALL_COLORS = {
 	Color3.fromHex("f58a6c"),
@@ -35,11 +48,17 @@ local FONT_TEXT = Enum.Font.GothamBold
 
 -- Rozměry rozvržení v bodech (vzhled, ne herní pravidla).
 local BALL_SCALE = 0.86 -- kulička v buňce, zbytek je mezera; klepnutí do mezery patří buňce
-local MIN_PANEL_SIDE = 180 -- telefon na šířku: nejmenší šířka panelu vpravo
-local MIN_PANEL_TALL = 170 -- telefon na výšku: nejmenší výška panelu dole
+local MIN_PANEL_SIDE = 300 -- telefon na šířku: nejmenší šířka panelu vpravo (klávesnice 7 kláves po 40 bodech)
+local MIN_INFO = 48 -- nejmenší výška info na telefonu
 local DESKTOP_MARGIN = 16
-local DESKTOP_PANEL_WIDTH = 320
+local DESKTOP_PANEL_WIDTH = 340
+local DESKTOP_ACTIONS_WIDTH = 380
 local GAP = 6
+local LEAVE_PHONE = 120 -- telefon: šířka tlačítka Odejít, vedle něj je štítek s obtížností
+local JUMP_SPACE = 100 -- telefon: šířka místa vpravo dole pro tlačítko Robloxu pro skok
+local JUMP_ZONE = 96 -- telefon: výška pruhu dole, do kterého zasahuje tlačítko pro skok
+
+export type Mode = "enemy" | "own" | "hidden"
 
 export type Callbacks = {
 	onTap: (row: number, col: number) -> (),
@@ -49,7 +68,11 @@ export type Callbacks = {
 
 type Cell = {
 	button: TextButton,
+	halo: Frame, -- kroužek kolem kuličky u posledního výstřelu
+	haloStroke: UIStroke,
 	ball: Frame,
+	corner: UICorner,
+	gradient: UIGradient,
 	stroke: UIStroke,
 	label: TextLabel,
 	color: Color3,
@@ -68,9 +91,19 @@ type Fields = {
 	eqBox: Frame,
 	eqButtons: { TextButton },
 	eqConstraints: { UITextSizeConstraint },
-	prompt: TextLabel,
+	info: Frame, -- místo pro zprávu a nápovědu (plní MatchPanel)
+	actions: Frame, -- místo pro ovládání (plní MatchPanel)
+	actionsHeight: number,
+	infoHeight: number, -- potřebná výška info (na telefonu nejvýš zbytek panelu)
+	infoMax: number, -- největší výška info na počítači (zpráva a dva výstřely)
+	free: { x0: number, y0: number, x1: number, y1: number }, -- volná plocha v bodech ScreenGui
 	leave: TextButton,
+	backdrop: Frame, -- telefon: pevné pozadí pod panelem, ať pod ním neprosvítá stůl
+	levelLabel: TextLabel, -- obtížnost stolu vedle Odejít
 	isPhone: boolean,
+	mode: Mode,
+	fresh: { enemy: { [string]: boolean }, own: { [string]: boolean } },
+	freshSigs: { enemy: string, own: string },
 	eqCount: number,
 	eqHeight: number,
 	connections: { RBXScriptConnection },
@@ -81,10 +114,11 @@ BoardFlat.__index = BoardFlat
 
 export type BoardFlat = typeof(setmetatable({} :: Fields, BoardFlat))
 
-local function corner(parent: GuiObject, radius: UDim)
+local function corner(parent: GuiObject, radius: UDim): UICorner
 	local c = Instance.new("UICorner")
 	c.CornerRadius = radius
 	c.Parent = parent
+	return c
 end
 
 local function sizeLimit(parent: GuiObject, max: number, min: number?): UITextSizeConstraint
@@ -181,9 +215,19 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		eqBox = nil :: any,
 		eqButtons = {},
 		eqConstraints = {},
-		prompt = nil :: any,
+		info = nil :: any,
+		actions = nil :: any,
+		actionsHeight = 0,
+		infoHeight = 72,
+		infoMax = 72,
+		free = { x0 = 0, y0 = 0, x1 = 1, y1 = 1 },
 		leave = nil :: any,
+		backdrop = nil :: any,
+		levelLabel = nil :: any,
 		isPhone = false,
+		mode = "enemy",
+		fresh = { enemy = {}, own = {} },
+		freshSigs = { enemy = "", own = "" },
 		eqCount = 0,
 		eqHeight = 56,
 		connections = {},
@@ -203,6 +247,23 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 			button.ZIndex = 2
 
 			local color = BALL_COLORS[(col - 1) % #BALL_COLORS + 1]
+			local halo = Instance.new("Frame")
+			halo.Name = "Halo"
+			halo.AnchorPoint = Vector2.new(0.5, 0.5)
+			halo.Position = UDim2.fromScale(0.5, 0.5)
+			halo.Size = UDim2.fromScale(Config.HALO_SIZE, Config.HALO_SIZE)
+			-- Jen obrys: výplň by zakryla, jestli šlo o vodu, nebo o zásah.
+			halo.BackgroundTransparency = 1
+			halo.BorderSizePixel = 0
+			halo.Visible = false
+			halo.ZIndex = 3
+			corner(halo, UDim.new(0.5, 0))
+			local haloStroke = Instance.new("UIStroke")
+			haloStroke.Color = SUN
+			haloStroke.Thickness = 4
+			haloStroke.Parent = halo
+			halo.Parent = button
+
 			local ball = Instance.new("Frame")
 			ball.Name = "Ball"
 			ball.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -212,7 +273,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 			ball.BorderSizePixel = 0
 			ball.Active = false
 			ball.ZIndex = 2
-			corner(ball, UDim.new(0.5, 0))
+			local round = corner(ball, UDim.new(0.5, 0))
 			-- Vyboulení kuličky: nahoře světlejší, dole tmavší.
 			local gradient = Instance.new("UIGradient")
 			gradient.Rotation = 90
@@ -248,10 +309,30 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 					callbacks.onTap(row, col)
 				end)
 			)
-			line[col] = { button = button, ball = ball, stroke = stroke, label = label, color = color }
+			line[col] = {
+				button = button,
+				halo = halo,
+				haloStroke = haloStroke,
+				ball = ball,
+				corner = round,
+				gradient = gradient,
+				stroke = stroke,
+				label = label,
+				color = color,
+			}
 		end
 		self.cells[row] = line
 	end
+
+	-- Telefon: pevné pozadí pod panelem. 3D stůl pod ním by vypadal jako druhá mřížka.
+	local backdrop = Instance.new("Frame")
+	backdrop.Name = "Backdrop"
+	backdrop.BackgroundColor3 = DEEP
+	backdrop.BorderSizePixel = 0
+	backdrop.ZIndex = 0
+	backdrop.Visible = false
+	backdrop.Parent = gui
+	self.backdrop = backdrop
 
 	-- Panel s příkladem nebo výzvou.
 	local panel = Instance.new("Frame")
@@ -261,7 +342,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Vertical
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 8)
+	list.Padding = UDim.new(0, GAP)
 	list.Parent = panel
 	self.panel = panel
 
@@ -307,28 +388,22 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		)
 	end
 
-	local prompt = Instance.new("TextLabel")
-	prompt.Name = "Prompt"
-	prompt.LayoutOrder = 2
-	prompt.Size = UDim2.new(1, 0, 0, 56)
-	prompt.BackgroundColor3 = DEEP
-	prompt.BackgroundTransparency = 0.15
-	prompt.BorderSizePixel = 0
-	prompt.Font = FONT_TEXT
-	prompt.TextColor3 = WHITE
-	prompt.TextScaled = true
-	prompt.TextWrapped = true
-	prompt.Text = Texts.AIM_PROMPT_MOUSE
-	corner(prompt, UDim.new(0, 14))
-	local promptPad = Instance.new("UIPadding")
-	promptPad.PaddingTop = UDim.new(0, 6)
-	promptPad.PaddingBottom = UDim.new(0, 6)
-	promptPad.PaddingLeft = UDim.new(0, 12)
-	promptPad.PaddingRight = UDim.new(0, 12)
-	promptPad.Parent = prompt
-	sizeLimit(prompt, 22, 12)
-	prompt.Parent = panel
-	self.prompt = prompt
+	-- Info: zpráva nebo nápověda. Akce: na telefonu v panelu, na počítači vpravo dole (viz _layout).
+	local info = Instance.new("Frame")
+	info.Name = "Info"
+	info.LayoutOrder = 2
+	info.BackgroundTransparency = 1
+	info.Size = UDim2.new(1, 0, 0, MIN_INFO)
+	info.Parent = panel
+	self.info = info
+
+	local actions = Instance.new("Frame")
+	actions.Name = "Actions"
+	actions.LayoutOrder = 3
+	actions.BackgroundTransparency = 1
+	actions.Size = UDim2.new(1, 0, 0, 0)
+	actions.Parent = panel
+	self.actions = actions
 
 	local leave = Instance.new("TextButton")
 	leave.Name = "Leave"
@@ -349,6 +424,27 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	sizeLimit(leave, 24, 12)
 	leave.Parent = gui
 	self.leave = leave
+
+	local levelLabel = Instance.new("TextLabel")
+	levelLabel.Name = "Level"
+	-- Jen popisek bez rámečku, aby nevypadal jako tlačítko.
+	levelLabel.BackgroundTransparency = 1
+	levelLabel.Font = FONT_TEXT
+	levelLabel.TextColor3 = WHITE
+	levelLabel.TextStrokeColor3 = DEEP
+	levelLabel.TextStrokeTransparency = 0.3
+	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
+	levelLabel.TextScaled = true
+	levelLabel.Text = ""
+	levelLabel.Visible = false
+	local levelPad = Instance.new("UIPadding")
+	levelPad.PaddingTop = UDim.new(0, 10)
+	levelPad.PaddingBottom = UDim.new(0, 10)
+	levelPad.PaddingLeft = UDim.new(0, 8)
+	levelPad.Parent = levelLabel
+	sizeLimit(levelLabel, 18, 10)
+	levelLabel.Parent = gui
+	self.levelLabel = levelLabel
 	table.insert(
 		self.connections,
 		leave.Activated:Connect(function()
@@ -385,6 +481,52 @@ function BoardFlat._topInset(self: BoardFlat): number
 	return math.max(0, inset.Max.Y - screenTop)
 end
 
+-- Výška, kterou si ovládání v části akce řekne (MatchPanel podle fáze partie).
+function BoardFlat.setActionsHeight(self: BoardFlat, height: number)
+	if self.actionsHeight ~= height then
+		self.actionsHeight = height
+		self:_layout()
+	end
+end
+
+function BoardFlat.setInfoHeight(self: BoardFlat, height: number)
+	if self.infoHeight ~= height then
+		self.infoHeight = height
+		self:_layout()
+	end
+end
+
+function BoardFlat.setInfoMax(self: BoardFlat, height: number)
+	self.infoMax = height
+	self:_layout()
+end
+
+-- Část obrazovky, kterou nezakrývá panel, jako podíl 0..1. Do ní kamera zarámuje 3D desku.
+function BoardFlat.freeRect(self: BoardFlat): { x0: number, y0: number, x1: number, y1: number }
+	local camera = workspace.CurrentCamera
+	local viewport = camera.ViewportSize
+	local origin = self.gui.AbsolutePosition + GuiService:GetGuiInset()
+	local f = self.free
+	return {
+		x0 = math.clamp((origin.X + f.x0) / viewport.X, 0, 1),
+		y0 = math.clamp((origin.Y + f.y0) / viewport.Y, 0, 1),
+		x1 = math.clamp((origin.X + f.x1) / viewport.X, 0, 1),
+		y1 = math.clamp((origin.Y + f.y1) / viewport.Y, 0, 1),
+	}
+end
+
+function BoardFlat.setMode(self: BoardFlat, mode: Mode)
+	if self.mode ~= mode then
+		self.mode = mode
+		self:_layout()
+	end
+end
+
+-- Šířka části akce v bodech (MatchPanel podle ní skládá klávesnici).
+function BoardFlat.actionsWidth(self: BoardFlat): number
+	return self.actions.AbsoluteSize.X
+end
+
 function BoardFlat._sizeEquations(self: BoardFlat)
 	local n = self.eqCount
 	local h = self.eqHeight
@@ -396,7 +538,7 @@ function BoardFlat._sizeEquations(self: BoardFlat)
 	self.eqBox.Size = UDim2.new(1, 0, 0, if n > 0 then n * h + (n + 1) * GAP else 0)
 end
 
--- Rozmístí desku, panel a Odejít podle plochy ScreenGui (bezpečná oblast bez lišty Robloxu).
+-- Rozmístí desku, panel, akce a Odejít podle plochy ScreenGui (bezpečná oblast bez lišty Robloxu).
 function BoardFlat._layout(self: BoardFlat)
 	local abs = self.gui.AbsoluteSize
 	local top = self:_topInset()
@@ -406,57 +548,89 @@ function BoardFlat._layout(self: BoardFlat)
 	end
 	local pad = Config.FLAT_PADDING
 	local list = self.panel:FindFirstChildOfClass("UIListLayout")
+	local actionsH = self.actionsHeight
 
 	if self.isPhone then
-		self.board.Visible = true
-		self.prompt.Text = Texts.AIM_PROMPT
+		self.eqHeight = 36
+		local eqSpace = if self.eqCount > 0 then self.eqCount * self.eqHeight + (self.eqCount + 1) * GAP + GAP else 0
 		local leaveH = 44
+		self.board.Visible = self.mode ~= "hidden"
+		self.backdrop.Visible = true
+		self.actions.Parent = self.panel
+		self.actions.AnchorPoint = Vector2.zero
+		self.actions.Size = UDim2.new(1, 0, 0, actionsH)
+		local panelH
 		if w >= h then
-			-- Na šířku: mřížka vlevo přes celou výšku, panel vpravo.
+			-- Na šířku: mřížka vlevo přes celou výšku, panel vpravo. Při schované mřížce je vlevo vidět 3D stůl.
 			local side = math.min(h - 2 * pad, w - MIN_PANEL_SIDE - 3 * pad)
 			self.board.Position = UDim2.fromOffset(pad, top + pad)
 			self.board.Size = UDim2.fromOffset(side, side)
 			local x = pad + side + pad
 			local pw = w - x - pad
+			panelH = h - 3 * pad - leaveH
+			-- Panel končí před tlačítkem pro skok vpravo dole, pokud zbyde dost šířky.
+			local panelW = if pw - JUMP_SPACE >= MIN_PANEL_SIDE then pw - JUMP_SPACE else pw
 			self.panel.Position = UDim2.fromOffset(x, top + pad)
-			self.panel.Size = UDim2.fromOffset(pw, h - 3 * pad - leaveH)
+			self.panel.Size = UDim2.fromOffset(panelW, panelH)
+			self.backdrop.Position = UDim2.fromOffset(x - pad, 0)
+			self.backdrop.Size = UDim2.new(0, w - x + pad, 1, 0)
 			-- Odejít vlevo dole v panelu: vpravo dole je tlačítko Robloxu pro skok.
 			self.leave.AnchorPoint = Vector2.new(0, 1)
 			self.leave.Position = UDim2.fromOffset(x, top + h - pad)
-			self.leave.Size = UDim2.fromOffset(math.min(pw, 160), leaveH)
+			self.leave.Size = UDim2.fromOffset(math.min(pw, LEAVE_PHONE), leaveH)
+			self:_placeLevel(x + math.min(pw, LEAVE_PHONE) + GAP, top + h - pad, pw - math.min(pw, LEAVE_PHONE) - GAP - JUMP_SPACE, leaveH, true)
+			self.free = { x0 = 0, y0 = top, x1 = pad + side, y1 = top + h }
 		else
-			-- Na výšku: mřížka nahoře přes šířku, panel pod ní.
-			local side = math.min(w - 2 * pad, h - MIN_PANEL_TALL - 3 * pad)
+			-- Na výšku: mřížka nahoře přes šířku, panel pod ní. Panel potřebuje místo na dva příklady, info a akce.
+			local need = 2 * self.eqHeight + 4 * GAP + MIN_INFO + GAP + actionsH
+			local side = math.min(w - 2 * pad, h - need - JUMP_ZONE - 3 * pad)
 			self.board.Position = UDim2.fromOffset((w - side) / 2, top + pad)
 			self.board.Size = UDim2.fromOffset(side, side)
 			local y = top + pad + side + pad
+			-- Panel končí nad pruhem s Odejít a tlačítkem pro skok.
+			panelH = top + h - y - pad - JUMP_ZONE
 			self.panel.Position = UDim2.fromOffset(pad, y)
-			self.panel.Size = UDim2.fromOffset(w - 2 * pad, top + h - y - 2 * pad - leaveH)
+			self.panel.Size = UDim2.fromOffset(w - 2 * pad, panelH)
+			self.backdrop.Position = UDim2.fromOffset(0, y - pad / 2)
+			self.backdrop.Size = UDim2.new(1, 0, 0, top + h - y + pad / 2)
 			-- Odejít vlevo dole: vpravo dole je tlačítko Robloxu pro skok.
 			self.leave.AnchorPoint = Vector2.new(0, 1)
 			self.leave.Position = UDim2.fromOffset(pad, top + h - pad)
-			self.leave.Size = UDim2.fromOffset(math.min(w - 2 * pad, 160), leaveH)
+			self.leave.Size = UDim2.fromOffset(math.min(w - 2 * pad, LEAVE_PHONE), leaveH)
+			local lw = math.min(w - 2 * pad, LEAVE_PHONE)
+			self:_placeLevel(pad + lw + GAP, top + h - pad, w - 2 * pad - lw - GAP - JUMP_SPACE, leaveH, true)
+			self.free = { x0 = 0, y0 = top, x1 = w, y1 = y - pad }
 		end
 		-- Mřížka uvnitř desky s okrajem FLAT_PADDING.
 		self.grid.Size = UDim2.new(1, -2 * pad, 1, -2 * pad)
-		self.eqHeight = 44
-		self.prompt.Size = UDim2.new(1, 0, 0, 52)
+		-- Info jen tak vysoké, jak potřebuje zpráva, nejvýš do zbytku panelu. Panel drží dole u palce.
+		local infoH = math.clamp(self.infoHeight, MIN_INFO, math.max(MIN_INFO, panelH - eqSpace - actionsH - GAP))
+		self.info.Size = UDim2.new(1, 0, 0, infoH)
 		if list then
-			list.VerticalAlignment = Enum.VerticalAlignment.Top
+			list.VerticalAlignment = Enum.VerticalAlignment.Bottom
 		end
 	else
-		-- Počítač: jen panel vlevo dole, Odejít vlevo nahoře pod lištou.
+		-- Počítač: příklad a info vlevo dole, akce vpravo dole, Odejít vlevo nahoře pod lištou.
+		self.eqHeight = 56
+		local eqSpace = if self.eqCount > 0 then self.eqCount * self.eqHeight + (self.eqCount + 1) * GAP + GAP else 0
 		self.board.Visible = false
-		self.prompt.Text = Texts.AIM_PROMPT_MOUSE
-		local pw = math.min(DESKTOP_PANEL_WIDTH, w - 2 * DESKTOP_MARGIN)
-		local ph = 2 * 56 + 3 * GAP
+		self.backdrop.Visible = false
+		local pw = math.min(DESKTOP_PANEL_WIDTH, w / 2 - DESKTOP_MARGIN)
+		local ph = eqSpace + self.infoHeight
 		self.panel.Position = UDim2.fromOffset(DESKTOP_MARGIN, top + h - DESKTOP_MARGIN - ph)
 		self.panel.Size = UDim2.fromOffset(pw, ph)
+		self.info.Size = UDim2.new(1, 0, 0, self.infoHeight)
+		self.actions.Parent = self.gui
+		self.actions.AnchorPoint = Vector2.new(1, 1)
+		self.actions.Position = UDim2.fromOffset(w - DESKTOP_MARGIN, top + h - DESKTOP_MARGIN)
+		self.actions.Size = UDim2.fromOffset(math.min(DESKTOP_ACTIONS_WIDTH, w / 2 - DESKTOP_MARGIN), actionsH)
 		self.leave.AnchorPoint = Vector2.new(0, 0)
 		self.leave.Position = UDim2.fromOffset(DESKTOP_MARGIN, top + 8)
 		self.leave.Size = UDim2.fromOffset(150, 50)
-		self.eqHeight = 56
-		self.prompt.Size = UDim2.new(1, 0, 0, 64)
+		self:_placeLevel(DESKTOP_MARGIN + 150 + GAP, top + 8, 200, 50, false)
+		-- Volno nad nejvyšším možným panelem (dva příklady, zpráva a dva výstřely), ať se kamera nehýbe při míření.
+		local reserve = 2 * self.eqHeight + 4 * GAP + self.infoMax
+		self.free = { x0 = 0, y0 = top + 58, x1 = w, y1 = top + h - DESKTOP_MARGIN - reserve - GAP }
 		if list then
 			list.VerticalAlignment = Enum.VerticalAlignment.Bottom
 		end
@@ -464,14 +638,105 @@ function BoardFlat._layout(self: BoardFlat)
 	self:_sizeEquations()
 end
 
+-- Štítek s obtížností stolu vedle Odejít. bottom: y je spodní okraj (telefon), jinak horní.
+function BoardFlat._placeLevel(self: BoardFlat, x: number, y: number, width: number, height: number, bottom: boolean)
+	self.levelLabel.AnchorPoint = if bottom then Vector2.new(0, 1) else Vector2.zero
+	self.levelLabel.Position = UDim2.fromOffset(x, y)
+	self.levelLabel.Size = UDim2.fromOffset(math.max(width, 0), height)
+	self.levelLabel.Visible = self.levelLabel.Text ~= "" and width >= 80
+end
+
+-- Název obtížnosti stolu, třeba „Lehký stůl“.
+function BoardFlat.setLevelName(self: BoardFlat, name: string)
+	if self.levelLabel.Text ~= name then
+		self.levelLabel.Text = name
+		self:_layout()
+	end
+end
+
 function BoardFlat.setPhone(self: BoardFlat, isPhone: boolean)
 	self.isPhone = isPhone
 	self:_layout()
 end
 
-function BoardFlat.render(self: BoardFlat, state: BoardModel.State)
-	local ar, ac = state.row, state.col
+-- Políčka posledního výstřelu hráče (moře soupeře) a soupeře (vlastní moře), klíče "řádek,sloupec".
+-- Nová políčka po dopadu několikrát bliknou.
+function BoardFlat.setFresh(self: BoardFlat, mine: { [string]: boolean }, foe: { [string]: boolean })
+	for _, pair in { { "enemy", mine }, { "own", foe } } do
+		local which, cells = pair[1] :: string, pair[2] :: { [string]: boolean }
+		local list = {}
+		for cell in cells do
+			table.insert(list, cell)
+		end
+		table.sort(list)
+		local signature = table.concat(list, ";")
+		if (self.freshSigs :: any)[which] ~= signature then
+			(self.freshSigs :: any)[which] = signature;
+			(self.fresh :: any)[which] = cells
+			for _, cell in list do
+				local parts = string.split(cell, ",")
+				local line = self.cells[tonumber(parts[1]) :: number]
+				local c = line and line[tonumber(parts[2]) :: number]
+				if c then
+					-- Bliká a nakonec zůstane plně vidět (tween se vrací do výchozí hodnoty).
+					c.haloStroke.Transparency = 0
+					TweenService:Create(
+						c.haloStroke,
+						TweenInfo.new(Config.HALO_BLINK, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, Config.HALO_BLINKS - 1, true),
+						{ Transparency = 0.9 }
+					):Play()
+				end
+			end
+		end
+	end
+end
 
+local function showHalos(self: BoardFlat, cells: { [string]: boolean }, color: Color3)
+	for row, line in self.cells do
+		for col, cell in line do
+			local on = cells[`{row},{col}`] == true
+			cell.halo.Visible = on
+			if on then
+				cell.haloStroke.Color = color
+			end
+		end
+	end
+end
+
+-- Vzhled kuličky podle výsledku výstřelu nebo lodi. Vrací barvu textu.
+local function paint(cell: Cell, fill: Color3, transparency: number, shape: "ball" | "square" | "ring"): Color3
+	local ball, stroke = cell.ball, cell.stroke
+	ball.BackgroundColor3 = fill
+	ball.BackgroundTransparency = if shape == "ring" then 1 else transparency
+	cell.corner.CornerRadius = if shape == "square" then UDim.new(0.18, 0) else UDim.new(0.5, 0)
+	cell.gradient.Enabled = shape == "ball"
+	if shape == "ring" then
+		stroke.Color = fill
+		stroke.Thickness = 3
+		stroke.Enabled = true
+	else
+		stroke.Color = INK
+		stroke.Enabled = false
+	end
+	return if shape == "square" then WHITE else INK
+end
+
+local function markLook(mark: BoardModel.Mark): (Color3, "square" | "ring")
+	if mark == "hit" then
+		return HIT, "square"
+	elseif mark == "sunk" then
+		return SUNK, "square"
+	end
+	return WATER, "ring"
+end
+
+local function setText(cell: Cell, text: string?, color: Color3)
+	cell.label.Text = text or ""
+	cell.label.TextColor3 = color
+	cell.label.Visible = text ~= nil
+end
+
+local function setBands(self: BoardFlat, ar: number?, ac: number?)
 	-- Pruhy: řádek od čísla vlevo po políčko, sloupec od čísla nahoře po políčko.
 	if ar and ac then
 		self.rowBand.Position = UDim2.fromScale(0, ar / 11)
@@ -484,41 +749,41 @@ function BoardFlat.render(self: BoardFlat, state: BoardModel.State)
 		self.rowBand.Visible = false
 		self.colBand.Visible = false
 	end
-
 	for i, label in self.rowLabels do
-		label.TextTransparency = if ar and not BoardModel.rowLabelOn(state, i) then 0.35 else 0
+		label.TextTransparency = if ar and ar ~= i then 0.35 else 0
 	end
 	for i, label in self.colLabels do
-		label.TextTransparency = if ac and not BoardModel.colLabelOn(state, i) then 0.35 else 0
+		label.TextTransparency = if ac and ac ~= i then 0.35 else 0
 	end
+end
 
-	for row, line in self.cells do
-		for col, cell in line do
-			local view = BoardModel.cell(state, row, col)
-			local kind = view.kind
-			local ball, stroke, label = cell.ball, cell.stroke, cell.label
-			if kind == "goal" then
-				ball.BackgroundColor3 = SUN
-				ball.BackgroundTransparency = 0
-				stroke.Thickness = 3
-				stroke.Enabled = true
-			elseif kind == "run" then
-				ball.BackgroundColor3 = WHITE
-				ball.BackgroundTransparency = 0
-				stroke.Thickness = 2
-				stroke.Enabled = true
-			elseif kind == "dim" then
-				ball.BackgroundColor3 = cell.color
-				ball.BackgroundTransparency = Config.DIM_TRANSPARENCY
-				stroke.Enabled = false
-			else
-				ball.BackgroundColor3 = cell.color
-				ball.BackgroundTransparency = 0
-				stroke.Enabled = false
+-- Moře soupeře s mířením. result nahradí „?“ v příkladech (rozepsané číslo nebo známý výsledek).
+function BoardFlat.render(self: BoardFlat, state: BoardModel.State, result: string?)
+	local ar, ac = state.row, state.col
+	if self.mode == "enemy" then
+		setBands(self, ar, ac)
+		showHalos(self, self.fresh.enemy, SUN)
+		for row, line in self.cells do
+			for col, cell in line do
+				local view = BoardModel.cell(state, row, col)
+				local kind = view.kind
+				local textColor = INK
+				if view.mark and kind ~= "goal" then
+					local fill, shape = markLook(view.mark)
+					textColor = paint(cell, fill, if kind == "dim" then Config.DIM_TRANSPARENCY else 0, shape)
+				elseif kind == "goal" then
+					paint(cell, SUN, 0, "ball")
+					cell.stroke.Thickness = 3
+					cell.stroke.Enabled = true
+				elseif kind == "run" then
+					paint(cell, WHITE, 0, "ball")
+					cell.stroke.Thickness = 2
+					cell.stroke.Enabled = true
+				else
+					paint(cell, cell.color, if kind == "dim" then Config.DIM_TRANSPARENCY else 0, "ball")
+				end
+				setText(cell, view.text, textColor)
 			end
-			local text = if kind == "goal" or kind == "run" then view.text else nil
-			label.Text = text or ""
-			label.Visible = text ~= nil
 		end
 	end
 
@@ -528,7 +793,7 @@ function BoardFlat.render(self: BoardFlat, state: BoardModel.State)
 		local eq = equations[i]
 		if eq then
 			b.Visible = true
-			b.Text = Texts.equation(eq.a, eq.b)
+			b.Text = Texts.equation(eq.a, eq.b, result)
 			b:SetAttribute("On", eq.on)
 			b.BackgroundColor3 = if eq.on then SUN else WHITE
 			b.BackgroundTransparency = if eq.on then 0 else 0.88
@@ -538,10 +803,44 @@ function BoardFlat.render(self: BoardFlat, state: BoardModel.State)
 			b:SetAttribute("On", nil)
 		end
 	end
-	self.eqCount = #equations
 	self.eqBox.Visible = #equations > 0
-	self.prompt.Visible = #equations == 0
-	self:_sizeEquations()
+	if self.eqCount ~= #equations then
+		self.eqCount = #equations
+		self:_layout()
+	else
+		self:_sizeEquations()
+	end
+end
+
+-- Vlastní moře: lodě s hodnotami, křížky při rozmísťování a výstřely soupeře.
+function BoardFlat.renderOwn(
+	self: BoardFlat,
+	ships: { [string]: boolean },
+	blocked: { [string]: boolean },
+	foeMarks: { [string]: BoardModel.Mark }
+)
+	if self.mode ~= "own" then
+		return
+	end
+	setBands(self, nil, nil)
+	showHalos(self, self.fresh.own, PURPLE)
+	for row, line in self.cells do
+		for col, cell in line do
+			local view = BoardModel.ownCell(ships, blocked, foeMarks, row, col)
+			if view.mark then
+				local fill, shape = markLook(view.mark)
+				setText(cell, view.text, paint(cell, fill, 0, shape))
+			elseif view.ship then
+				setText(cell, view.text, paint(cell, SHIP, 0, "square"))
+			elseif view.blocked then
+				paint(cell, cell.color, Config.DIM_TRANSPARENCY, "ball")
+				setText(cell, "×", BLOCK)
+			else
+				paint(cell, cell.color, 0, "ball")
+				setText(cell, nil, INK)
+			end
+		end
+	end
 end
 
 function BoardFlat.destroy(self: BoardFlat)

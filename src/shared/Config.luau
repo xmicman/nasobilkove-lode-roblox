@@ -20,8 +20,18 @@ return table.freeze({
 	BOARD_LEFT = -3.025, -- x sloupce s čísly řádků u strany 1 (deska je souměrná, strana 2 je má o 11 kroků dál)
 	BOARD_TOP = { -6.625, 0.575 }, -- z řádku s čísly sloupců na desce 1 a 2 u strany 1
 	PLATE_TOP = 3.112, -- výška horní plochy desky s mřížkou
-	CAMERA_OFFSET = { 0, 11.5, 5.5 }, -- kamera u sedícího hráče na straně 1
-	CAMERA_TARGET = { 0, 3.1, -3 }, -- kam se kamera dívá (střed moře soupeře)
+	-- Kamera u sedícího hráče na straně 1. Body určují jen směr pohledu (sklon asi 60°),
+	-- vzdálenost a posun dopočítá CameraController, aby deska ležela ve volné části obrazovky.
+	CAMERA_OFFSET = { 0, 9.5, 2.5 }, -- pohled na moře soupeře: odkud
+	CAMERA_TARGET = { 0, 3.1, -1 }, -- kam
+	CAMERA_OWN_OFFSET = { 0, 9.5, 9.5 }, -- pohled na vlastní moře (rozmísťování, střílí soupeř)
+	CAMERA_OWN_TARGET = { 0, 3.1, 6 },
+	CAMERA_FILL = 0.9,
+	HALO_SIZE = 1.05, -- svatozář políček posledního výstřelu jako díl políčka
+	HALO_BLINK = 0.3, -- délka jednoho bliknutí po dopadu v sekundách
+	HALO_BLINKS = 3, -- kolikrát svatozář po dopadu blikne -- jakou část volné plochy obrazovky deska zabere
+	PLATE_SIZE = 6.6, -- strana desky s mřížkou
+	PLATE_Z = 3.6, -- vzdálenost středu desky od středu stolu (moře soupeře u strany 1 je v -Z)
 	CAMERA_SECONDS = 0.6, -- délka plynulého přesunu kamery
 	CAMERA_BEHIND = 10, -- návrat kamery: kolik za záda postavy
 	CAMERA_ABOVE = 4, -- návrat kamery: kolik nad postavu
@@ -30,8 +40,16 @@ return table.freeze({
 	MARKER_LIFT = 0.015, -- o kolik je značka nad deskou
 	PICK_LIFT = 0.15, -- rovina pro klepnutí nad deskou jako díl políčka (vrchlík koule)
 	DIM_TRANSPARENCY = 0.6, -- políčka mimo zamířený obdélník
+	VALUE_LIFT = 0.33, -- hodnota políčka na kouli: výška nad deskou jako díl políčka (vrchol koule)
+	SHIP_DECK = 0.36, -- výška paluby lodi jako díl políčka, značky a hodnoty na lodi leží nad ní
+	SUNK_SHADE = 0.35, -- jas barev potopené lodi (1 = beze změny)
+	FOE_SHIP_TRANSPARENCY = 0.5, -- lodě soupeře ukázané po konci partie
 	PHONE_SHORT_SIDE = 500, -- kratší strana obrazovky telefonu je pod touto hodnotou
 	FLAT_PADDING = 4, -- okraj ploché mřížky v bodech
+	-- Partie
+	BOT_DELAY = 1.5, -- za kolik sekund po předání tahu vystřelí počítač
+	FIRE_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma výstřely jednoho hráče
+	ACTION_COOLDOWN = 0.1, -- nejkratší doba mezi ostatními úkony hráče
 	TABLES = {
 		{ id = "lehky", name = "Lehký stůl", coins = 1, showNumbers = true, showSum = true },
 		{ id = "stredni", name = "Střední stůl", coins = 2, showNumbers = false, showSum = true },

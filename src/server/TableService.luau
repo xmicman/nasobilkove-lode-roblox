@@ -2,6 +2,7 @@
 -- Hrací stůl ve světě: zajistí stůl GameTable se sedadly Seat1 a Seat2
 -- a hráčům u stolu nastaví atributy TableId (jméno stolu) a Side (1 nebo 2).
 -- Ručně postavený stůl se nemění. Míření řeší klient, server tu nic nepřijímá.
+-- Ostatní služby se ptají přes occupant, level a onChange.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +27,17 @@ type SeatInfo = {
 }
 
 local seats: { SeatInfo } = {}
+local tables: { [string]: Instance } = {}
+
+export type ChangeCallback = (tableId: string, side: number, player: Player?) -> ()
+local listeners: { ChangeCallback } = {}
+
+-- Oznámí změnu obsazení sedadla všem posluchačům.
+local function notify(info: SeatInfo)
+	for _, callback in listeners do
+		task.spawn(callback, info.tableId, info.side, info.player)
+	end
+end
 
 local function findSeat(model: Instance, name: string): Seat?
 	local found = model:FindFirstChild(name, true)
@@ -126,6 +138,9 @@ local function onOccupantChanged(info: SeatInfo)
 		player:SetAttribute("TableId", info.tableId)
 		player:SetAttribute("Side", info.side)
 	end
+	if previous ~= player then
+		notify(info)
+	end
 end
 
 local function watchSeat(seat: Seat, side: number, tableId: string)
@@ -149,6 +164,7 @@ local function release(player: Player, character: Model?)
 		if info.player == player then
 			info.player = nil
 			clearAttributes(info, player)
+			notify(info)
 		end
 	end
 end
@@ -157,6 +173,31 @@ local function watchPlayer(player: Player)
 	player.CharacterRemoving:Connect(function(character: Model)
 		release(player, character)
 	end)
+end
+
+-- Hráč, který podle serveru sedí na dané straně stolu.
+function TableService.occupant(tableId: string, side: number): Player?
+	for _, info in seats do
+		if info.tableId == tableId and info.side == side then
+			return info.player
+		end
+	end
+	return nil
+end
+
+-- Obtížnost stolu z atributu Level (celé číslo 1 až počet stolů v Config), jinak 1. Jen se čte.
+function TableService.level(tableId: string): number
+	local model = tables[tableId]
+	local value = if model then model:GetAttribute("Level") else nil
+	if type(value) == "number" and value % 1 == 0 and value >= 1 and value <= #Config.TABLES then
+		return value
+	end
+	return 1
+end
+
+-- Zavolá callback po každém usednutí i uvolnění sedadla (player je nil, když se uvolnilo).
+function TableService.onChange(callback: ChangeCallback)
+	table.insert(listeners, callback)
 end
 
 function TableService.start()
@@ -179,6 +220,7 @@ function TableService.start()
 	assert(tableModel, "stůl")
 
 	local tableId = tableModel.Name
+	tables[tableId] = tableModel
 	for side = 1, 2 do
 		local seat = findSeat(tableModel, "Seat" .. side)
 		if seat then

@@ -4,6 +4,9 @@
 -- Políčko je řádek a sloupec, obojí 1 až size. Řádek × sloupec je příklad.
 
 export type Rng = (number, number) -> number
+export type Mark = "hit" | "miss" | "sunk"
+-- Výstřel tak, jak ho posílá server v pohledu hráče.
+export type Shot = { number: number, hit: { string }, sunk: { { string } } }
 export type State = {
 	size: number,
 	row: number?,
@@ -11,19 +14,80 @@ export type State = {
 	-- false: sčítá se po sloupci zamířeného políčka („6 řad po 5“), true: po jeho řádku.
 	flip: boolean,
 	rng: Rng,
+	-- Obtížnost stolu: hodnoty všech políček a mezisoučty v pruhu.
+	showNumbers: boolean,
+	showSum: boolean,
+	marks: { [string]: Mark }, -- výsledky vlastních výstřelů v moři soupeře, klíč "řádek,sloupec"
+	fired: { [number]: boolean }, -- čísla, která hráč už vystřelil
 }
 export type Kind = "plain" | "inside" | "dim" | "run" | "goal"
 export type CellView = {
 	kind: Kind, -- plain: nic se nemíří, inside: v obdélníku, dim: mimo, run: mezisoučet, goal: cíl
-	text: string?, -- mezisoučet nebo „?“
+	text: string?, -- hodnota, mezisoučet nebo „?“; nil = políčko bez čísla
 	band: boolean, -- leží na pruhu od čísla na okraji k políčku
+	mark: Mark?, -- zásah, voda nebo potopená loď
+}
+export type OwnView = {
+	ship: boolean,
+	blocked: boolean, -- při rozmísťování sem další loď nesmí
+	mark: Mark?, -- výstřel soupeře
+	text: string?, -- hodnota na lodi nebo na zasaženém políčku
 }
 export type Equation = { a: number, b: number, on: boolean }
 
 local BoardModel = {}
 
 function BoardModel.new(size: number, rng: Rng?): State
-	return { size = size, row = nil, col = nil, flip = false, rng = rng or math.random }
+	return {
+		size = size,
+		row = nil,
+		col = nil,
+		flip = false,
+		rng = rng or math.random,
+		showNumbers = false,
+		showSum = true,
+		marks = {},
+		fired = {},
+	}
+end
+
+-- Nápověda podle stolu (Config.TABLES[level]).
+function BoardModel.setLevel(state: State, showNumbers: boolean, showSum: boolean)
+	state.showNumbers, state.showSum = showNumbers, showSum
+end
+
+-- Výsledky výstřelů na políčkách: voda na všech políčkách čísla, zásah a potopená loď podle serveru.
+function BoardModel.marks(shots: { Shot }, size: number): { [string]: Mark }
+	local out: { [string]: Mark } = {}
+	for _, shot in shots do
+		local n = shot.number
+		for row = 1, size do
+			local col = n // row
+			if n % row == 0 and col >= 1 and col <= size then
+				out[`{row},{col}`] = "miss"
+			end
+		end
+		for _, cell in shot.hit do
+			out[cell] = "hit"
+		end
+	end
+	for _, shot in shots do
+		for _, ship in shot.sunk do
+			for _, cell in ship do
+				out[cell] = "sunk"
+			end
+		end
+	end
+	return out
+end
+
+-- Vlastní výstřely hráče: kvůli značkám a kvůli výsledku v cíli u už vystřeleného čísla.
+function BoardModel.setShots(state: State, shots: { Shot })
+	state.marks = BoardModel.marks(shots, state.size)
+	table.clear(state.fired)
+	for _, shot in shots do
+		state.fired[shot.number] = true
+	end
 end
 
 function BoardModel.onGrid(state: State, row: number, col: number): boolean
@@ -60,21 +124,58 @@ function BoardModel.setFlip(state: State, flip: boolean): boolean
 end
 
 function BoardModel.cell(state: State, row: number, col: number): CellView
+	local mark = state.marks[`{row},{col}`]
+	local value = tostring(row * col)
+	-- Hodnota je vidět na lehkém stole a na zásahu. Voda zůstane prázdná, ať je hned poznat,
+	-- že tam už nic není (vystřelené číslo je ve výpisu posledních výstřelů).
+	local shown = if mark == "miss" then nil elseif state.showNumbers or mark then value else nil
 	local ar, ac = state.row, state.col
 	if not ar or not ac then
-		return { kind = "plain", text = nil, band = false }
+		return { kind = "plain", text = shown, band = false, mark = mark }
 	end
 	local band = (row == ar and col <= ac) or (col == ac and row <= ar)
 	if row == ar and col == ac then
-		return { kind = "goal", text = "?", band = true }
+		local known = state.showNumbers or state.fired[row * col] == true
+		return { kind = "goal", text = if known then value else "?", band = true, mark = mark }
 	end
 	if row > ar or col > ac then
-		return { kind = "dim", text = nil, band = false }
+		return { kind = "dim", text = shown, band = false, mark = mark }
 	end
-	if (state.flip and row == ar) or (not state.flip and col == ac) then
-		return { kind = "run", text = tostring(row * col), band = band }
+	if state.showSum and not mark and ((state.flip and row == ar) or (not state.flip and col == ac)) then
+		return { kind = "run", text = value, band = band, mark = nil }
 	end
-	return { kind = "inside", text = nil, band = band }
+	return { kind = "inside", text = shown, band = band, mark = mark }
+end
+
+-- Lodě jako množina políček pro ownCell.
+function BoardModel.cellSet(ships: { { string } }): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for _, ship in ships do
+		for _, cell in ship do
+			out[cell] = true
+		end
+	end
+	return out
+end
+
+-- Políčko vlastního moře: loď, křížek při rozmísťování a výstřely soupeře.
+function BoardModel.ownCell(
+	ships: { [string]: boolean },
+	blocked: { [string]: boolean },
+	foeMarks: { [string]: Mark },
+	row: number,
+	col: number
+): OwnView
+	local key = `{row},{col}`
+	local ship = ships[key] == true
+	local mark = foeMarks[key]
+	return {
+		ship = ship,
+		blocked = blocked[key] == true and not ship,
+		mark = mark,
+		-- Voda bez čísla, stejně jako v moři soupeře.
+		text = if ship or (mark and mark ~= "miss") then tostring(row * col) else nil,
+	}
 end
 
 -- Číslo na okraji leží na pruhu, když patří zamířenému řádku nebo sloupci.

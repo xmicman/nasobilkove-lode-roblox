@@ -67,4 +67,78 @@ return function(expect: (string, any, any) -> ())
 	local edge = BoardModel.new(10, always)
 	BoardModel.tap(edge, 7, 1)
 	expect("7 × 1 směr", edge.flip, false)
+	-- Obtížnost stolu u míření na 6 × 5 (Config.TABLES: lehký, střední, těžký)
+	local function level(showNumbers: boolean, showSum: boolean)
+		local m = BoardModel.new(10, never)
+		BoardModel.setLevel(m, showNumbers, showSum)
+		BoardModel.tap(m, 6, 5)
+		return m
+	end
+	local cellsToCheck = { { 6, 5 }, { 3, 5 }, { 3, 3 }, { 9, 9 } }
+	expect(
+		"lehký stůl",
+		kinds(level(true, true), cellsToCheck),
+		{ "goal:30:true", "run:15:true", "inside:9:false", "dim:81:false" }
+	)
+	expect(
+		"střední stůl",
+		kinds(level(false, true), cellsToCheck),
+		{ "goal:?:true", "run:15:true", "inside::false", "dim::false" }
+	)
+	expect(
+		"těžký stůl",
+		kinds(level(false, false), cellsToCheck),
+		{ "goal:?:true", "inside::true", "inside::false", "dim::false" }
+	)
+	local easy = BoardModel.new(10, never)
+	BoardModel.setLevel(easy, true, true)
+	expect("lehký stůl bez míření", kinds(easy, { { 4, 6 } }), { "plain:24:false" })
+
+	-- Výstřely: 24 zasáhlo [4,6], 30 potopilo loď [6,5]+[5,5]
+	local shot = BoardModel.new(10, never)
+	BoardModel.setLevel(shot, false, false)
+	BoardModel.setShots(shot, {
+		{ number = 24, hit = { "4,6" }, sunk = {} },
+		{ number = 25, hit = { "5,5" }, sunk = {} },
+		{ number = 30, hit = { "6,5" }, sunk = { { "5,5", "6,5" } } },
+	})
+	local function marks(state, cells: { { number } })
+		local out = {}
+		for _, c in cells do
+			local view = BoardModel.cell(state, c[1], c[2])
+			table.insert(out, `{view.mark or "-"}:{view.text or ""}`)
+		end
+		return out
+	end
+	expect(
+		"zásah, voda a potopená loď",
+		marks(shot, { { 4, 6 }, { 6, 4 }, { 3, 8 }, { 5, 5 }, { 6, 5 }, { 5, 6 }, { 1, 1 } }),
+		{ "hit:24", "miss:", "miss:", "sunk:25", "sunk:30", "miss:", "-:" }
+	)
+	BoardModel.tap(shot, 4, 6)
+	expect("cíl na vystřeleném čísle ukáže výsledek", BoardModel.cell(shot, 4, 6).text, "24")
+	BoardModel.tap(shot, 6, 4)
+	expect("cíl na vodě ukáže výsledek", BoardModel.cell(shot, 6, 4).text, "24")
+	local easyShot = BoardModel.new(10, never)
+	BoardModel.setLevel(easyShot, true, true)
+	BoardModel.setShots(easyShot, { { number = 24, hit = {}, sunk = {} } })
+	expect("voda na lehkém stole bez čísla", { BoardModel.cell(easyShot, 4, 6).text, BoardModel.cell(easyShot, 5, 5).text }, { nil, "25" })
+	BoardModel.tap(shot, 7, 7)
+	expect("cíl na novém čísle", BoardModel.cell(shot, 7, 7).text, "?")
+	local mid = level(false, true)
+	BoardModel.setShots(mid, { { number = 20, hit = {}, sunk = {} } })
+	expect("na vystřeleném políčku není mezisoučet", { BoardModel.cell(mid, 4, 5).kind, BoardModel.cell(mid, 3, 5).kind }, { "inside", "run" })
+
+	-- Vlastní moře
+	local ships = BoardModel.cellSet({ { "5,5", "5,6" } })
+	local foe = BoardModel.marks({ { number = 25, hit = { "5,5" }, sunk = {} } }, 10)
+	local function own(row: number, col: number)
+		local v = BoardModel.ownCell(ships, { ["4,4"] = true, ["5,5"] = true }, foe, row, col)
+		return `{v.ship}:{v.blocked}:{v.mark or "-"}:{v.text or ""}`
+	end
+	expect(
+		"vlastní moře",
+		{ own(5, 5), own(5, 6), own(4, 4), own(1, 1) },
+		{ "true:false:hit:25", "true:false:-:30", "false:true:-:", "false:false:-:" }
+	)
 end
