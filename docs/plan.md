@@ -5,7 +5,7 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | # | Změna | Co půjde vyzkoušet | Stav |
 |---|---|---|---|
 | 0 | základ | pravidla a odměny procházejí testy | hotovo |
-| 1 | `stul-a-mrizka` | sednout si, vidět mřížku a mířit na počítači i telefonu | připraveno |
+| 1 | `stul-a-mrizka` | sednout si, vidět mřížku a mířit na počítači i telefonu | hotovo |
 | 2 | `partie-s-pocitacem` | celá partie proti počítači | |
 | 3 | `hra-ve-dvou` | partie dvou hráčů, odchod soupeře, odveta | |
 | 4 | `efekty` | rakety, bomby, mlha, zrcadlo, plameny, zvuky | |
