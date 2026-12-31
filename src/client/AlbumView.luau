@@ -14,35 +14,37 @@ local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
 local FindBadges = require(Shared:WaitForChild("FindBadges"))
 local BadgeView = require(script.Parent.BadgeView)
 local ColorShop = require(script.Parent.ColorShop)
+local CardDetail = require(script.Parent.CardDetail)
 local Texts = require(script.Parent.Texts)
+local UiTheme = require(script.Parent.UiTheme)
 
-local DEEP = Color3.fromHex("07445a")
-local PANEL = Color3.fromHex("0b2f3f")
-local SLAB = Color3.fromHex("fff6e6")
-local INK = Color3.fromHex("0b2f3f")
-local WHITE = Color3.new(1, 1, 1)
-local LOCKED = Color3.fromHex("33505c")
-local GOLD = Color3.fromHex("ffd23f")
-local GOLD_DARK = Color3.fromHex("c9971c")
-local LOCKED_TEXT = Color3.fromHex("8fa7b1")
-local FONT_BIG = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
-local FONT_TEXT = Font.fromEnum(Enum.Font.GothamBold)
+-- Barvy z UiTheme (zadání vzhled-ui).
+local C = UiTheme.COLORS
+local DEEP = C.section
+local INK = C.outline -- tmavý text na světlé kartě
+local WHITE = C.text
+local LOCKED = C.locked
+local GOLD = C.coin
+local LOCKED_TEXT = C.lockedText
+local FONT_BIG = UiTheme.FONT
+local FONT_TEXT = UiTheme.FONT_TEXT
 
 -- Barva karty podle vzácnosti; vzácnost se ukáže jen u získané karty.
-local RARITY_COLORS: { [string]: Color3 } = {
-	bezna = Color3.fromHex("bfe6ff"),
-	neobvykla = Color3.fromHex("7ed957"),
-	epicka = Color3.fromHex("b48cff"),
-	legendarni = Color3.fromHex("ffd23f"),
-}
+local RARITY_COLORS = UiTheme.RARITY
 local RARITY_ORDER = { "bezna", "neobvykla", "epicka", "legendarni" }
 local FIND_ORDER = FindBadges.ORDER
 local BADGE_MIN = 28 -- odznak v albu aspoň tak velký, i na telefonu
 
-local BUTTON_W, BUTTON_H = 120, 48
+local BUTTON_H = 48 -- pilulka s mincemi
+local ICON, ICON_PHONE = 64, 52 -- ikony Album a Nastavení mimo stůl, popisek pod nimi
+local ICON_CAPTION = 22
+local PHONE_HEIGHT = 500 -- nižší obrazovka (telefon) má menší ikony
 local CLOSE_SIZE = 48
 local MAX_W, MAX_H = 820, 520
-local COLUMNS = 7
+local MAX_H_TALL = 800 -- na výšku je místa víc, karty pak mají aspoň TOUCH bodů
+local COLUMNS = 7 -- karty na výšku (7 × 6)
+local COLUMNS_WIDE = 9 -- karty na šířku (9 × 5)
+local TOUCH = 44 -- dotyková plocha karty včetně mezery
 local TAB_W = 150
 -- Náhled barvy: 3 × 3 políčka (voda, voda se dvěma kruhy, zásah, potopená loď).
 local PREVIEW = { "water", "miss", "water", "hit", "hit", "water", "water", "sunk", "miss" }
@@ -76,7 +78,10 @@ type Fields = {
 	onColor: (action: string, id: string) -> (),
 	cardsBox: Frame,
 	cards: { [number]: TextLabel },
+	hits: { [number]: TextButton }, -- dotyková plocha karty včetně poloviny mezery
+	intro: TextLabel,
 	legend: Frame,
+	detail: CardDetail.CardDetail,
 	side: Frame,
 	findRows: { [string]: FindRow },
 	daily: TextLabel,
@@ -115,22 +120,47 @@ local function label(parent: Instance, name: string, font: Font, color: Color3, 
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	l.Parent = parent
 	sizeLimit(l, max)
+	UiTheme.outline(l)
 	return l
 end
 
-local function button(parent: Instance, name: string, text: string): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.Text = text
-	b.FontFace = FONT_BIG
-	b.TextScaled = true
-	b.BackgroundColor3 = SLAB
-	b.TextColor3 = INK
-	b.AutoButtonColor = true
-	b.Parent = parent
-	corner(b, 14)
-	sizeLimit(b, 24)
-	return b
+local function button(parent: Instance, name: string, text: string, kind: string): TextButton
+	return UiTheme.button(parent, name, text, kind, 24)
+end
+
+-- Ikona otevřené knihy: dvě bílé stránky a tmavý hřbet.
+local function book(parent: Instance)
+	local box = Instance.new("Frame")
+	box.Name = "Kniha"
+	box.BackgroundTransparency = 1
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromScale(0.64, 0.5)
+	box.Parent = parent
+	for i, x in { 0, 0.52 } do
+		local page = Instance.new("Frame")
+		page.Name = "Strana" .. i
+		page.Position = UDim2.fromScale(x, 0)
+		page.Size = UDim2.fromScale(0.48, 1)
+		page.BackgroundColor3 = C.gear
+		page.BorderSizePixel = 0
+		page.Parent = box
+		corner(page, 3)
+		local edge = Instance.new("UIStroke")
+		edge.Color = C.outline
+		edge.Thickness = 2
+		edge.Parent = page
+		for k = 1, 3 do
+			local line = Instance.new("Frame")
+			line.Name = "Radek" .. k
+			line.Position = UDim2.fromScale(0.18, 0.2 + (k - 1) * 0.22)
+			line.Size = UDim2.new(0.64, 0, 0, 2)
+			line.BackgroundColor3 = C.outline
+			line.BackgroundTransparency = 0.4
+			line.BorderSizePixel = 0
+			line.Parent = page
+		end
+	end
 end
 
 function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
@@ -140,19 +170,21 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	gui.DisplayOrder = 7
 	gui.Enabled = false
 
-	-- Tlačítko a mince pod horní lištou Robloxu.
-	local albumButton = button(gui, "Album", Texts.ALBUM)
-	albumButton.Size = UDim2.fromOffset(BUTTON_W, BUTTON_H)
-	albumButton.Position = UDim2.fromOffset(12, 10)
+	-- Mimo stůl pod horní lištou Robloxu: ikony Album a Nastavení u sebe, za nimi mince.
+	local albumButton = button(gui, "Album", Texts.ALBUM, "helper")
+	albumButton.Position = UDim2.fromOffset(12, 6)
+	book(albumButton)
+	local albumCaption = UiTheme.caption(albumButton)
+	albumCaption.AnchorPoint = Vector2.new(0.5, 0)
+	albumCaption.Position = UDim2.new(0.5, 0, 1, 0)
+	albumCaption.Size = UDim2.new(1, 40, 0, ICON_CAPTION + 4)
 
-	-- Mince: tmavá pilulka jako ostatní panely, zlatá mince a číslo.
+	-- Mince: žlutá pilulka (druh coin), mince a číslo.
 	local pill = Instance.new("Frame")
 	pill.Name = "Mince"
-	pill.BackgroundColor3 = PANEL
-	pill.BackgroundTransparency = 0.15
-	pill.Position = UDim2.fromOffset(12 + BUTTON_W + 10, 10)
 	pill.Size = UDim2.fromOffset(130, BUTTON_H)
 	pill.Parent = gui
+	UiTheme.fill(pill, "coin")
 	corner(pill, BUTTON_H // 2)
 	local coin = Instance.new("Frame")
 	coin.Name = "Mince"
@@ -163,7 +195,7 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	coin.Parent = pill
 	corner(coin, 16)
 	local rim = Instance.new("UIStroke")
-	rim.Color = GOLD_DARK
+	rim.Color = C.outline
 	rim.Thickness = 2
 	rim.Parent = coin
 	local inner = Instance.new("Frame")
@@ -174,22 +206,21 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	inner.Parent = coin
 	corner(inner, 9)
 	local innerRim = Instance.new("UIStroke")
-	innerRim.Color = GOLD_DARK
+	innerRim.Color = C.coinEdge
 	innerRim.Thickness = 2
 	innerRim.Parent = inner
-	local coins = label(pill, "Pocet", FONT_BIG, GOLD, 26)
+	local coins = label(pill, "Pocet", FONT_BIG, WHITE, 26)
 	coins.TextScaled = false
 	coins.TextSize = 26
 	coins.TextWrapped = false
 	coins.Position = UDim2.fromOffset(48, 0)
 	coins.Size = UDim2.new(1, -56, 1, 0)
+	UiTheme.outline(coins, 2)
 
-	-- Místo pro Nastavení vpravo od mincí.
+	-- Místo pro ikonu Nastavení hned vedle Album.
 	local settingsSlot = Instance.new("Frame")
 	settingsSlot.Name = "NastaveniMisto"
 	settingsSlot.BackgroundTransparency = 1
-	settingsSlot.Position = UDim2.fromOffset(12 + BUTTON_W + 10 + 130 + 10, 10)
-	settingsSlot.Size = UDim2.fromOffset(170, BUTTON_H)
 	settingsSlot.Parent = gui
 
 	-- Okno alba přes střed obrazovky.
@@ -197,32 +228,42 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	window.Name = "Okno"
 	window.AnchorPoint = Vector2.new(0.5, 0.5)
 	window.Position = UDim2.fromScale(0.5, 0.5)
-	window.BackgroundColor3 = PANEL
-	window.BackgroundTransparency = 0.05
 	window.Visible = false
 	window.Parent = gui
 	corner(window, 18)
+	UiTheme.window(window)
 
 	-- Záložky Album a Barvy moře místo nadpisu.
-	local tabAlbum = button(window, "ZalozkaAlbum", Texts.ALBUM)
-	local tabColors = button(window, "ZalozkaBarvy", Texts.TAB_COLORS)
-	local close = button(window, "Zavrit", Texts.CLOSE)
+	local tabAlbum = button(window, "ZalozkaAlbum", Texts.ALBUM, "helper")
+	local tabColors = button(window, "ZalozkaBarvy", Texts.TAB_COLORS, "idle")
+	local close = button(window, "Zavrit", Texts.CLOSE, "exit")
 
 	local cardsBox = Instance.new("Frame")
 	cardsBox.Name = "Karty"
 	cardsBox.BackgroundTransparency = 1
 	cardsBox.Parent = window
 	local cards: { [number]: TextLabel } = {}
+	local hits: { [number]: TextButton } = {}
 	for i, n in MathUtils.tableNumbers() do
+		-- Karta jde otevřít: průhledné tlačítko přes kartu i polovinu mezery kolem.
+		local hit = Instance.new("TextButton")
+		hit.Name = `Karta{n}`
+		hit.Text = ""
+		hit.AutoButtonColor = false
+		hit.BackgroundTransparency = 1
+		hit.Parent = cardsBox
+		hits[n] = hit
 		local c = Instance.new("TextLabel")
-		c.Name = `Karta{n}`
+		c.Name = "Obraz"
+		c.AnchorPoint = Vector2.new(0.5, 0.5)
+		c.Position = UDim2.fromScale(0.5, 0.5)
 		c.Text = tostring(n)
 		c.FontFace = FONT_BIG
 		c.TextScaled = true
 		c.BackgroundColor3 = LOCKED
 		c.TextColor3 = LOCKED_TEXT
 		c.LayoutOrder = i
-		c.Parent = cardsBox
+		c.Parent = hit
 		corner(c, 8)
 		sizeLimit(c, 26)
 		local pad = Instance.new("UIPadding")
@@ -231,26 +272,29 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		cards[n] = c
 	end
 
-	-- Vysvětlivka barev vzácnosti pod kartami.
+	-- Úvodní věta: jak kartu získat a kolik jich hráč má.
+	local intro = label(window, "Uvod", FONT_TEXT, WHITE, 18)
+	intro.TextScaled = true
+
+	-- Vysvětlivka vzácností s důvodem (na kolika místech tabulky číslo je), 2 × 2.
 	local legend = Instance.new("Frame")
 	legend.Name = "Vzacnost"
 	legend.BackgroundTransparency = 1
 	legend.Parent = window
-	local legendList = Instance.new("UIListLayout")
-	legendList.FillDirection = Enum.FillDirection.Horizontal
-	legendList.Padding = UDim.new(0, 6)
-	legendList.SortOrder = Enum.SortOrder.LayoutOrder
-	legendList.Parent = legend
+	local legendGrid = Instance.new("UIGridLayout")
+	legendGrid.CellPadding = UDim2.fromOffset(6, 4)
+	legendGrid.CellSize = UDim2.new(0.5, -3, 0.5, -2)
+	legendGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	legendGrid.Parent = legend
 	for i, rarity in RARITY_ORDER do
 		local tag = Instance.new("TextLabel")
 		tag.Name = rarity
 		tag.LayoutOrder = i
-		tag.Size = UDim2.fromScale(0.24, 1)
 		tag.BackgroundColor3 = RARITY_COLORS[rarity]
 		tag.FontFace = FONT_TEXT
 		tag.TextColor3 = INK
 		tag.TextScaled = true
-		tag.Text = Texts.RARITY[rarity]
+		tag.Text = Texts.rarityReason(rarity)
 		tag.Parent = legend
 		corner(tag, 6)
 		sizeLimit(tag, 16)
@@ -270,10 +314,10 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		local row = Instance.new("Frame")
 		row.Name = find
 		row.LayoutOrder = i
-		row.BackgroundColor3 = DEEP
-		row.Size = UDim2.new(1, 0, 0.1, 0)
+		row.Size = UDim2.new(1, 0, 0.11, 0)
 		row.Parent = side
 		corner(row, 8)
+		UiTheme.section(row)
 		-- Odznak vlevo, velikost a odsazení textu nastaví _layout podle výšky řádku.
 		local badge = Instance.new("Frame")
 		badge.Name = "OdznakBox"
@@ -292,10 +336,10 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	end
 	local daily = label(side, "DenniUkol", FONT_TEXT, WHITE, 18)
 	daily.LayoutOrder = 10
-	daily.Size = UDim2.new(1, 0, 0.2, 0)
+	daily.Size = UDim2.new(1, 0, 0.15, 0)
 	local stats = label(side, "Statistika", FONT_TEXT, WHITE, 18)
 	stats.LayoutOrder = 11
-	stats.Size = UDim2.new(1, 0, 0.09, 0)
+	stats.Size = UDim2.new(1, 0, 0.075, 0)
 
 	-- Barvy moře: karta s názvem, náhledem, cenou, tlačítkem a tím, kolik mincí chybí.
 	local colorsBox = Instance.new("Frame")
@@ -308,9 +352,9 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		local frame = Instance.new("Frame")
 		frame.Name = card.id
 		frame.LayoutOrder = i
-		frame.BackgroundColor3 = DEEP
 		frame.Parent = colorsBox
 		corner(frame, 12)
+		UiTheme.section(frame)
 		local name = label(frame, "Nazev", FONT_BIG, WHITE, 20)
 		name.TextXAlignment = Enum.TextXAlignment.Center
 		local preview = Instance.new("Frame")
@@ -322,13 +366,13 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 			local cell = Instance.new("Frame")
 			cell.Name = `Policko{j}`
 			cell.BorderSizePixel = 0
-			cell.BackgroundColor3 = Color3.fromHex(theme[kind])
+			cell.BackgroundColor3 = UiTheme.hex(theme[kind])
 			cell.Position = UDim2.fromScale(((j - 1) % 3) / 3, ((j - 1) // 3) / 3)
 			cell.Size = UDim2.new(1 / 3, -3, 1 / 3, -3)
 			cell.Parent = preview
 			corner(cell, 4)
 			local edge = Instance.new("UIStroke")
-			edge.Color = Color3.fromHex(theme.line)
+			edge.Color = UiTheme.hex(theme.line)
 			edge.Transparency = theme.lineTransparency
 			edge.Parent = cell
 			if kind == "miss" then
@@ -343,7 +387,7 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 					ring.Parent = cell
 					corner(ring, 100)
 					local line = Instance.new("UIStroke")
-					line.Color = Color3.fromHex(theme.missRing)
+					line.Color = UiTheme.hex(theme.missRing)
 					line.Thickness = 1.5
 					line.Parent = ring
 				end
@@ -351,7 +395,7 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		end
 		local price = label(frame, "Cena", FONT_TEXT, GOLD, 18)
 		price.TextXAlignment = Enum.TextXAlignment.Center
-		local action = button(frame, "Tlacitko", card.buttonText)
+		local action = button(frame, "Tlacitko", card.buttonText, "main")
 		local note = label(frame, "Chybi", FONT_TEXT, LOCKED_TEXT, 15)
 		note.TextXAlignment = Enum.TextXAlignment.Center
 		table.insert(colorCards, {
@@ -369,8 +413,7 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	local confirm = Instance.new("Frame")
 	confirm.Name = "Potvrzeni"
 	confirm.Size = UDim2.fromScale(1, 1)
-	confirm.BackgroundColor3 = Color3.new(0, 0, 0)
-	confirm.BackgroundTransparency = 0.35
+	UiTheme.backdrop(confirm, 0.35)
 	confirm.Visible = false
 	confirm.ZIndex = 10
 	confirm.Parent = window
@@ -380,28 +423,23 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	dialog.AnchorPoint = Vector2.new(0.5, 0.5)
 	dialog.Position = UDim2.fromScale(0.5, 0.5)
 	dialog.Size = UDim2.fromOffset(340, 170)
-	dialog.BackgroundColor3 = PANEL
 	dialog.ZIndex = 11
 	dialog.Parent = confirm
 	corner(dialog, 16)
-	local dialogStroke = Instance.new("UIStroke")
-	dialogStroke.Color = GOLD
-	dialogStroke.Thickness = 2
-	dialogStroke.Parent = dialog
+	UiTheme.window(dialog)
 	local confirmText = label(dialog, "Text", FONT_BIG, WHITE, 24)
 	confirmText.TextXAlignment = Enum.TextXAlignment.Center
 	confirmText.Position = UDim2.fromOffset(14, 12)
 	confirmText.Size = UDim2.new(1, -28, 0, 80)
 	confirmText.ZIndex = 12
-	local yes = button(dialog, "Koupit", Texts.BUY)
+	local yes = button(dialog, "Koupit", Texts.BUY, "main")
 	yes.Position = UDim2.new(0, 14, 1, -62)
 	yes.Size = UDim2.new(0.5, -21, 0, 48)
-	yes.BackgroundColor3 = GOLD
-	yes.ZIndex = 12
-	local no = button(dialog, "Zpet", Texts.BACK)
+	UiTheme.setZIndex(yes, 12)
+	local no = button(dialog, "Zpet", Texts.BACK, "idle")
 	no.Position = UDim2.new(0.5, 7, 1, -62)
 	no.Size = UDim2.new(0.5, -21, 0, 48)
-	no.ZIndex = 12
+	UiTheme.setZIndex(no, 12)
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
@@ -423,7 +461,10 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		onColor = onColor,
 		cardsBox = cardsBox,
 		cards = cards,
+		hits = hits,
+		intro = intro,
 		legend = legend,
+		detail = CardDetail.new(gui.DisplayOrder + 1, RARITY_COLORS),
 		side = side,
 		findRows = findRows,
 		daily = daily,
@@ -459,6 +500,11 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 			view:_tapColor(card.id)
 		end)
 	end
+	for n, hit in hits do
+		connect(hit.Activated, function()
+			view:_openCard(n)
+		end)
+	end
 	connect(yes.Activated, function()
 		local id = view.pending
 		view:_setPending(nil)
@@ -469,11 +515,11 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	connect(no.Activated, function()
 		view:_setPending(nil)
 	end)
-	local camera = Workspace.CurrentCamera
 	table.insert(
 		view.connections,
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 			view:_layout(close)
+			view:_layoutTop()
 		end)
 	)
 	view:_layout(close)
@@ -485,55 +531,88 @@ end
 -- Rozložení podle obrazovky: na šířku karty vlevo a objevy vpravo, na výšku pod sebou.
 -- Všechno se vejde bez posouvání.
 function AlbumView._layout(self: AlbumView, close: TextButton)
-	local viewport = Workspace.CurrentCamera.ViewportSize
-	local w = math.min(MAX_W, viewport.X * 0.96)
-	local h = math.min(MAX_H, viewport.Y * 0.92)
+	-- Plocha bez horní lišty Robloxu, ať se okno vejde celé.
+	local area = self.gui.AbsoluteSize
+	if area.Y < 1 then
+		area = Workspace.CurrentCamera.ViewportSize
+	end
+	local w = math.min(MAX_W, area.X * 0.96)
+	local h = math.min(if area.X >= area.Y then MAX_H else MAX_H_TALL, area.Y * 0.96)
 	self.window.Size = UDim2.fromOffset(w, h)
-	local pad = 10
-	local headerH = math.max(CLOSE_SIZE, 44)
+	local pad = if h < 400 then 8 else 10
+	local headerH = if h < 400 then 44 else CLOSE_SIZE
 	-- Záložky vedle sebe, na úzkém okně se zúží.
 	local tabW = math.min(TAB_W, math.floor((w - CLOSE_SIZE * 2.4 - pad * 4) / 2))
 	self.tabAlbum.Position = UDim2.fromOffset(pad, pad)
 	self.tabAlbum.Size = UDim2.fromOffset(tabW, headerH)
 	self.tabColors.Position = UDim2.fromOffset(pad * 2 + tabW, pad)
 	self.tabColors.Size = UDim2.fromOffset(tabW, headerH)
-	close.Size = UDim2.fromOffset(CLOSE_SIZE * 2.4, CLOSE_SIZE)
+	close.Size = UDim2.fromOffset(CLOSE_SIZE * 2.4, headerH)
 	close.Position = UDim2.fromOffset(w - CLOSE_SIZE * 2.4 - pad, pad)
+	-- Volné místo v záhlaví mezi záložkami a Zavřít.
+	local gapX = pad * 3 + tabW * 2
+	local gapW = w - CLOSE_SIZE * 2.4 - pad * 2 - gapX
 
-	local top = pad + headerH + 8
+	local top = pad + headerH + (if h < 400 then 6 else 8)
 	local wide = w >= h
-	local legendH = 22
+	local introH = 20
+	local legendH = 2 * 18 + 4 -- vzácnosti 2 × 2
+	local columns = if wide then COLUMNS_WIDE else COLUMNS
 	local cardsW, cardsH, sideX, sideY, sideW, sideH
 	if wide then
-		cardsW = math.floor((w - pad * 3) * 0.58)
-		cardsH = h - top - pad - legendH - 6
-		sideX, sideY = pad * 2 + cardsW, top
-		sideW, sideH = w - sideX - pad, h - top - pad
+		-- Na šířku: úvodní věta a karty 9 × 5 vlevo, vzácnosti a objevy vpravo.
+		-- Sloupec karet aspoň tak široký, aby karta i s mezerou měla TOUCH bodů.
+		local avail = w - pad * 3
+		cardsW = math.max(math.floor(avail * 0.58), math.min(columns * TOUCH, math.floor(avail * 0.68)))
+		cardsH = h - top - introH - 4 - pad
+		sideX = pad * 2 + cardsW
+		sideW = w - sideX - pad
+		self.intro.Position = UDim2.fromOffset(pad, top)
+		self.intro.Size = UDim2.fromOffset(cardsW, introH)
+		if gapW >= 220 then
+			-- Vzácnosti v záhlaví, objevům zůstane celá výška.
+			local legendW = math.min(gapW, 360)
+			self.legend.Position = UDim2.fromOffset(gapX + math.floor((gapW - legendW) / 2), pad)
+			self.legend.Size = UDim2.fromOffset(legendW, headerH)
+			sideY = top
+		else
+			self.legend.Position = UDim2.fromOffset(sideX, top)
+			self.legend.Size = UDim2.fromOffset(sideW, legendH)
+			sideY = top + legendH + 6
+		end
+		sideH = h - sideY - pad
 	else
+		-- Na výšku: úvodní věta, karty 7 × 6, vzácnosti 2 × 2 a objevy pod sebou.
 		cardsW = w - pad * 2
-		cardsH = math.floor((h - top) * 0.45)
-		sideX, sideY = pad, top + cardsH + legendH + 12
+		local rowsTall = math.ceil(42 / COLUMNS)
+		local avail = h - top - introH - 4
+		cardsH = math.max(math.floor(avail * 0.45), math.min(rowsTall * TOUCH, math.floor(avail * 0.55)))
+		self.intro.Position = UDim2.fromOffset(pad, top)
+		self.intro.Size = UDim2.fromOffset(cardsW, introH)
+		self.legend.Position = UDim2.fromOffset(pad, top + introH + 4 + cardsH + 6)
+		self.legend.Size = UDim2.fromOffset(cardsW, legendH)
+		sideX, sideY = pad, top + introH + 4 + cardsH + legendH + 12
 		sideW, sideH = w - pad * 2, h - sideY - pad
 	end
-	local rows = math.ceil(42 / COLUMNS)
+	local rows = math.ceil(42 / columns)
 	local gap = 4
-	local cellW = math.floor((cardsW - gap * (COLUMNS - 1)) / COLUMNS)
-	local cellH = math.floor((cardsH - gap * (rows - 1)) / rows)
-	self.cardsBox.Position = UDim2.fromOffset(pad, top)
-	self.cardsBox.Size = UDim2.fromOffset(cardsW, cardsH)
+	-- Rozteč karet; dotyková plocha je celá rozteč (karta i polovina mezery z každé strany).
+	local stepX = (cardsW + gap) / columns
+	local stepY = (cardsH + gap) / rows
+	self.cardsBox.Position = UDim2.fromOffset(pad - gap / 2, top + introH + 4 - gap / 2)
+	self.cardsBox.Size = UDim2.fromOffset(cardsW + gap, cardsH + gap)
 	for i, n in MathUtils.tableNumbers() do
-		local col = (i - 1) % COLUMNS
-		local row = (i - 1) // COLUMNS
-		local c = self.cards[n]
-		c.Size = UDim2.fromOffset(cellW, cellH)
-		c.Position = UDim2.fromOffset(col * (cellW + gap), row * (cellH + gap))
+		local col = (i - 1) % columns
+		local row = (i - 1) // columns
+		local hit = self.hits[n]
+		hit.Position = UDim2.fromOffset(math.floor(col * stepX), math.floor(row * stepY))
+		hit.Size = UDim2.fromOffset(math.floor(stepX), math.floor(stepY))
+		self.cards[n].Size = UDim2.new(1, -gap, 1, -gap)
 	end
-	self.legend.Position = UDim2.fromOffset(pad, top + cardsH + 6)
-	self.legend.Size = UDim2.fromOffset(cardsW, legendH)
 	self.side.Position = UDim2.fromOffset(sideX, sideY)
 	self.side.Size = UDim2.fromOffset(sideW, sideH)
-	-- Odznak objevu: čtverec podle výšky řádku (0,1 výšky sloupce), aspoň BADGE_MIN.
-	local badgeSize = math.max(BADGE_MIN, math.floor(sideH * 0.1 * 0.82))
+	-- Odznak objevu: čtverec podle výšky řádku (0,11 výšky sloupce), aspoň BADGE_MIN.
+	local badgeSize = math.max(BADGE_MIN, math.floor(sideH * 0.11 * 0.82))
 	for _, row in self.findRows do
 		row.badge.Size = UDim2.fromOffset(badgeSize, badgeSize)
 		local left = badgeSize + 14
@@ -581,20 +660,45 @@ function AlbumView._layout(self: AlbumView, close: TextButton)
 	end
 end
 
+-- Horní řada mimo stůl: ikony Album a Nastavení u sebe, za nimi pilulka s mincemi.
+function AlbumView._layoutTop(self: AlbumView)
+	local area = self.gui.AbsoluteSize
+	local size = if area.Y > 0 and area.Y < PHONE_HEIGHT then ICON_PHONE else ICON
+	local top = 6
+	self.button.Size = UDim2.fromOffset(size, size)
+	self.button.Position = UDim2.fromOffset(12, top)
+	-- Album a Nastavení u sebe, mince za nimi.
+	self.settingsSlot.Size = UDim2.fromOffset(size, size)
+	self.settingsSlot.Position = UDim2.fromOffset(12 + size + 10, top)
+	self.coinsPill.Position = UDim2.fromOffset(12 + 2 * size + 10 + 14, top + math.floor((size - BUTTON_H) / 2))
+end
+
 -- Přepne záložku. Otázka na nákup se zavře.
 function AlbumView._setTab(self: AlbumView, tab: string)
 	self.tab = tab
 	self:_setPending(nil)
 	local album = tab == "album"
 	self.cardsBox.Visible = album
+	self.intro.Visible = album
 	self.legend.Visible = album
 	self.side.Visible = album
 	self.colorsBox.Visible = not album
 	for _, pair in { { self.tabAlbum, album }, { self.tabColors, not album } } :: { any } do
 		local b: TextButton, active: boolean = pair[1], pair[2]
-		b.BackgroundColor3 = if active then SLAB else DEEP
-		b.TextColor3 = if active then INK else WHITE
+		UiTheme.setKind(b, if active then "helper" else "idle")
+		UiTheme.setSelected(b, active)
 	end
+end
+
+-- Klepnutí na kartu otevře její detail.
+function AlbumView._openCard(self: AlbumView, n: number)
+	local owned = false
+	for _, have in (if self.summary then self.summary.cards else {}) do
+		if have == n then
+			owned = true
+		end
+	end
+	self.detail:show(n, owned)
 end
 
 function AlbumView._setPending(self: AlbumView, id: string?)
@@ -628,18 +732,15 @@ function AlbumView._render(self: AlbumView)
 	self.coins.Text = tostring(coins)
 	-- Pilulka roste s počtem číslic.
 	self.coinsPill.Size = UDim2.fromOffset(48 + math.max(self.coins.TextBounds.X, 14 * #tostring(coins)) + 16, BUTTON_H)
-	-- Nastavení hned vpravo od pilulky.
-	local pill = self.coinsPill
-	self.settingsSlot.Position = UDim2.fromOffset(pill.Position.X.Offset + pill.Size.X.Offset + 10, pill.Position.Y.Offset)
+	self:_layoutTop()
 	for i, card in ColorShop.cards(s) do
 		local view = self.colorCards[i]
 		view.name.Text = card.name
 		view.price.Text = card.priceText
-		view.button.Text = card.buttonText
-		view.button.Active = card.enabled
-		view.button.AutoButtonColor = card.enabled
-		view.button.BackgroundColor3 = if card.action == "using" then GOLD elseif card.enabled then SLAB else LOCKED
-		view.button.TextColor3 = if card.enabled or card.action == "using" then INK else LOCKED_TEXT
+		UiTheme.setText(view.button, card.buttonText)
+		-- Používaná barva žlutá, koupit zeleně, použít modře, na nákup chybí mince šedě.
+		UiTheme.setKind(view.button, if card.action == "using" then "coin" elseif card.action == "buy" then "main" else "helper")
+		UiTheme.setEnabled(view.button, card.enabled or card.action == "using")
 		view.note.Text = card.note
 	end
 	-- Po nákupu (nebo když mince už nestačí) otázka zmizí.
@@ -652,9 +753,12 @@ function AlbumView._render(self: AlbumView)
 		end
 	end
 	local owned: { [number]: boolean } = {}
+	local have = 0
 	for _, n in (if s then s.cards else {}) do
 		owned[n] = true
+		have += 1
 	end
+	self.intro.Text = Texts.albumIntro(have, #MathUtils.tableNumbers())
 	for n, c in self.cards do
 		if owned[n] then
 			c.BackgroundColor3 = RARITY_COLORS[MathUtils.rarity(n)]
@@ -704,6 +808,7 @@ function AlbumView.setVisible(self: AlbumView, visible: boolean)
 	if not visible then
 		self.window.Visible = false
 		self:_setPending(nil)
+		self.detail:close()
 	end
 end
 
@@ -711,6 +816,7 @@ function AlbumView.setOpen(self: AlbumView, open: boolean)
 	self.window.Visible = open and self.shown
 	if not self.window.Visible then
 		self:_setPending(nil)
+		self.detail:close()
 	end
 end
 

@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FindBadges = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FindBadges"))
+local UiTheme = require(script.Parent.UiTheme)
 
 local INK = Color3.fromHex("0b2f3f")
 local WHITE = Color3.new(1, 1, 1)
@@ -111,10 +112,23 @@ function BadgeView.draw(parent: Instance, badge: FindBadges.Badge): Frame
 	local aspect = Instance.new("UIAspectRatioConstraint")
 	aspect.AspectRatio = 1
 	aspect.Parent = medal
+	-- Rámeček jako u tlačítek: tmavý obrys a světlá vnitřní linka.
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = rgb(badge.color):Lerp(WHITE, 0.55)
+	stroke.Color = UiTheme.COLORS.outline
 	stroke.Thickness = 2
 	stroke.Parent = medal
+	local inner = Instance.new("Frame")
+	inner.Name = "Linka"
+	inner.BackgroundTransparency = 1
+	inner.AnchorPoint = Vector2.new(0.5, 0.5)
+	inner.Position = UDim2.fromScale(0.5, 0.5)
+	inner.Size = UDim2.new(1, -4, 1, -4)
+	inner.Parent = medal
+	round(inner)
+	local innerStroke = Instance.new("UIStroke")
+	innerStroke.Color = rgb(badge.color):Lerp(WHITE, 0.55)
+	innerStroke.Thickness = 1.5
+	innerStroke.Parent = inner
 	local draw = MARKS[badge.mark] or MARKS.unknown
 	draw(medal)
 	medal.Parent = parent

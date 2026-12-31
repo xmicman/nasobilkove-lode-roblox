@@ -9,17 +9,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local FindBadges = require(Shared:WaitForChild("FindBadges"))
 local BadgeView = require(script.Parent.BadgeView)
+local UiTheme = require(script.Parent.UiTheme)
 
-local WIN_COLOR = Color3.fromHex("ffd23f")
-local CALM_COLOR = Color3.fromHex("bfe6ff")
-local CARD = Color3.fromHex("0b2f3f")
-local CONFETTI_COLORS = {
-	Color3.fromHex("ffd23f"),
-	Color3.fromHex("ff6b6b"),
-	Color3.fromHex("4ecdc4"),
-	Color3.fromHex("b48cff"),
-	Color3.fromHex("7ed957"),
-}
+local WIN_COLOR = UiTheme.COLORS.win
+local CALM_COLOR = UiTheme.COLORS.calm
+local CONFETTI_COLORS = UiTheme.CONFETTI
 local CONFETTI_COUNT = 40
 local MAX_WIDTH = 560 -- body
 local MAX_HEIGHT = 120 -- body
@@ -70,24 +64,21 @@ function EndBanner.new(): EndBanner
 	local card = Instance.new("Frame")
 	card.Name = "Karta"
 	card.AnchorPoint = Vector2.new(0.5, 0)
-	card.BackgroundColor3 = CARD
-	card.BackgroundTransparency = 0.1
-	card.BorderSizePixel = 0
 	card.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 18)
 	corner.Parent = card
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Parent = card
+	-- Okno ve stylu Robloxu, obrys v barvě výsledku (nastaví show).
+	UiTheme.window(card)
 	local scale = Instance.new("UIScale")
 	scale.Parent = card
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Vysledek"
 	title.BackgroundTransparency = 1
-	title.FontFace = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
+	title.FontFace = UiTheme.FONT
 	title.TextScaled = true
+	UiTheme.outline(title, 3)
 	title.Position = UDim2.fromScale(0.05, 0.06)
 	title.Size = UDim2.fromScale(0.9, 0.58)
 	title.Parent = card
@@ -95,9 +86,10 @@ function EndBanner.new(): EndBanner
 	local detail = Instance.new("TextLabel")
 	detail.Name = "Vystrely"
 	detail.BackgroundTransparency = 1
-	detail.Font = Enum.Font.GothamBold
-	detail.TextColor3 = Color3.new(1, 1, 1)
+	detail.FontFace = UiTheme.FONT_TEXT
+	detail.TextColor3 = UiTheme.COLORS.text
 	detail.TextScaled = true
+	UiTheme.outline(detail)
 	detail.Position = UDim2.fromScale(0.05, 0.66)
 	detail.Size = UDim2.fromScale(0.9, 0.26)
 	detail.Parent = card
@@ -109,8 +101,9 @@ function EndBanner.new(): EndBanner
 	local rewards = Instance.new("TextLabel")
 	rewards.Name = "Odmeny"
 	rewards.BackgroundTransparency = 1
-	rewards.Font = Enum.Font.GothamBold
+	rewards.FontFace = UiTheme.FONT_TEXT
 	rewards.TextColor3 = WIN_COLOR
+	UiTheme.outline(rewards, 1)
 	rewards.TextScaled = true
 	rewards.TextWrapped = true
 	rewards.Visible = false
@@ -264,7 +257,7 @@ function EndBanner.show(
 	self.title.Text = title
 	self.title.TextColor3 = if won then WIN_COLOR else CALM_COLOR
 	self.detail.Text = detail
-	local stroke = self.card:FindFirstChildOfClass("UIStroke")
+	local stroke = self.card:FindFirstChild("Okraj") :: UIStroke?
 	if stroke then
 		stroke.Color = if won then WIN_COLOR else CALM_COLOR
 	end

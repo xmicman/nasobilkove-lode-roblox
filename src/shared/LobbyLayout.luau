@@ -23,6 +23,8 @@ export type Molo = { x: number, z: number, yaw: number, table: string, side: num
 -- Cedulka: deska kolmo na místní osu Z, text z obou stran.
 export type Sign = { x: number, z: number, yaw: number, table: string }
 export type Ring = { x: number, z: number, radius: number }
+-- Úsek volné cesty k sedadlu: obdélník se středem (x, z), natočením yaw a polovičními rozměry hx, hz.
+export type PathPart = { x: number, z: number, yaw: number, hx: number, hz: number, table: string, side: number }
 
 export type Layout = {
 	islets: { Islet },
@@ -53,6 +55,32 @@ end
 function LobbyLayout.tableName(level: number, index: number): string
 	local id: string = Config.TABLES[level].id
 	return "Stul" .. string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2) .. index
+end
+
+-- Volná cesta od lávky ke každému sedadlu: po ose chodníku od okraje paluby k řadě židle
+-- a pak napříč k okraji stolu s židlí. Dva úseky na sedadlo.
+function LobbyLayout.seatPaths(layout: Layout): { PathPart }
+	local lobby = Config.LOBBY
+	local half: number = lobby.pathWidth / 2
+	local deck: number = lobby.deckRadius * lobby.scale
+	local stop: number = lobby.tableX - 4 -- okraj desky stolu
+	local out: { PathPart } = {}
+	for _, islet in layout.islets do
+		for index, sideX in { -1, 1 } do
+			local name = LobbyLayout.tableName(islet.level, index)
+			for side = 1, 2 do
+				local z = (if side == 1 then 1 else -1) * Config.CHAIR_DISTANCE
+				-- Po chodníku: od okraje paluby až za řadu židle (o půl šířky, aby se úseky potkaly).
+				local z0, z1 = deck, z - half
+				local ax, az = place(islet, 0, (z0 + z1) / 2)
+				table.insert(out, { x = ax, z = az, yaw = islet.yaw, hx = half, hz = (z0 - z1) / 2, table = name, side = side })
+				-- Napříč ke stolu.
+				local bx, bz = place(islet, sideX * stop / 2, z)
+				table.insert(out, { x = bx, z = bz, yaw = islet.yaw, hx = stop / 2, hz = half, table = name, side = side })
+			end
+		end
+	end
+	return out
 end
 
 -- Průsečíky přímky p + t·d (d jednotkový) s kružnicí. Vrací menší a větší t, nebo nil.
@@ -205,8 +233,10 @@ function LobbyLayout.build(): Layout
 			local x, z = place(islet, sideX * lobby.tableX, 0)
 			table.insert(layout.tables, { x = x, z = z, yaw = yaw, name = name, level = level })
 			for side = 1, 2 do
-				local mx, mz = place(islet, sideX * lobby.moloX, (if side == 1 then 1 else -1) * Config.CHAIR_DISTANCE)
-				table.insert(layout.molos, { x = mx, z = mz, yaw = yaw + math.pi / 2, table = name, side = side })
+				local mx, mz = place(islet, sideX * lobby.moloX, (if side == 1 then 1 else -1) * Config.PLATE_Z)
+				-- Lodě na obou molech stolu míří proti sobě: molo strany 2 je otočené o půl otáčky.
+				local turn = if side == 1 then math.pi / 2 else -math.pi / 2
+				table.insert(layout.molos, { x = mx, z = mz, yaw = yaw + turn, table = name, side = side })
 			end
 			local sx, sz = place(islet, sideX * lobby.signX, 0)
 			table.insert(layout.signs, { x = sx, z = sz, yaw = yaw, table = name })

@@ -10,11 +10,12 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local Texts = require(script.Parent.Texts)
+local UiTheme = require(script.Parent.UiTheme)
 
 -- Barvy lodě jako na ploché mřížce (BoardFlat SHIP a PURPLE).
 local HULL = Color3.fromHex("5b2a86")
 local DECK = Color3.fromHex("b48cff")
-local ARROW = Color3.fromHex("0b2f3f")
+local ARROW = UiTheme.COLORS.text -- bílá šipka na modrém tlačítku
 local CAPTION_MIN_WIDTH = 150 -- název „Otočit“ jen na dost širokém tlačítku
 local CAPTION_WIDTH = 0.36 -- díl šířky tlačítka pro název
 local DISABLED = 0.6 -- průhlednost obrázku na neaktivním tlačítku
@@ -121,9 +122,9 @@ function ShipIcon.new(button: GuiButton): ShipIcon
 	caption.LayoutOrder = 3
 	caption.BackgroundTransparency = 1
 	caption.Size = UDim2.new(CAPTION_WIDTH, 0, 0.7, 0)
-	caption.FontFace = button:IsA("TextButton") and (button :: TextButton).FontFace or Font.fromEnum(Enum.Font.GothamBold)
+	caption.FontFace = UiTheme.FONT
 	caption.Text = Texts.ROTATE
-	caption.TextColor3 = ARROW
+	caption.TextColor3 = UiTheme.COLORS.text
 	caption.TextScaled = true
 	caption.TextXAlignment = Enum.TextXAlignment.Left
 	caption.Visible = false
@@ -132,6 +133,7 @@ function ShipIcon.new(button: GuiButton): ShipIcon
 	limit.MaxTextSize = 24
 	limit.MinTextSize = 10
 	limit.Parent = caption
+	UiTheme.outline(caption)
 
 	local self = setmetatable({
 		root = root,

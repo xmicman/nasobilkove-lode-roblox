@@ -256,6 +256,54 @@ function Texts.wins(n: number): string
 	return `Výhry: {n}`
 end
 
+-- Album: proč je karta vzácná (zadání srozumitelne-album).
+-- Počet míst podle vzácnosti, jen kde číslo neznáme (legenda). Jinak #MathUtils.cellsFor(n).
+Texts.RARITY_PLACES = { legendarni = 1, epicka = 2, neobvykla = 3, bezna = 4 } :: { [string]: number }
+Texts.CARD_EXAMPLES = "Kde v tabulce je:"
+
+function Texts.albumIntro(have: number, total: number): string
+	return `Tref loď číslem a získáš jeho kartu. Máš {have} ze {total}.`
+end
+
+function Texts.places(count: number): string
+	if count == 1 then
+		return "1 místo"
+	elseif count >= 2 and count <= 4 then
+		return `{count} místa`
+	end
+	return `{count} míst`
+end
+
+-- Legenda: „běžná: 4 místa“.
+function Texts.rarityReason(rarity: string): string
+	return `{Texts.RARITY[rarity] or rarity}: {Texts.places(Texts.RARITY_PLACES[rarity] or 0)}`
+end
+
+-- Souhrn: „legendární (jen 1 místo)“, „běžná (4 místa)“.
+function Texts.rarityWithPlaces(rarity: string): string
+	local count = Texts.RARITY_PLACES[rarity]
+	local name = Texts.RARITY[rarity] or ""
+	if not count then
+		return name
+	end
+	return if count == 1 then `{name} (jen 1 místo)` else `{name} ({Texts.places(count)})`
+end
+
+-- Detail karty: „49 je v tabulce jen na 1 místě. Proto je legendární.“
+function Texts.cardWhy(n: number, count: number, rarity: string): string
+	local where = if count == 1 then "jen na 1 místě" else `na {count} místech`
+	return `{n} je v tabulce {where}. Proto je {Texts.RARITY[rarity] or rarity}.`
+end
+
+function Texts.cardLocked(n: number): string
+	return `Tref loď číslem {n} a získáš tuhle kartu.`
+end
+
+-- Příklad v detailu karty, vždy bez „=“.
+function Texts.cardExample(a: number, b: number): string
+	return `{a} × {b}`
+end
+
 -- Odměny z partie pro nápis na konci. "" znamená nic neukazovat.
 function Texts.rewards(r: any): string
 	if type(r) ~= "table" then
@@ -273,7 +321,7 @@ function Texts.rewards(r: any): string
 	-- Jedna karta s vzácností, víc karet jen počtem (čísla a vzácnosti jsou v albu).
 	if #cards == 1 then
 		local c = cards[1]
-		table.insert(parts, `Nová karta: {c.number} ({Texts.RARITY[c.rarity] or ""})`)
+		table.insert(parts, `Nová karta: {c.number}, {Texts.rarityWithPlaces(c.rarity)}`)
 	elseif #cards > 1 then
 		table.insert(parts, if #cards <= 4 then `{#cards} nové karty` else `{#cards} nových karet`)
 	end

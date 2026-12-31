@@ -1,357 +1,3987 @@
 {
-  "popis": "Testovací scénáře pro Násobilkové lodě. Políčko je [řádek, sloupec], hráči jsou 1 a 2, stoly 1 = lehký, 2 = střední, 3 = těžký.",
-  "cisla": [
-    {"cislo": 1, "policka": [[1, 1]], "vzacnost": "legendarni", "superBomba": false},
-    {"cislo": 7, "policka": [[1, 7], [7, 1]], "vzacnost": "epicka", "superBomba": false},
-    {"cislo": 24, "policka": [[3, 8], [4, 6], [6, 4], [8, 3]], "vzacnost": "bezna", "superBomba": true},
-    {"cislo": 36, "policka": [[4, 9], [6, 6], [9, 4]], "vzacnost": "neobvykla", "superBomba": true},
-    {"cislo": 48, "policka": [[6, 8], [8, 6]], "vzacnost": "epicka", "superBomba": false},
-    {"cislo": 49, "policka": [[7, 7]], "vzacnost": "legendarni", "superBomba": false},
-    {"cislo": 60, "policka": [[6, 10], [10, 6]], "vzacnost": "epicka", "superBomba": false},
-    {"cislo": 100, "policka": [[10, 10]], "vzacnost": "legendarni", "superBomba": false},
-    {"cislo": 13, "policka": []},
-    {"cislo": 22, "policka": []},
-    {"cislo": 96, "policka": []}
-  ],
-  "souhrn": {"cisel": 42, "superBomb": 13, "bezna": 9, "neobvykla": 4, "epicka": 23, "legendarni": 6},
-  "vysvetleni": [
-    {"cislo": 13, "text": "Číslo 13 v násobilce 10 × 10 neexistuje! Je to prvočíslo, jde složit jen jako 1 × 13."},
-    {"cislo": 22, "text": "Číslo 22 v násobilce 10 × 10 neexistuje! Třeba 2 × 11 by šlo, ale 11 už je mimo tabulku."}
-  ],
-  "nahled": [
-    {"nazev": "Náhled u kraje se posune dovnitř", "lode": [], "policko": [5, 9], "svisle": false, "lod": [[5, 8], [5, 9], [5, 10]], "smi": true},
-    {"nazev": "Náhled nastojato", "lode": [], "policko": [2, 4], "svisle": true, "lod": [[2, 4], [3, 4], [4, 4]], "smi": true},
-    {"nazev": "Náhled na zakázaném místě je červený", "lode": [[[1, 1], [1, 2], [1, 3]], [[5, 5], [5, 6]]], "policko": [6, 7], "svisle": false, "lod": [[6, 7], [6, 8]], "smi": false},
-    {"nazev": "Nad položenou lodí náhled není", "lode": [[[5, 8], [5, 9], [5, 10]]], "policko": [5, 9], "svisle": false, "lod": null, "smi": null},
-    {"nazev": "Všechny lodě leží, náhled není", "lode": [[[1, 1], [1, 2], [1, 3]], [[3, 1], [3, 2]], [[5, 1], [5, 2]]], "policko": [9, 9], "svisle": false, "lod": null, "smi": null}
-  ],
-  "umisteni": [
-    {"nazev": "Vodorovně doprostřed", "policko": [5, 4], "delka": 3, "svisle": false, "lod": [[5, 4], [5, 5], [5, 6]]},
-    {"nazev": "U pravého kraje se posune dovnitř", "policko": [5, 10], "delka": 3, "svisle": false, "lod": [[5, 8], [5, 9], [5, 10]]},
-    {"nazev": "U dolního kraje se posune nahoru", "policko": [10, 2], "delka": 2, "svisle": true, "lod": [[9, 2], [10, 2]]}
-  ],
-  "dotyk": [
-    {"nazev": "Vedle sebe", "lode": [[[5, 5], [5, 6]]], "nova": [[6, 5], [6, 6]], "smi": false},
-    {"nazev": "Dotyk rohem", "lode": [[[5, 5], [5, 6]]], "nova": [[6, 7], [7, 7]], "smi": false},
-    {"nazev": "Překryv", "lode": [[[5, 5], [5, 6]]], "nova": [[5, 6], [6, 6]], "smi": false},
-    {"nazev": "O políčko dál", "lode": [[[5, 5], [5, 6]]], "nova": [[7, 5], [7, 6]], "smi": true}
-  ],
-  "flotila": [
-    {"nazev": "Správné rozmístění", "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]], "platna": true},
-    {"nazev": "Chybí loď", "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]]], "platna": false},
-    {"nazev": "Špatné délky", "lode": [[[6, 4], [6, 5], [6, 6]], [[1, 1], [1, 2], [1, 3]], [[9, 7], [10, 7]]], "platna": false},
-    {"nazev": "Loď není rovná", "lode": [[[6, 4], [6, 5], [7, 5]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]], "platna": false},
-    {"nazev": "Loď s mezerou", "lode": [[[6, 4], [6, 5], [6, 7]], [[2, 9], [3, 9]], [[9, 2], [10, 2]]], "platna": false},
-    {"nazev": "Mimo mřížku", "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[10, 1], [11, 1]]], "platna": false},
-    {"nazev": "Lodě se dotýkají", "lode": [[[6, 4], [6, 5], [6, 6]], [[7, 7], [8, 7]], [[2, 9], [3, 9]]], "platna": false}
-  ],
-  "partie": [
-    {
-      "nazev": "Potopení lodě délky 3",
-      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]]},
-      "zacina": 1,
-      "tahy": [
-        {"hrac": 1, "cislo": 24, "zasahy": [[6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 1, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 30, "zasahy": [[6, 5]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 3, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 36, "zasahy": [[6, 6]], "potopeno": 1, "naTahu": 2, "faze": "battle"}
-      ]
-    },
-    {
-      "nazev": "Neplatný výstřel tah nestojí",
-      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]]},
-      "zacina": 1,
-      "tahy": [
-        {"hrac": 1, "cislo": 13, "chyba": "not_in_table"},
-        {"hrac": 1, "cislo": 0, "chyba": "bad_number"},
-        {"hrac": 1, "cislo": 101, "chyba": "bad_number"},
-        {"hrac": 1, "cislo": 2.5, "chyba": "bad_number"},
-        {"hrac": 1, "cislo": "ahoj", "chyba": "bad_number"},
-        {"hrac": 1, "cislo": "", "chyba": "bad_number"},
-        {"hrac": 2, "cislo": 24, "chyba": "not_your_turn"},
-        {"hrac": 1, "cislo": 24, "zasahy": [[6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 1, "cislo": 30, "chyba": "not_your_turn"},
-        {"hrac": 2, "cislo": 24, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 24, "chyba": "repeated"},
-        {"hrac": 1, "cislo": 48, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"}
-      ]
-    },
-    {
-      "nazev": "Oba smí použít stejné číslo, super-bomby nemají limit",
-      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]]},
-      "zacina": 2,
-      "tahy": [
-        {"hrac": 2, "cislo": 24, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 24, "zasahy": [[6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 12, "zasahy": [[6, 2]], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 12, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 40, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 40, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 8, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 8, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 20, "zasahy": [[2, 10]], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 20, "zasahy": [], "potopeno": 0, "naTahu": 2, "faze": "battle"}
-      ]
-    },
-    {
-      "nazev": "Jedno číslo zasáhne dvě lodě",
-      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[4, 6], [4, 7], [4, 8]], [[6, 4], [7, 4]], [[9, 1], [10, 1]]]},
-      "zacina": 1,
-      "tahy": [{"hrac": 1, "cislo": 24, "zasahy": [[4, 6], [6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"}]
-    },
-    {
-      "nazev": "Celá partie až do výhry",
-      "lode": {"1": [[[2, 8], [2, 9], [2, 10]], [[6, 2], [7, 2]], [[9, 5], [9, 6]]], "2": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]]},
-      "zacina": 1,
-      "tahy": [
-        {"hrac": 1, "cislo": 24, "zasahy": [[6, 4]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 1, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 30, "zasahy": [[6, 5]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 2, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 36, "zasahy": [[6, 6]], "potopeno": 1, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 3, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 18, "zasahy": [[2, 9]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 4, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 27, "zasahy": [[3, 9]], "potopeno": 1, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 5, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 63, "zasahy": [[9, 7]], "potopeno": 0, "naTahu": 2, "faze": "battle"},
-        {"hrac": 2, "cislo": 6, "zasahy": [], "potopeno": 0, "naTahu": 1, "faze": "battle"},
-        {"hrac": 1, "cislo": 70, "zasahy": [[10, 7]], "potopeno": 1, "faze": "finished", "vitez": 1},
-        {"hrac": 2, "cislo": 7, "chyba": "wrong_phase"},
-        {"hrac": 1, "cislo": 7, "chyba": "wrong_phase"}
-      ]
-    }
-  ],
-  "pocitac": [
-    {
-      "nazev": "Po zásahu střílí jen vedle",
-      "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]],
-      "vystrely": [24],
-      "smiVolit": [18, 20, 28, 30]
-    },
-    {
-      "nazev": "Dva zásahy v řadě: jen konce",
-      "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]],
-      "vystrely": [24, 30],
-      "smiVolit": [18, 36]
-    },
-    {
-      "nazev": "Kolem potopené lodě nestřílí",
-      "lode": [[[6, 4], [6, 5], [6, 6]], [[2, 9], [3, 9]], [[9, 7], [10, 7]]],
-      "vystrely": [24, 30, 36],
-      "nesmiVolit": [24, 30, 36, 49]
-    }
-  ],
-  "mince": [
-    {"zasahu": 1, "vyhra": false, "stul": 1, "mince": 10},
-    {"zasahu": 1, "vyhra": false, "stul": 2, "mince": 20},
-    {"zasahu": 2, "vyhra": false, "stul": 3, "mince": 60},
-    {"zasahu": 1, "vyhra": true, "stul": 2, "mince": 120},
-    {"zasahu": 0, "vyhra": false, "stul": 3, "mince": 0}
-  ],
-  "objevy": [
-    {"cislo": 48, "zasahy": [], "predtim": [], "objevy": ["zrcadlo"]},
-    {"cislo": 49, "zasahy": [], "predtim": [], "objevy": ["ctverec"]},
-    {"cislo": 36, "zasahy": [], "predtim": [], "objevy": ["zrcadlo", "ctverec", "trojice"]},
-    {"cislo": 7, "zasahy": [], "predtim": [], "objevy": ["zrcadlo", "prouzek"]},
-    {"cislo": 30, "zasahy": [[6, 5]], "predtim": [[6, 4]], "objevy": ["zrcadlo", "soused"]},
-    {"cislo": 24, "zasahy": [[4, 6], [6, 4]], "predtim": [], "objevy": ["zrcadlo", "dvojity_zasah"]}
-  ],
-  "denniUkol": {
-    "dny": [
-      ["2026-12-29", 2],
-      ["2026-12-30", 5],
-      ["2026-12-31", 3],
-      ["2027-01-01", 4],
-      ["2027-01-02", 6],
-      ["2027-01-03", 9],
-      ["2027-01-04", 7],
-      ["2027-01-05", 8],
-      ["2027-01-06", 2]
-    ],
-    "pocitaSe": [
-      {"cislo": 14, "rada": 7, "ano": true},
-      {"cislo": 70, "rada": 7, "ano": true},
-      {"cislo": 15, "rada": 7, "ano": false},
-      {"cislo": 90, "rada": 6, "ano": false}
-    ],
-    "odmena": [{"splnenychDnu": 1, "mince": 100}, {"splnenychDnu": 6, "mince": 100}, {"splnenychDnu": 7, "mince": 400}, {"splnenychDnu": 14, "mince": 400}]
-  },
-  "efekty": {
-    "popis": "Zvuky výstřelu [zvuk, čas]. mene = nastavení Méně efektů.",
-    "zvuky": [
-      {"cislo": 24, "zasah": [[4, 6]], "potopeno": 0, "superBomba": true, "mene": false,
-       "ocekavano": [["launch_big", 0], ["fanfare", 1.0], ["splash_big", 1.0], ["boom_big", 1.2], ["splash_big", 1.4], ["splash_big", 1.6]]},
-      {"cislo": 28, "zasah": [[4, 7]], "potopeno": 1, "superBomba": false, "mene": false,
-       "ocekavano": [["launch", 0], ["boom", 1.0], ["splash", 1.4], ["sink", 1.4]]},
-      {"cislo": 24, "zasah": [[4, 6]], "potopeno": 0, "superBomba": true, "mene": true,
-       "ocekavano": [["fanfare", 0], ["splash_big", 0], ["boom_big", 0], ["splash_big", 0], ["splash_big", 0]]},
-      {"cislo": 49, "zasah": [], "potopeno": 0, "superBomba": false, "mene": false,
-       "ocekavano": [["launch", 0], ["splash", 1.0]]}
-    ],
-    "najednouStejnych": [{"hraje": 0, "smi": true}, {"hraje": 1, "smi": true}, {"hraje": 2, "smi": false}]
-  },
-  "propadnuti": [
-    {"nazev": "Propadnutí tahu", "faze": "battle", "naTahu": 1, "hrac": 1, "chyba": "", "potom": 2},
-    {"nazev": "Hráč není na tahu", "faze": "battle", "naTahu": 2, "hrac": 1, "chyba": "not_your_turn", "potom": 2},
-    {"nazev": "Při rozmísťování", "faze": "placing", "naTahu": 1, "hrac": 1, "chyba": "wrong_phase", "potom": 1},
-    {"nazev": "Po konci", "faze": "finished", "naTahu": 1, "hrac": 1, "chyba": "wrong_phase", "potom": 1}
-  ],
-  "stul": {
-    "popis": "Pravidla u stolu (TableRules). odchod: faze, protiPocitaci -> vysledek. tah: sekundy -> stav. propadnuti: pocet -> dal.",
-    "odchod": [
-      {"faze": "placing", "protiPocitaci": true, "vysledek": "cancel"},
-      {"faze": "placing", "protiPocitaci": false, "vysledek": "cancel"},
-      {"faze": "battle", "protiPocitaci": true, "vysledek": "cancel"},
-      {"faze": "battle", "protiPocitaci": false, "vysledek": "bot"},
-      {"faze": "finished", "protiPocitaci": false, "vysledek": "keep"},
-      {"faze": "finished", "protiPocitaci": true, "vysledek": "keep"}
-    ],
-    "tah": [{"sekundy": 0, "stav": "ok"}, {"sekundy": 59, "stav": "ok"}, {"sekundy": 60, "stav": "warn"}, {"sekundy": 119, "stav": "warn"}, {"sekundy": 120, "stav": "forfeit"}],
-    "propadnuti": [{"pocet": 1, "dal": "continue"}, {"pocet": 2, "dal": "continue"}, {"pocet": 3, "dal": "bot"}],
-    "start": [
-      {"nazev": "sedí jeden", "sedi": 1, "partie": false, "chteji": 0, "zacne": false},
-      {"nazev": "druhý si sedne", "sedi": 2, "partie": false, "chteji": 0, "zacne": true},
-      {"nazev": "po konci chce jen jeden", "sedi": 2, "partie": true, "chteji": 1, "zacne": false},
-      {"nazev": "po konci chtějí oba", "sedi": 2, "partie": true, "chteji": 2, "zacne": true},
-      {"nazev": "přisednutí k rozehrané partii", "sedi": 2, "partie": true, "chteji": 0, "zacne": false}
-    ]
-  },
-  "postup": {
-    "popis": "Postup hráče (Progress). stav: výchozí uložený stav, den: dnešní den v UTC. Za výstřely se kontroluje celkový zisk mincí a co přibylo.",
-    "vystrely": [
-      {"nazev": "Zásah 24 na středním stole", "stul": 2, "den": "2026-12-30", "vystrely": [{"cislo": 24, "zasahy": [[4, 6], [6, 4]]}], "mince": 40, "noveKarty": [24], "karty": [24]},
-      {"nazev": "Voda kartu nedá", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 49, "zasahy": []}], "mince": 0, "noveKarty": [], "karty": [], "noveObjevy": ["ctverec"]},
-      {"nazev": "Karta už je v albu", "stul": 1, "den": "2026-12-30", "stav": {"cards": [24]}, "vystrely": [{"cislo": 24, "zasahy": [[4, 6]]}], "mince": 10, "noveKarty": [], "karty": [24]},
-      {"nazev": "Nový objev", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 36, "zasahy": []}], "mince": 0, "noveObjevy": ["ctverec", "trojice", "zrcadlo"]},
-      {"nazev": "Objev podruhé", "stul": 1, "den": "2026-12-30", "stav": {"finds": ["zrcadlo"]}, "vystrely": [{"cislo": 48, "zasahy": []}], "mince": 0, "noveObjevy": []},
-      {"nazev": "Soused", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 24, "zasahy": [[6, 4]]}, {"cislo": 30, "zasahy": [[6, 5]]}], "mince": 20, "noveObjevy": ["soused", "zrcadlo"]},
-      {"nazev": "Denní úkol splněn", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 15, "zasahy": []}, {"cislo": 15, "zasahy": []}, {"cislo": 40, "zasahy": []}, {"cislo": 50, "zasahy": []}], "mince": 100, "denniPocet": 3, "denniHotovo": true, "splnenychDnu": 1},
-      {"nazev": "Číslo mimo řadu", "stul": 1, "den": "2026-12-30", "vystrely": [{"cislo": 15, "zasahy": []}, {"cislo": 40, "zasahy": []}, {"cislo": 21, "zasahy": []}], "mince": 0, "denniPocet": 2, "denniHotovo": false, "splnenychDnu": 0},
-      {"nazev": "Podruhé týž den", "stul": 1, "den": "2026-12-30", "stav": {"day": "2026-12-30", "dailyShots": [15, 40, 50], "dailyDone": true, "completedDays": 1}, "vystrely": [{"cislo": 5, "zasahy": []}, {"cislo": 10, "zasahy": []}, {"cislo": 20, "zasahy": []}], "mince": 0, "denniHotovo": true, "splnenychDnu": 1},
-      {"nazev": "Nový den", "stul": 1, "den": "2026-12-30", "stav": {"day": "2026-12-29", "dailyShots": [2, 4, 6], "dailyDone": true, "completedDays": 1}, "vystrely": [{"cislo": 15, "zasahy": []}], "mince": 0, "denniPocet": 1, "denniHotovo": false, "splnenychDnu": 1},
-      {"nazev": "Sedmý splněný den", "stul": 1, "den": "2026-12-30", "stav": {"completedDays": 6}, "vystrely": [{"cislo": 5, "zasahy": []}, {"cislo": 10, "zasahy": []}, {"cislo": 20, "zasahy": []}], "mince": 400, "splnenychDnu": 7}
-    ],
-    "vyhra": [
-      {"stul": 3, "mince": 150},
-      {"stul": 1, "mince": 50}
-    ],
-    "slouceni": [
-      {"nazev": "Výpadek načtení", "ulozeno": {"coins": 500, "cards": [49]}, "zmeny": {"coins": 40, "cards": [24]}, "mince": 540, "karty": [24, 49]},
-      {"nazev": "Denní úkol dokončený spojením", "ulozeno": {"day": "2026-12-30", "dailyShots": [15, 40], "completedDays": 2}, "zmeny": {"day": "2026-12-30", "dailyShots": [50]}, "mince": 100, "denniHotovo": true, "splnenychDnu": 3},
-      {"nazev": "Starší den změn nepřepíše uložený", "ulozeno": {"day": "2026-12-30", "dailyShots": [15]}, "zmeny": {"day": "2026-12-29", "dailyShots": [2, 4]}, "mince": 0, "denniPocet": 1},
-      {"nazev": "Nákup se spojí s uloženým", "ulozeno": {"coins": 900, "spent": 200, "colors": ["bonbony"]}, "zmeny": {"coins": 40, "spent": 600, "colors": ["koral"], "color": "koral"}, "mince": 940, "utraceno": 800, "barvy": ["bonbony", "koral"], "zvolena": "koral"},
-      {"nazev": "Bez volby zůstane uložená barva", "ulozeno": {"coins": 900, "spent": 600, "colors": ["koral"], "color": "koral"}, "zmeny": {"coins": 30}, "mince": 930, "utraceno": 600, "barvy": ["koral"], "zvolena": "koral"}
-    ],
-    "poskozene": [
-      {"nazev": "Nesmysl místo dat", "data": "xyz", "mince": 0, "karty": [], "objevy": []},
-      {"nazev": "Špatné hodnoty", "data": {"coins": -5, "cards": [24, 13, 24, "x", 2.5], "finds": ["zrcadlo", "hack"]}, "mince": 0, "karty": [24], "objevy": ["zrcadlo"]},
-      {"nazev": "Stav z doby před barvami", "data": {"coins": 900}, "mince": 900, "karty": [], "objevy": [], "utraceno": 0, "barvy": [], "zvolena": "modre"},
-      {"nazev": "Podvržené barvy", "data": {"coins": 100, "spent": -50, "colors": ["zlato", "perlet", "perlet", 7, "modre"], "color": "zlato"}, "mince": 100, "karty": [], "objevy": [], "utraceno": 0, "barvy": ["perlet"], "zvolena": "modre"},
-      {"nazev": "Zvolená nekoupená barva", "data": {"coins": 100, "colors": [], "color": "koral"}, "mince": 100, "karty": [], "objevy": [], "utraceno": 0, "barvy": [], "zvolena": "modre"}
-    ],
-    "barvy": [
-      {"nazev": "Nákup Bonbonů", "stav": {"coins": 250}, "akce": [["buy", "bonbony", "ok"]], "kUtraceni": 50, "ziskano": 250, "barvy": ["modre", "bonbony"], "zvolena": "bonbony"},
-      {"nazev": "Málo mincí", "stav": {"coins": 150}, "akce": [["buy", "bonbony", "too_poor"]], "kUtraceni": 150, "ziskano": 150, "barvy": ["modre"], "zvolena": "modre"},
-      {"nazev": "Podruhé", "stav": {"coins": 700, "spent": 200, "colors": ["bonbony"]}, "akce": [["buy", "bonbony", "owned"]], "kUtraceni": 500, "ziskano": 700, "barvy": ["modre", "bonbony"], "zvolena": "modre"},
-      {"nazev": "Neznámá barva", "stav": {"coins": 5000}, "akce": [["buy", "zlato", "unknown"], ["buy", 5, "unknown"], ["choose", "zlato", "unknown"]], "kUtraceni": 5000, "ziskano": 5000, "barvy": ["modre"], "zvolena": "modre"},
-      {"nazev": "Volba nekoupené", "stav": {"coins": 5000}, "akce": [["choose", "perlet", "not_owned"]], "kUtraceni": 5000, "ziskano": 5000, "barvy": ["modre"], "zvolena": "modre"},
-      {"nazev": "Zpět k modré", "stav": {"coins": 250}, "akce": [["buy", "bonbony", "ok"], ["choose", "modre", "ok"]], "kUtraceni": 50, "ziskano": 250, "barvy": ["modre", "bonbony"], "zvolena": "modre"},
-      {"nazev": "Korálový útes", "stav": {"coins": 700}, "akce": [["buy", "koral", "ok"]], "kUtraceni": 100, "ziskano": 700, "barvy": ["modre", "koral"], "zvolena": "koral"},
-      {"nazev": "Chybí 50 na Perleť", "stav": {"coins": 1450}, "akce": [["buy", "perlet", "too_poor"]], "kUtraceni": 1450, "ziskano": 1450, "barvy": ["modre"], "zvolena": "modre"}
-    ]
-  },
-  "cedulka": {
-    "popis": "Cedulka a mola u stolu (TableSign). sedi: kdo sedí na Seat1 a Seat2, faze: none, placing, battle, finished, polozeno: délky položených lodí stran 1 a 2, mola: lodě na molu u Seat1 a Seat2, boti: za kterou stranu hraje počítač, jmena: jména jeho postav, postava: kde postava počítače opravdu sedí.",
-    "stavy": [
-      {"nazev": "Nikdo nesedí", "sedi": [false, false], "faze": "none", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Volno", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
-      {"nazev": "Jeden sedí a nehraje", "sedi": [true, false], "faze": "none", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Čeká hráč. Přisedni si!", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
-      {"nazev": "Jeden hraje s počítačem", "sedi": [true, false], "faze": "placing", "pocitac": true, "polozeno": [[], [3, 2, 2]], "boti": [false, true], "jmena": ["", "Kapitán Kosatka"], "text": "Hraje s počítačem", "mola": [[3, 2, 2], []], "postava": ["", "Kapitán Kosatka"]},
-      {"nazev": "Dva hráči", "sedi": [true, true], "faze": "placing", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Hraje se", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
-      {"nazev": "Položená loď délky 3", "sedi": [true, true], "faze": "placing", "pocitac": false, "polozeno": [[3], []], "boti": [false, false], "jmena": ["", ""], "text": "Hraje se", "mola": [[2, 2], [3, 2, 2]], "postava": ["", ""]},
-      {"nazev": "Náhodně", "sedi": [true, true], "faze": "placing", "pocitac": false, "polozeno": [[2, 3, 2], []], "boti": [false, false], "jmena": ["", ""], "text": "Hraje se", "mola": [[], [3, 2, 2]], "postava": ["", ""]},
-      {"nazev": "Souboj", "sedi": [true, true], "faze": "battle", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Hraje se", "mola": [[], []], "postava": ["", ""]},
-      {"nazev": "Souboj s počítačem", "sedi": [false, true], "faze": "battle", "pocitac": true, "polozeno": [[], []], "boti": [true, false], "jmena": ["Lodivod Krab", ""], "text": "Hraje s počítačem", "mola": [[], []], "postava": ["Lodivod Krab", ""]},
-      {"nazev": "Odchod v souboji dvou hráčů", "sedi": [true, false], "faze": "battle", "pocitac": true, "polozeno": [[], []], "boti": [false, true], "jmena": ["", "Námořnice Medúza"], "text": "Hraje s počítačem", "mola": [[], []], "postava": ["", "Námořnice Medúza"]},
-      {"nazev": "Za hráče hraje počítač a hráč sedí", "sedi": [true, true], "faze": "battle", "pocitac": true, "polozeno": [[], []], "boti": [true, false], "jmena": ["Kapitánka Velryba", ""], "text": "Hraje se", "mola": [[], []], "postava": ["", ""]},
-      {"nazev": "Konec partie, jeden zůstal", "sedi": [true, false], "faze": "finished", "pocitac": true, "polozeno": [[], []], "boti": [false, true], "jmena": ["", "Plavčík Tuleň"], "text": "Čeká hráč. Přisedni si!", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
-      {"nazev": "Konec partie, oba odešli", "sedi": [false, false], "faze": "finished", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Volno", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]}
-    ]
-  },
-  "mojeMore": {
-    "popis": "Prohlížení vlastního moře na vlastním tahu (MatchMessages). naTahu: hráč je na tahu, nahrazen: za hráče hraje počítač, varovani: upozornění na limit tahu, leti: kdo má ve vzduchu střelu, lehky: lehký stůl, prohlizi: hráč klepl na Moje moře, sekund: jak dlouho prohlíží (bez údaje 0). Výsledek: tlacitka, info (null = beze změny), prohlizi = zda prohlížení platí.",
-    "stavy": [
-      {"nazev": "Na tahu", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": false, "tlacitka": ["Moje moře", "Vystřelit"], "info": null, "vysledek": false},
-      {"nazev": "Na tahu u lehkého stolu", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": true, "prohlizi": false, "tlacitka": ["Moje moře", "Vyber políčko. (neaktivní)"], "info": null, "vysledek": false},
-      {"nazev": "Prohlížení", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Zpět na střelbu"], "info": "Tvoje lodě. Střílet můžeš po návratu.", "vysledek": true},
-      {"nazev": "Prohlížení u lehkého stolu", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": true, "prohlizi": true, "tlacitka": ["Zpět na střelbu"], "info": "Tvoje lodě. Střílet můžeš po návratu.", "vysledek": true},
-      {"nazev": "Prohlížení 9,9 s", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "sekund": 9.9, "tlacitka": ["Zpět na střelbu"], "info": "Tvoje lodě. Střílet můžeš po návratu.", "vysledek": true},
-      {"nazev": "Prohlížení 10 s", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "sekund": 10, "tlacitka": ["Moje moře", "Vystřelit"], "info": null, "vysledek": false},
-      {"nazev": "Upozornění na tah při prohlížení", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": true, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Zpět na střelbu"], "info": "Jsi na tahu. Vyber políčko a vystřel.\nTvoje lodě. Střílet můžeš po návratu.", "vysledek": true},
-      {"nazev": "Tah soupeře", "faze": "battle", "naTahu": false, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Vystřelit (neaktivní)"], "info": null, "vysledek": false},
-      {"nazev": "Letí vlastní střela", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": "you", "lehky": false, "prohlizi": true, "tlacitka": ["Vystřelit (neaktivní)"], "info": null, "vysledek": false},
-      {"nazev": "Za hráče hraje počítač", "faze": "battle", "naTahu": true, "nahrazen": true, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Vystřelit (neaktivní)"], "info": null, "vysledek": false},
-      {"nazev": "Konec partie", "faze": "finished", "naTahu": false, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Hrát znovu"], "info": null, "vysledek": false}
-    ]
-  },
-  "odznaky": {
-    "popis": "Odznaky nových objevů na konci partie (FindBadges.list): objevy v partii -> odznaky v pořadí alba.",
-    "konec": [
-      {"nazev": "Bez objevu", "objevy": [], "odznaky": []},
-      {"nazev": "Čtverec", "objevy": ["ctverec"], "odznaky": ["ctverec"]},
-      {"nazev": "Pořadí jako v albu", "objevy": ["soused", "zrcadlo"], "odznaky": ["zrcadlo", "soused"]},
-      {"nazev": "Opakování a neznámé id", "objevy": ["trojice", "trojice", "neznamy"], "odznaky": ["trojice"]},
-      {"nazev": "Všech šest", "objevy": ["dvojity_zasah", "soused", "prouzek", "trojice", "ctverec", "zrcadlo"], "odznaky": ["zrcadlo", "ctverec", "trojice", "prouzek", "soused", "dvojity_zasah"]}
-    ]
-  },
-  "zprava": {
-    "popis": "Zpráva po výstřelu (Texts.shot a MatchMessages). behemLetu: info během efektu výstřelu (leti: you | foe) se zprávou z dřívějška. vystrely: kdo (ty, pocitac, souper), cislo, zasahy, potopeno, naTahu: po výstřelu soupeře je hráč na tahu -> text. Nikdy dvě rovnítka.",
-    "vystrely": [
-      {"kdo": "pocitac", "cislo": 40, "zasahy": 0, "potopeno": 0, "naTahu": true, "text": "Počítač vystřelil číslo 40. Jen voda. Jsi na tahu!"},
-      {"kdo": "souper", "cislo": 12, "zasahy": 1, "potopeno": 0, "naTahu": true, "text": "Soupeř vystřelil číslo 12. 1 zásah! Jsi na tahu!"},
-      {"kdo": "ty", "cislo": 24, "zasahy": 1, "potopeno": 0, "naTahu": false, "text": "Vystřelil jsi číslo 24. 1 zásah!"},
-      {"kdo": "ty", "cislo": 24, "zasahy": 2, "potopeno": 0, "naTahu": false, "text": "Vystřelil jsi číslo 24. 2 zásahy!"},
-      {"kdo": "ty", "cislo": 30, "zasahy": 1, "potopeno": 1, "naTahu": false, "text": "Vystřelil jsi číslo 30. 1 zásah! Loď je potopená!"},
-      {"kdo": "pocitac", "cislo": 49, "zasahy": 1, "potopeno": 1, "naTahu": true, "text": "Počítač vystřelil číslo 49. 1 zásah! Potopil ti loď! Jsi na tahu!"},
-      {"kdo": "souper", "cislo": 12, "zasahy": 0, "potopeno": 0, "naTahu": true, "text": "Soupeř vystřelil číslo 12. Jen voda. Jsi na tahu!"}
-    ],
-    "behemLetu": [
-      {"nazev": "Vlastní střela letí", "soupere": "computer", "leti": "you", "cislo": 24, "zprava": null, "lehky": false, "info": "Vystřelil jsi číslo 24."},
-      {"nazev": "Vlastní střela, stará zpráva zmizí", "soupere": "computer", "leti": "you", "cislo": 24, "zprava": null, "lehky": true, "info": "Vystřelil jsi číslo 24."},
-      {"nazev": "Střela počítače pod výsledkem hráče", "soupere": "computer", "leti": "foe", "cislo": 40, "zprava": "Vystřelil jsi číslo 24. 1 zásah!", "lehky": false, "info": "Vystřelil jsi číslo 24. 1 zásah!\nPočítač vystřelil číslo 40."},
-      {"nazev": "Střela soupeře na lehkém stole", "soupere": "player", "leti": "foe", "cislo": 12, "zprava": "Vystřelil jsi číslo 30. Jen voda.", "lehky": true, "info": "Vystřelil jsi číslo 30. Jen voda.\nSoupeř vystřelil číslo 12."},
-      {"nazev": "Střela počítače bez předchozí zprávy", "soupere": "computer", "leti": "foe", "cislo": 7, "zprava": null, "lehky": false, "info": "Počítač vystřelil číslo 7."}
-    ]
-  },
-  "nastaveni": {
-    "popis": "Nastavení hráče (Progress.settings, SettingsSync). Bez zvuku, ten řídí nabídka Robloxu. effects: all | fewer, view: grid | table. overeni: co poslal klient -> čisté nastavení nebo null (zahodit). klepnuti: [čas, volba, hodnota] -> odeslano: [čas, nastavení] při odesílání nejvýš jednou za 0,5 s.",
-    "vychozi": {"effects": "all", "view": "grid"},
-    "overeni": [
-      {"nazev": "Platné", "data": {"effects": "fewer", "view": "table"}, "vysledek": {"effects": "fewer", "view": "table"}},
-      {"nazev": "Výchozí", "data": {"effects": "all", "view": "grid"}, "vysledek": {"effects": "all", "view": "grid"}},
-      {"nazev": "Chybí klíč", "data": {"effects": "fewer"}, "vysledek": null},
-      {"nazev": "Zvuk navíc", "data": {"effects": "fewer", "view": "grid", "sound": false}, "vysledek": null},
-      {"nazev": "Pole mince", "data": {"effects": "fewer", "view": "grid", "coins": 5000}, "vysledek": null},
-      {"nazev": "Neznámá hodnota", "data": {"effects": "hodně", "view": "grid"}, "vysledek": null},
-      {"nazev": "Špatný typ", "data": {"effects": true, "view": 1}, "vysledek": null},
-      {"nazev": "Text místo tabulky", "data": "fewer", "vysledek": null},
-      {"nazev": "Seznam místo tabulky", "data": ["fewer", "table"], "vysledek": null}
-    ],
-    "ulozene": [
-      {"nazev": "Postup z doby před nastavením", "data": {"coins": 900, "cards": [24]}, "nastaveni": {"effects": "all", "view": "grid"}, "mince": 900},
-      {"nazev": "Uložené nastavení", "data": {"settings": {"effects": "fewer", "view": "table"}}, "nastaveni": {"effects": "fewer", "view": "table"}, "mince": 0},
-      {"nazev": "Poškozené nastavení", "data": {"coins": 50, "settings": {"effects": "x", "view": "table"}}, "nastaveni": {"effects": "all", "view": "grid"}, "mince": 50}
-    ],
-    "slouceni": [
-      {"nazev": "Změna vyhraje nad uloženým", "ulozeno": {"settings": {"effects": "all", "view": "table"}}, "zmeny": {"settings": {"effects": "fewer", "view": "grid"}}, "nastaveni": {"effects": "fewer", "view": "grid"}},
-      {"nazev": "Bez změny zůstane uložené", "ulozeno": {"coins": 10, "settings": {"effects": "fewer", "view": "table"}}, "zmeny": {"coins": 5}, "nastaveni": {"effects": "fewer", "view": "table"}}
-    ],
-    "klepnuti": [
-      {"nazev": "Jedno klepnutí", "klepnuti": [[0, "effects", "fewer"]], "odeslano": [[0, {"effects": "fewer", "view": "grid"}]]},
-      {"nazev": "Rychlé přepínání", "klepnuti": [[0, "effects", "fewer"], [0.1, "effects", "all"], [0.3, "effects", "fewer"]], "odeslano": [[0, {"effects": "fewer", "view": "grid"}], [0.5, {"effects": "fewer", "view": "grid"}]]},
-      {"nazev": "Dvě volby za sebou", "klepnuti": [[0, "effects", "fewer"], [0.2, "view", "table"]], "odeslano": [[0, {"effects": "fewer", "view": "grid"}], [0.5, {"effects": "fewer", "view": "table"}]]},
-      {"nazev": "Pomalé klepání", "klepnuti": [[0, "view", "table"], [2, "view", "grid"]], "odeslano": [[0, {"effects": "all", "view": "table"}], [2, {"effects": "all", "view": "grid"}]]}
-    ]
-  }
+	"popis": "Testovací scénáře pro Násobilkové lodě. Políčko je [řádek, sloupec], hráči jsou 1 a 2, stoly 1 = lehký, 2 = střední, 3 = těžký.",
+	"cisla": [
+		{
+			"cislo": 1,
+			"policka": [
+				[
+					1,
+					1
+				]
+			],
+			"vzacnost": "legendarni",
+			"superBomba": false
+		},
+		{
+			"cislo": 7,
+			"policka": [
+				[
+					1,
+					7
+				],
+				[
+					7,
+					1
+				]
+			],
+			"vzacnost": "epicka",
+			"superBomba": false
+		},
+		{
+			"cislo": 24,
+			"policka": [
+				[
+					3,
+					8
+				],
+				[
+					4,
+					6
+				],
+				[
+					6,
+					4
+				],
+				[
+					8,
+					3
+				]
+			],
+			"vzacnost": "bezna",
+			"superBomba": true
+		},
+		{
+			"cislo": 36,
+			"policka": [
+				[
+					4,
+					9
+				],
+				[
+					6,
+					6
+				],
+				[
+					9,
+					4
+				]
+			],
+			"vzacnost": "neobvykla",
+			"superBomba": true
+		},
+		{
+			"cislo": 48,
+			"policka": [
+				[
+					6,
+					8
+				],
+				[
+					8,
+					6
+				]
+			],
+			"vzacnost": "epicka",
+			"superBomba": false
+		},
+		{
+			"cislo": 49,
+			"policka": [
+				[
+					7,
+					7
+				]
+			],
+			"vzacnost": "legendarni",
+			"superBomba": false
+		},
+		{
+			"cislo": 60,
+			"policka": [
+				[
+					6,
+					10
+				],
+				[
+					10,
+					6
+				]
+			],
+			"vzacnost": "epicka",
+			"superBomba": false
+		},
+		{
+			"cislo": 100,
+			"policka": [
+				[
+					10,
+					10
+				]
+			],
+			"vzacnost": "legendarni",
+			"superBomba": false
+		},
+		{
+			"cislo": 13,
+			"policka": []
+		},
+		{
+			"cislo": 22,
+			"policka": []
+		},
+		{
+			"cislo": 96,
+			"policka": []
+		}
+	],
+	"souhrn": {
+		"cisel": 42,
+		"superBomb": 13,
+		"bezna": 9,
+		"neobvykla": 4,
+		"epicka": 23,
+		"legendarni": 6
+	},
+	"vysvetleni": [
+		{
+			"cislo": 13,
+			"text": "Číslo 13 v násobilce 10 × 10 neexistuje! Je to prvočíslo, jde složit jen jako 1 × 13."
+		},
+		{
+			"cislo": 22,
+			"text": "Číslo 22 v násobilce 10 × 10 neexistuje! Třeba 2 × 11 by šlo, ale 11 už je mimo tabulku."
+		}
+	],
+	"nahled": [
+		{
+			"nazev": "Náhled u kraje se posune dovnitř",
+			"lode": [],
+			"policko": [
+				5,
+				9
+			],
+			"svisle": false,
+			"lod": [
+				[
+					5,
+					8
+				],
+				[
+					5,
+					9
+				],
+				[
+					5,
+					10
+				]
+			],
+			"smi": true
+		},
+		{
+			"nazev": "Náhled nastojato",
+			"lode": [],
+			"policko": [
+				2,
+				4
+			],
+			"svisle": true,
+			"lod": [
+				[
+					2,
+					4
+				],
+				[
+					3,
+					4
+				],
+				[
+					4,
+					4
+				]
+			],
+			"smi": true
+		},
+		{
+			"nazev": "Náhled na zakázaném místě je červený",
+			"lode": [
+				[
+					[
+						1,
+						1
+					],
+					[
+						1,
+						2
+					],
+					[
+						1,
+						3
+					]
+				],
+				[
+					[
+						5,
+						5
+					],
+					[
+						5,
+						6
+					]
+				]
+			],
+			"policko": [
+				6,
+				7
+			],
+			"svisle": false,
+			"lod": [
+				[
+					6,
+					7
+				],
+				[
+					6,
+					8
+				]
+			],
+			"smi": false
+		},
+		{
+			"nazev": "Nad položenou lodí náhled není",
+			"lode": [
+				[
+					[
+						5,
+						8
+					],
+					[
+						5,
+						9
+					],
+					[
+						5,
+						10
+					]
+				]
+			],
+			"policko": [
+				5,
+				9
+			],
+			"svisle": false,
+			"lod": null,
+			"smi": null
+		},
+		{
+			"nazev": "Všechny lodě leží, náhled není",
+			"lode": [
+				[
+					[
+						1,
+						1
+					],
+					[
+						1,
+						2
+					],
+					[
+						1,
+						3
+					]
+				],
+				[
+					[
+						3,
+						1
+					],
+					[
+						3,
+						2
+					]
+				],
+				[
+					[
+						5,
+						1
+					],
+					[
+						5,
+						2
+					]
+				]
+			],
+			"policko": [
+				9,
+				9
+			],
+			"svisle": false,
+			"lod": null,
+			"smi": null
+		}
+	],
+	"umisteni": [
+		{
+			"nazev": "Vodorovně doprostřed",
+			"policko": [
+				5,
+				4
+			],
+			"delka": 3,
+			"svisle": false,
+			"lod": [
+				[
+					5,
+					4
+				],
+				[
+					5,
+					5
+				],
+				[
+					5,
+					6
+				]
+			]
+		},
+		{
+			"nazev": "U pravého kraje se posune dovnitř",
+			"policko": [
+				5,
+				10
+			],
+			"delka": 3,
+			"svisle": false,
+			"lod": [
+				[
+					5,
+					8
+				],
+				[
+					5,
+					9
+				],
+				[
+					5,
+					10
+				]
+			]
+		},
+		{
+			"nazev": "U dolního kraje se posune nahoru",
+			"policko": [
+				10,
+				2
+			],
+			"delka": 2,
+			"svisle": true,
+			"lod": [
+				[
+					9,
+					2
+				],
+				[
+					10,
+					2
+				]
+			]
+		}
+	],
+	"dotyk": [
+		{
+			"nazev": "Vedle sebe",
+			"lode": [
+				[
+					[
+						5,
+						5
+					],
+					[
+						5,
+						6
+					]
+				]
+			],
+			"nova": [
+				[
+					6,
+					5
+				],
+				[
+					6,
+					6
+				]
+			],
+			"smi": false
+		},
+		{
+			"nazev": "Dotyk rohem",
+			"lode": [
+				[
+					[
+						5,
+						5
+					],
+					[
+						5,
+						6
+					]
+				]
+			],
+			"nova": [
+				[
+					6,
+					7
+				],
+				[
+					7,
+					7
+				]
+			],
+			"smi": false
+		},
+		{
+			"nazev": "Překryv",
+			"lode": [
+				[
+					[
+						5,
+						5
+					],
+					[
+						5,
+						6
+					]
+				]
+			],
+			"nova": [
+				[
+					5,
+					6
+				],
+				[
+					6,
+					6
+				]
+			],
+			"smi": false
+		},
+		{
+			"nazev": "O políčko dál",
+			"lode": [
+				[
+					[
+						5,
+						5
+					],
+					[
+						5,
+						6
+					]
+				]
+			],
+			"nova": [
+				[
+					7,
+					5
+				],
+				[
+					7,
+					6
+				]
+			],
+			"smi": true
+		}
+	],
+	"flotila": [
+		{
+			"nazev": "Správné rozmístění",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						6
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				],
+				[
+					[
+						9,
+						7
+					],
+					[
+						10,
+						7
+					]
+				]
+			],
+			"platna": true
+		},
+		{
+			"nazev": "Chybí loď",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						6
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				]
+			],
+			"platna": false
+		},
+		{
+			"nazev": "Špatné délky",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						6
+					]
+				],
+				[
+					[
+						1,
+						1
+					],
+					[
+						1,
+						2
+					],
+					[
+						1,
+						3
+					]
+				],
+				[
+					[
+						9,
+						7
+					],
+					[
+						10,
+						7
+					]
+				]
+			],
+			"platna": false
+		},
+		{
+			"nazev": "Loď není rovná",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						7,
+						5
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				],
+				[
+					[
+						9,
+						7
+					],
+					[
+						10,
+						7
+					]
+				]
+			],
+			"platna": false
+		},
+		{
+			"nazev": "Loď s mezerou",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						7
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				],
+				[
+					[
+						9,
+						2
+					],
+					[
+						10,
+						2
+					]
+				]
+			],
+			"platna": false
+		},
+		{
+			"nazev": "Mimo mřížku",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						6
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				],
+				[
+					[
+						10,
+						1
+					],
+					[
+						11,
+						1
+					]
+				]
+			],
+			"platna": false
+		},
+		{
+			"nazev": "Lodě se dotýkají",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						6
+					]
+				],
+				[
+					[
+						7,
+						7
+					],
+					[
+						8,
+						7
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				]
+			],
+			"platna": false
+		}
+	],
+	"partie": [
+		{
+			"nazev": "Potopení lodě délky 3",
+			"lode": {
+				"1": [
+					[
+						[
+							2,
+							8
+						],
+						[
+							2,
+							9
+						],
+						[
+							2,
+							10
+						]
+					],
+					[
+						[
+							6,
+							2
+						],
+						[
+							7,
+							2
+						]
+					],
+					[
+						[
+							9,
+							5
+						],
+						[
+							9,
+							6
+						]
+					]
+				],
+				"2": [
+					[
+						[
+							6,
+							4
+						],
+						[
+							6,
+							5
+						],
+						[
+							6,
+							6
+						]
+					],
+					[
+						[
+							2,
+							9
+						],
+						[
+							3,
+							9
+						]
+					],
+					[
+						[
+							9,
+							7
+						],
+						[
+							10,
+							7
+						]
+					]
+				]
+			},
+			"zacina": 1,
+			"tahy": [
+				{
+					"hrac": 1,
+					"cislo": 24,
+					"zasahy": [
+						[
+							6,
+							4
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 1,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 30,
+					"zasahy": [
+						[
+							6,
+							5
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 3,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 36,
+					"zasahy": [
+						[
+							6,
+							6
+						]
+					],
+					"potopeno": 1,
+					"naTahu": 2,
+					"faze": "battle"
+				}
+			]
+		},
+		{
+			"nazev": "Neplatný výstřel tah nestojí",
+			"lode": {
+				"1": [
+					[
+						[
+							2,
+							8
+						],
+						[
+							2,
+							9
+						],
+						[
+							2,
+							10
+						]
+					],
+					[
+						[
+							6,
+							2
+						],
+						[
+							7,
+							2
+						]
+					],
+					[
+						[
+							9,
+							5
+						],
+						[
+							9,
+							6
+						]
+					]
+				],
+				"2": [
+					[
+						[
+							6,
+							4
+						],
+						[
+							6,
+							5
+						],
+						[
+							6,
+							6
+						]
+					],
+					[
+						[
+							2,
+							9
+						],
+						[
+							3,
+							9
+						]
+					],
+					[
+						[
+							9,
+							7
+						],
+						[
+							10,
+							7
+						]
+					]
+				]
+			},
+			"zacina": 1,
+			"tahy": [
+				{
+					"hrac": 1,
+					"cislo": 13,
+					"chyba": "not_in_table"
+				},
+				{
+					"hrac": 1,
+					"cislo": 0,
+					"chyba": "bad_number"
+				},
+				{
+					"hrac": 1,
+					"cislo": 101,
+					"chyba": "bad_number"
+				},
+				{
+					"hrac": 1,
+					"cislo": 2.5,
+					"chyba": "bad_number"
+				},
+				{
+					"hrac": 1,
+					"cislo": "ahoj",
+					"chyba": "bad_number"
+				},
+				{
+					"hrac": 1,
+					"cislo": "",
+					"chyba": "bad_number"
+				},
+				{
+					"hrac": 2,
+					"cislo": 24,
+					"chyba": "not_your_turn"
+				},
+				{
+					"hrac": 1,
+					"cislo": 24,
+					"zasahy": [
+						[
+							6,
+							4
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 30,
+					"chyba": "not_your_turn"
+				},
+				{
+					"hrac": 2,
+					"cislo": 24,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 24,
+					"chyba": "repeated"
+				},
+				{
+					"hrac": 1,
+					"cislo": 48,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				}
+			]
+		},
+		{
+			"nazev": "Oba smí použít stejné číslo, super-bomby nemají limit",
+			"lode": {
+				"1": [
+					[
+						[
+							2,
+							8
+						],
+						[
+							2,
+							9
+						],
+						[
+							2,
+							10
+						]
+					],
+					[
+						[
+							6,
+							2
+						],
+						[
+							7,
+							2
+						]
+					],
+					[
+						[
+							9,
+							5
+						],
+						[
+							9,
+							6
+						]
+					]
+				],
+				"2": [
+					[
+						[
+							6,
+							4
+						],
+						[
+							6,
+							5
+						],
+						[
+							6,
+							6
+						]
+					],
+					[
+						[
+							2,
+							9
+						],
+						[
+							3,
+							9
+						]
+					],
+					[
+						[
+							9,
+							7
+						],
+						[
+							10,
+							7
+						]
+					]
+				]
+			},
+			"zacina": 2,
+			"tahy": [
+				{
+					"hrac": 2,
+					"cislo": 24,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 24,
+					"zasahy": [
+						[
+							6,
+							4
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 12,
+					"zasahy": [
+						[
+							6,
+							2
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 12,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 40,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 40,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 8,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 8,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 20,
+					"zasahy": [
+						[
+							2,
+							10
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 20,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				}
+			]
+		},
+		{
+			"nazev": "Jedno číslo zasáhne dvě lodě",
+			"lode": {
+				"1": [
+					[
+						[
+							2,
+							8
+						],
+						[
+							2,
+							9
+						],
+						[
+							2,
+							10
+						]
+					],
+					[
+						[
+							6,
+							2
+						],
+						[
+							7,
+							2
+						]
+					],
+					[
+						[
+							9,
+							5
+						],
+						[
+							9,
+							6
+						]
+					]
+				],
+				"2": [
+					[
+						[
+							4,
+							6
+						],
+						[
+							4,
+							7
+						],
+						[
+							4,
+							8
+						]
+					],
+					[
+						[
+							6,
+							4
+						],
+						[
+							7,
+							4
+						]
+					],
+					[
+						[
+							9,
+							1
+						],
+						[
+							10,
+							1
+						]
+					]
+				]
+			},
+			"zacina": 1,
+			"tahy": [
+				{
+					"hrac": 1,
+					"cislo": 24,
+					"zasahy": [
+						[
+							4,
+							6
+						],
+						[
+							6,
+							4
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				}
+			]
+		},
+		{
+			"nazev": "Celá partie až do výhry",
+			"lode": {
+				"1": [
+					[
+						[
+							2,
+							8
+						],
+						[
+							2,
+							9
+						],
+						[
+							2,
+							10
+						]
+					],
+					[
+						[
+							6,
+							2
+						],
+						[
+							7,
+							2
+						]
+					],
+					[
+						[
+							9,
+							5
+						],
+						[
+							9,
+							6
+						]
+					]
+				],
+				"2": [
+					[
+						[
+							6,
+							4
+						],
+						[
+							6,
+							5
+						],
+						[
+							6,
+							6
+						]
+					],
+					[
+						[
+							2,
+							9
+						],
+						[
+							3,
+							9
+						]
+					],
+					[
+						[
+							9,
+							7
+						],
+						[
+							10,
+							7
+						]
+					]
+				]
+			},
+			"zacina": 1,
+			"tahy": [
+				{
+					"hrac": 1,
+					"cislo": 24,
+					"zasahy": [
+						[
+							6,
+							4
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 1,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 30,
+					"zasahy": [
+						[
+							6,
+							5
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 2,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 36,
+					"zasahy": [
+						[
+							6,
+							6
+						]
+					],
+					"potopeno": 1,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 3,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 18,
+					"zasahy": [
+						[
+							2,
+							9
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 4,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 27,
+					"zasahy": [
+						[
+							3,
+							9
+						]
+					],
+					"potopeno": 1,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 5,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 63,
+					"zasahy": [
+						[
+							9,
+							7
+						]
+					],
+					"potopeno": 0,
+					"naTahu": 2,
+					"faze": "battle"
+				},
+				{
+					"hrac": 2,
+					"cislo": 6,
+					"zasahy": [],
+					"potopeno": 0,
+					"naTahu": 1,
+					"faze": "battle"
+				},
+				{
+					"hrac": 1,
+					"cislo": 70,
+					"zasahy": [
+						[
+							10,
+							7
+						]
+					],
+					"potopeno": 1,
+					"faze": "finished",
+					"vitez": 1
+				},
+				{
+					"hrac": 2,
+					"cislo": 7,
+					"chyba": "wrong_phase"
+				},
+				{
+					"hrac": 1,
+					"cislo": 7,
+					"chyba": "wrong_phase"
+				}
+			]
+		}
+	],
+	"pocitac": [
+		{
+			"nazev": "Po zásahu střílí jen vedle",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						6
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				],
+				[
+					[
+						9,
+						7
+					],
+					[
+						10,
+						7
+					]
+				]
+			],
+			"vystrely": [
+				24
+			],
+			"smiVolit": [
+				18,
+				20,
+				28,
+				30
+			]
+		},
+		{
+			"nazev": "Dva zásahy v řadě: jen konce",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						6
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				],
+				[
+					[
+						9,
+						7
+					],
+					[
+						10,
+						7
+					]
+				]
+			],
+			"vystrely": [
+				24,
+				30
+			],
+			"smiVolit": [
+				18,
+				36
+			]
+		},
+		{
+			"nazev": "Kolem potopené lodě nestřílí",
+			"lode": [
+				[
+					[
+						6,
+						4
+					],
+					[
+						6,
+						5
+					],
+					[
+						6,
+						6
+					]
+				],
+				[
+					[
+						2,
+						9
+					],
+					[
+						3,
+						9
+					]
+				],
+				[
+					[
+						9,
+						7
+					],
+					[
+						10,
+						7
+					]
+				]
+			],
+			"vystrely": [
+				24,
+				30,
+				36
+			],
+			"nesmiVolit": [
+				24,
+				30,
+				36,
+				49
+			]
+		}
+	],
+	"mince": [
+		{
+			"zasahu": 1,
+			"vyhra": false,
+			"stul": 1,
+			"mince": 10
+		},
+		{
+			"zasahu": 1,
+			"vyhra": false,
+			"stul": 2,
+			"mince": 20
+		},
+		{
+			"zasahu": 2,
+			"vyhra": false,
+			"stul": 3,
+			"mince": 60
+		},
+		{
+			"zasahu": 1,
+			"vyhra": true,
+			"stul": 2,
+			"mince": 120
+		},
+		{
+			"zasahu": 0,
+			"vyhra": false,
+			"stul": 3,
+			"mince": 0
+		}
+	],
+	"objevy": [
+		{
+			"cislo": 48,
+			"zasahy": [],
+			"predtim": [],
+			"objevy": [
+				"zrcadlo"
+			]
+		},
+		{
+			"cislo": 49,
+			"zasahy": [],
+			"predtim": [],
+			"objevy": [
+				"ctverec"
+			]
+		},
+		{
+			"cislo": 36,
+			"zasahy": [],
+			"predtim": [],
+			"objevy": [
+				"zrcadlo",
+				"ctverec",
+				"trojice"
+			]
+		},
+		{
+			"cislo": 7,
+			"zasahy": [],
+			"predtim": [],
+			"objevy": [
+				"zrcadlo",
+				"prouzek"
+			]
+		},
+		{
+			"cislo": 30,
+			"zasahy": [
+				[
+					6,
+					5
+				]
+			],
+			"predtim": [
+				[
+					6,
+					4
+				]
+			],
+			"objevy": [
+				"zrcadlo",
+				"soused"
+			]
+		},
+		{
+			"cislo": 24,
+			"zasahy": [
+				[
+					4,
+					6
+				],
+				[
+					6,
+					4
+				]
+			],
+			"predtim": [],
+			"objevy": [
+				"zrcadlo",
+				"dvojity_zasah"
+			]
+		}
+	],
+	"denniUkol": {
+		"dny": [
+			[
+				"2026-12-29",
+				2
+			],
+			[
+				"2026-12-30",
+				5
+			],
+			[
+				"2026-12-31",
+				3
+			],
+			[
+				"2027-01-01",
+				4
+			],
+			[
+				"2027-01-02",
+				6
+			],
+			[
+				"2027-01-03",
+				9
+			],
+			[
+				"2027-01-04",
+				7
+			],
+			[
+				"2027-01-05",
+				8
+			],
+			[
+				"2027-01-06",
+				2
+			]
+		],
+		"pocitaSe": [
+			{
+				"cislo": 14,
+				"rada": 7,
+				"ano": true
+			},
+			{
+				"cislo": 70,
+				"rada": 7,
+				"ano": true
+			},
+			{
+				"cislo": 15,
+				"rada": 7,
+				"ano": false
+			},
+			{
+				"cislo": 90,
+				"rada": 6,
+				"ano": false
+			}
+		],
+		"odmena": [
+			{
+				"splnenychDnu": 1,
+				"mince": 100
+			},
+			{
+				"splnenychDnu": 6,
+				"mince": 100
+			},
+			{
+				"splnenychDnu": 7,
+				"mince": 400
+			},
+			{
+				"splnenychDnu": 14,
+				"mince": 400
+			}
+		]
+	},
+	"efekty": {
+		"popis": "Zvuky výstřelu [zvuk, čas]. mene = nastavení Méně efektů.",
+		"zvuky": [
+			{
+				"cislo": 24,
+				"zasah": [
+					[
+						4,
+						6
+					]
+				],
+				"potopeno": 0,
+				"superBomba": true,
+				"mene": false,
+				"ocekavano": [
+					[
+						"launch_big",
+						0
+					],
+					[
+						"fanfare",
+						1.0
+					],
+					[
+						"splash_big",
+						1.0
+					],
+					[
+						"boom_big",
+						1.2
+					],
+					[
+						"splash_big",
+						1.4
+					],
+					[
+						"splash_big",
+						1.6
+					]
+				]
+			},
+			{
+				"cislo": 28,
+				"zasah": [
+					[
+						4,
+						7
+					]
+				],
+				"potopeno": 1,
+				"superBomba": false,
+				"mene": false,
+				"ocekavano": [
+					[
+						"launch",
+						0
+					],
+					[
+						"boom",
+						1.0
+					],
+					[
+						"splash",
+						1.4
+					],
+					[
+						"sink",
+						1.4
+					]
+				]
+			},
+			{
+				"cislo": 24,
+				"zasah": [
+					[
+						4,
+						6
+					]
+				],
+				"potopeno": 0,
+				"superBomba": true,
+				"mene": true,
+				"ocekavano": [
+					[
+						"fanfare",
+						0
+					],
+					[
+						"splash_big",
+						0
+					],
+					[
+						"boom_big",
+						0
+					],
+					[
+						"splash_big",
+						0
+					],
+					[
+						"splash_big",
+						0
+					]
+				]
+			},
+			{
+				"cislo": 49,
+				"zasah": [],
+				"potopeno": 0,
+				"superBomba": false,
+				"mene": false,
+				"ocekavano": [
+					[
+						"launch",
+						0
+					],
+					[
+						"splash",
+						1.0
+					]
+				]
+			}
+		],
+		"najednouStejnych": [
+			{
+				"hraje": 0,
+				"smi": true
+			},
+			{
+				"hraje": 1,
+				"smi": true
+			},
+			{
+				"hraje": 2,
+				"smi": false
+			}
+		]
+	},
+	"propadnuti": [
+		{
+			"nazev": "Propadnutí tahu",
+			"faze": "battle",
+			"naTahu": 1,
+			"hrac": 1,
+			"chyba": "",
+			"potom": 2
+		},
+		{
+			"nazev": "Hráč není na tahu",
+			"faze": "battle",
+			"naTahu": 2,
+			"hrac": 1,
+			"chyba": "not_your_turn",
+			"potom": 2
+		},
+		{
+			"nazev": "Při rozmísťování",
+			"faze": "placing",
+			"naTahu": 1,
+			"hrac": 1,
+			"chyba": "wrong_phase",
+			"potom": 1
+		},
+		{
+			"nazev": "Po konci",
+			"faze": "finished",
+			"naTahu": 1,
+			"hrac": 1,
+			"chyba": "wrong_phase",
+			"potom": 1
+		}
+	],
+	"stul": {
+		"popis": "Pravidla u stolu (TableRules). odchod: faze, protiPocitaci -> vysledek. tah: sekundy -> stav. propadnuti: pocet -> dal.",
+		"odchod": [
+			{
+				"faze": "placing",
+				"protiPocitaci": true,
+				"vysledek": "cancel"
+			},
+			{
+				"faze": "placing",
+				"protiPocitaci": false,
+				"vysledek": "cancel"
+			},
+			{
+				"faze": "battle",
+				"protiPocitaci": true,
+				"vysledek": "cancel"
+			},
+			{
+				"faze": "battle",
+				"protiPocitaci": false,
+				"vysledek": "bot"
+			},
+			{
+				"faze": "finished",
+				"protiPocitaci": false,
+				"vysledek": "keep"
+			},
+			{
+				"faze": "finished",
+				"protiPocitaci": true,
+				"vysledek": "keep"
+			}
+		],
+		"tah": [
+			{
+				"sekundy": 0,
+				"stav": "ok"
+			},
+			{
+				"sekundy": 59,
+				"stav": "ok"
+			},
+			{
+				"sekundy": 60,
+				"stav": "warn"
+			},
+			{
+				"sekundy": 119,
+				"stav": "warn"
+			},
+			{
+				"sekundy": 120,
+				"stav": "forfeit"
+			}
+		],
+		"propadnuti": [
+			{
+				"pocet": 1,
+				"dal": "continue"
+			},
+			{
+				"pocet": 2,
+				"dal": "continue"
+			},
+			{
+				"pocet": 3,
+				"dal": "bot"
+			}
+		],
+		"start": [
+			{
+				"nazev": "sedí jeden",
+				"sedi": 1,
+				"partie": false,
+				"chteji": 0,
+				"zacne": false
+			},
+			{
+				"nazev": "druhý si sedne",
+				"sedi": 2,
+				"partie": false,
+				"chteji": 0,
+				"zacne": true
+			},
+			{
+				"nazev": "po konci chce jen jeden",
+				"sedi": 2,
+				"partie": true,
+				"chteji": 1,
+				"zacne": false
+			},
+			{
+				"nazev": "po konci chtějí oba",
+				"sedi": 2,
+				"partie": true,
+				"chteji": 2,
+				"zacne": true
+			},
+			{
+				"nazev": "přisednutí k rozehrané partii",
+				"sedi": 2,
+				"partie": true,
+				"chteji": 0,
+				"zacne": false
+			}
+		]
+	},
+	"postup": {
+		"popis": "Postup hráče (Progress). stav: výchozí uložený stav, den: dnešní den v UTC. Za výstřely se kontroluje celkový zisk mincí a co přibylo.",
+		"vystrely": [
+			{
+				"nazev": "Zásah 24 na středním stole",
+				"stul": 2,
+				"den": "2026-12-30",
+				"vystrely": [
+					{
+						"cislo": 24,
+						"zasahy": [
+							[
+								4,
+								6
+							],
+							[
+								6,
+								4
+							]
+						]
+					}
+				],
+				"mince": 40,
+				"noveKarty": [
+					24
+				],
+				"karty": [
+					24
+				]
+			},
+			{
+				"nazev": "Voda kartu nedá",
+				"stul": 1,
+				"den": "2026-12-30",
+				"vystrely": [
+					{
+						"cislo": 49,
+						"zasahy": []
+					}
+				],
+				"mince": 0,
+				"noveKarty": [],
+				"karty": [],
+				"noveObjevy": [
+					"ctverec"
+				]
+			},
+			{
+				"nazev": "Karta už je v albu",
+				"stul": 1,
+				"den": "2026-12-30",
+				"stav": {
+					"cards": [
+						24
+					]
+				},
+				"vystrely": [
+					{
+						"cislo": 24,
+						"zasahy": [
+							[
+								4,
+								6
+							]
+						]
+					}
+				],
+				"mince": 10,
+				"noveKarty": [],
+				"karty": [
+					24
+				]
+			},
+			{
+				"nazev": "Nový objev",
+				"stul": 1,
+				"den": "2026-12-30",
+				"vystrely": [
+					{
+						"cislo": 36,
+						"zasahy": []
+					}
+				],
+				"mince": 0,
+				"noveObjevy": [
+					"ctverec",
+					"trojice",
+					"zrcadlo"
+				]
+			},
+			{
+				"nazev": "Objev podruhé",
+				"stul": 1,
+				"den": "2026-12-30",
+				"stav": {
+					"finds": [
+						"zrcadlo"
+					]
+				},
+				"vystrely": [
+					{
+						"cislo": 48,
+						"zasahy": []
+					}
+				],
+				"mince": 0,
+				"noveObjevy": []
+			},
+			{
+				"nazev": "Soused",
+				"stul": 1,
+				"den": "2026-12-30",
+				"vystrely": [
+					{
+						"cislo": 24,
+						"zasahy": [
+							[
+								6,
+								4
+							]
+						]
+					},
+					{
+						"cislo": 30,
+						"zasahy": [
+							[
+								6,
+								5
+							]
+						]
+					}
+				],
+				"mince": 20,
+				"noveObjevy": [
+					"soused",
+					"zrcadlo"
+				]
+			},
+			{
+				"nazev": "Denní úkol splněn",
+				"stul": 1,
+				"den": "2026-12-30",
+				"vystrely": [
+					{
+						"cislo": 15,
+						"zasahy": []
+					},
+					{
+						"cislo": 15,
+						"zasahy": []
+					},
+					{
+						"cislo": 40,
+						"zasahy": []
+					},
+					{
+						"cislo": 50,
+						"zasahy": []
+					}
+				],
+				"mince": 100,
+				"denniPocet": 3,
+				"denniHotovo": true,
+				"splnenychDnu": 1
+			},
+			{
+				"nazev": "Číslo mimo řadu",
+				"stul": 1,
+				"den": "2026-12-30",
+				"vystrely": [
+					{
+						"cislo": 15,
+						"zasahy": []
+					},
+					{
+						"cislo": 40,
+						"zasahy": []
+					},
+					{
+						"cislo": 21,
+						"zasahy": []
+					}
+				],
+				"mince": 0,
+				"denniPocet": 2,
+				"denniHotovo": false,
+				"splnenychDnu": 0
+			},
+			{
+				"nazev": "Podruhé týž den",
+				"stul": 1,
+				"den": "2026-12-30",
+				"stav": {
+					"day": "2026-12-30",
+					"dailyShots": [
+						15,
+						40,
+						50
+					],
+					"dailyDone": true,
+					"completedDays": 1
+				},
+				"vystrely": [
+					{
+						"cislo": 5,
+						"zasahy": []
+					},
+					{
+						"cislo": 10,
+						"zasahy": []
+					},
+					{
+						"cislo": 20,
+						"zasahy": []
+					}
+				],
+				"mince": 0,
+				"denniHotovo": true,
+				"splnenychDnu": 1
+			},
+			{
+				"nazev": "Nový den",
+				"stul": 1,
+				"den": "2026-12-30",
+				"stav": {
+					"day": "2026-12-29",
+					"dailyShots": [
+						2,
+						4,
+						6
+					],
+					"dailyDone": true,
+					"completedDays": 1
+				},
+				"vystrely": [
+					{
+						"cislo": 15,
+						"zasahy": []
+					}
+				],
+				"mince": 0,
+				"denniPocet": 1,
+				"denniHotovo": false,
+				"splnenychDnu": 1
+			},
+			{
+				"nazev": "Sedmý splněný den",
+				"stul": 1,
+				"den": "2026-12-30",
+				"stav": {
+					"completedDays": 6
+				},
+				"vystrely": [
+					{
+						"cislo": 5,
+						"zasahy": []
+					},
+					{
+						"cislo": 10,
+						"zasahy": []
+					},
+					{
+						"cislo": 20,
+						"zasahy": []
+					}
+				],
+				"mince": 400,
+				"splnenychDnu": 7
+			}
+		],
+		"vyhra": [
+			{
+				"stul": 3,
+				"mince": 150
+			},
+			{
+				"stul": 1,
+				"mince": 50
+			}
+		],
+		"slouceni": [
+			{
+				"nazev": "Výpadek načtení",
+				"ulozeno": {
+					"coins": 500,
+					"cards": [
+						49
+					]
+				},
+				"zmeny": {
+					"coins": 40,
+					"cards": [
+						24
+					]
+				},
+				"mince": 540,
+				"karty": [
+					24,
+					49
+				]
+			},
+			{
+				"nazev": "Denní úkol dokončený spojením",
+				"ulozeno": {
+					"day": "2026-12-30",
+					"dailyShots": [
+						15,
+						40
+					],
+					"completedDays": 2
+				},
+				"zmeny": {
+					"day": "2026-12-30",
+					"dailyShots": [
+						50
+					]
+				},
+				"mince": 100,
+				"denniHotovo": true,
+				"splnenychDnu": 3
+			},
+			{
+				"nazev": "Starší den změn nepřepíše uložený",
+				"ulozeno": {
+					"day": "2026-12-30",
+					"dailyShots": [
+						15
+					]
+				},
+				"zmeny": {
+					"day": "2026-12-29",
+					"dailyShots": [
+						2,
+						4
+					]
+				},
+				"mince": 0,
+				"denniPocet": 1
+			},
+			{
+				"nazev": "Nákup se spojí s uloženým",
+				"ulozeno": {
+					"coins": 900,
+					"spent": 200,
+					"colors": [
+						"bonbony"
+					]
+				},
+				"zmeny": {
+					"coins": 40,
+					"spent": 600,
+					"colors": [
+						"koral"
+					],
+					"color": "koral"
+				},
+				"mince": 940,
+				"utraceno": 800,
+				"barvy": [
+					"bonbony",
+					"koral"
+				],
+				"zvolena": "koral"
+			},
+			{
+				"nazev": "Bez volby zůstane uložená barva",
+				"ulozeno": {
+					"coins": 900,
+					"spent": 600,
+					"colors": [
+						"koral"
+					],
+					"color": "koral"
+				},
+				"zmeny": {
+					"coins": 30
+				},
+				"mince": 930,
+				"utraceno": 600,
+				"barvy": [
+					"koral"
+				],
+				"zvolena": "koral"
+			}
+		],
+		"poskozene": [
+			{
+				"nazev": "Nesmysl místo dat",
+				"data": "xyz",
+				"mince": 0,
+				"karty": [],
+				"objevy": []
+			},
+			{
+				"nazev": "Špatné hodnoty",
+				"data": {
+					"coins": -5,
+					"cards": [
+						24,
+						13,
+						24,
+						"x",
+						2.5
+					],
+					"finds": [
+						"zrcadlo",
+						"hack"
+					]
+				},
+				"mince": 0,
+				"karty": [
+					24
+				],
+				"objevy": [
+					"zrcadlo"
+				]
+			},
+			{
+				"nazev": "Stav z doby před barvami",
+				"data": {
+					"coins": 900
+				},
+				"mince": 900,
+				"karty": [],
+				"objevy": [],
+				"utraceno": 0,
+				"barvy": [],
+				"zvolena": "modre"
+			},
+			{
+				"nazev": "Podvržené barvy",
+				"data": {
+					"coins": 100,
+					"spent": -50,
+					"colors": [
+						"zlato",
+						"perlet",
+						"perlet",
+						7,
+						"modre"
+					],
+					"color": "zlato"
+				},
+				"mince": 100,
+				"karty": [],
+				"objevy": [],
+				"utraceno": 0,
+				"barvy": [
+					"perlet"
+				],
+				"zvolena": "modre"
+			},
+			{
+				"nazev": "Zvolená nekoupená barva",
+				"data": {
+					"coins": 100,
+					"colors": [],
+					"color": "koral"
+				},
+				"mince": 100,
+				"karty": [],
+				"objevy": [],
+				"utraceno": 0,
+				"barvy": [],
+				"zvolena": "modre"
+			}
+		],
+		"barvy": [
+			{
+				"nazev": "Nákup Bonbonů",
+				"stav": {
+					"coins": 250
+				},
+				"akce": [
+					[
+						"buy",
+						"bonbony",
+						"ok"
+					]
+				],
+				"kUtraceni": 50,
+				"ziskano": 250,
+				"barvy": [
+					"modre",
+					"bonbony"
+				],
+				"zvolena": "bonbony"
+			},
+			{
+				"nazev": "Málo mincí",
+				"stav": {
+					"coins": 150
+				},
+				"akce": [
+					[
+						"buy",
+						"bonbony",
+						"too_poor"
+					]
+				],
+				"kUtraceni": 150,
+				"ziskano": 150,
+				"barvy": [
+					"modre"
+				],
+				"zvolena": "modre"
+			},
+			{
+				"nazev": "Podruhé",
+				"stav": {
+					"coins": 700,
+					"spent": 200,
+					"colors": [
+						"bonbony"
+					]
+				},
+				"akce": [
+					[
+						"buy",
+						"bonbony",
+						"owned"
+					]
+				],
+				"kUtraceni": 500,
+				"ziskano": 700,
+				"barvy": [
+					"modre",
+					"bonbony"
+				],
+				"zvolena": "modre"
+			},
+			{
+				"nazev": "Neznámá barva",
+				"stav": {
+					"coins": 5000
+				},
+				"akce": [
+					[
+						"buy",
+						"zlato",
+						"unknown"
+					],
+					[
+						"buy",
+						5,
+						"unknown"
+					],
+					[
+						"choose",
+						"zlato",
+						"unknown"
+					]
+				],
+				"kUtraceni": 5000,
+				"ziskano": 5000,
+				"barvy": [
+					"modre"
+				],
+				"zvolena": "modre"
+			},
+			{
+				"nazev": "Volba nekoupené",
+				"stav": {
+					"coins": 5000
+				},
+				"akce": [
+					[
+						"choose",
+						"perlet",
+						"not_owned"
+					]
+				],
+				"kUtraceni": 5000,
+				"ziskano": 5000,
+				"barvy": [
+					"modre"
+				],
+				"zvolena": "modre"
+			},
+			{
+				"nazev": "Zpět k modré",
+				"stav": {
+					"coins": 250
+				},
+				"akce": [
+					[
+						"buy",
+						"bonbony",
+						"ok"
+					],
+					[
+						"choose",
+						"modre",
+						"ok"
+					]
+				],
+				"kUtraceni": 50,
+				"ziskano": 250,
+				"barvy": [
+					"modre",
+					"bonbony"
+				],
+				"zvolena": "modre"
+			},
+			{
+				"nazev": "Korálový útes",
+				"stav": {
+					"coins": 700
+				},
+				"akce": [
+					[
+						"buy",
+						"koral",
+						"ok"
+					]
+				],
+				"kUtraceni": 100,
+				"ziskano": 700,
+				"barvy": [
+					"modre",
+					"koral"
+				],
+				"zvolena": "koral"
+			},
+			{
+				"nazev": "Chybí 50 na Perleť",
+				"stav": {
+					"coins": 1450
+				},
+				"akce": [
+					[
+						"buy",
+						"perlet",
+						"too_poor"
+					]
+				],
+				"kUtraceni": 1450,
+				"ziskano": 1450,
+				"barvy": [
+					"modre"
+				],
+				"zvolena": "modre"
+			}
+		]
+	},
+	"cedulka": {
+		"popis": "Cedulka a mola u stolu (TableSign). sedi: kdo sedí na Seat1 a Seat2, faze: none, placing, battle, finished, polozeno: délky položených lodí stran 1 a 2, mola: lodě na molu u Seat1 a Seat2, boti: za kterou stranu hraje počítač, jmena: jména jeho postav, postava: kde postava počítače opravdu sedí.",
+		"stavy": [
+			{
+				"nazev": "Nikdo nesedí",
+				"sedi": [
+					false,
+					false
+				],
+				"faze": "none",
+				"pocitac": false,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					false
+				],
+				"jmena": [
+					"",
+					""
+				],
+				"text": "Volno",
+				"mola": [
+					[
+						3,
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
+				"nazev": "Jeden sedí a nehraje",
+				"sedi": [
+					true,
+					false
+				],
+				"faze": "none",
+				"pocitac": false,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					false
+				],
+				"jmena": [
+					"",
+					""
+				],
+				"text": "Čeká hráč. Přisedni si!",
+				"mola": [
+					[
+						3,
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
+				"nazev": "Jeden hraje s počítačem",
+				"sedi": [
+					true,
+					false
+				],
+				"faze": "placing",
+				"pocitac": true,
+				"polozeno": [
+					[],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"boti": [
+					false,
+					true
+				],
+				"jmena": [
+					"",
+					"Kapitán Kosatka"
+				],
+				"text": "Hraje s počítačem",
+				"mola": [
+					[
+						3,
+						2,
+						2
+					],
+					[]
+				],
+				"postava": [
+					"",
+					"Kapitán Kosatka"
+				]
+			},
+			{
+				"nazev": "Dva hráči",
+				"sedi": [
+					true,
+					true
+				],
+				"faze": "placing",
+				"pocitac": false,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					false
+				],
+				"jmena": [
+					"",
+					""
+				],
+				"text": "Hraje se",
+				"mola": [
+					[
+						3,
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
+				"nazev": "Položená loď délky 3",
+				"sedi": [
+					true,
+					true
+				],
+				"faze": "placing",
+				"pocitac": false,
+				"polozeno": [
+					[
+						3
+					],
+					[]
+				],
+				"boti": [
+					false,
+					false
+				],
+				"jmena": [
+					"",
+					""
+				],
+				"text": "Hraje se",
+				"mola": [
+					[
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
+				"nazev": "Náhodně",
+				"sedi": [
+					true,
+					true
+				],
+				"faze": "placing",
+				"pocitac": false,
+				"polozeno": [
+					[
+						2,
+						3,
+						2
+					],
+					[]
+				],
+				"boti": [
+					false,
+					false
+				],
+				"jmena": [
+					"",
+					""
+				],
+				"text": "Hraje se",
+				"mola": [
+					[],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
+				"nazev": "Souboj",
+				"sedi": [
+					true,
+					true
+				],
+				"faze": "battle",
+				"pocitac": false,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					false
+				],
+				"jmena": [
+					"",
+					""
+				],
+				"text": "Hraje se",
+				"mola": [
+					[],
+					[]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
+				"nazev": "Souboj s počítačem",
+				"sedi": [
+					false,
+					true
+				],
+				"faze": "battle",
+				"pocitac": true,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					true,
+					false
+				],
+				"jmena": [
+					"Lodivod Krab",
+					""
+				],
+				"text": "Hraje s počítačem",
+				"mola": [
+					[],
+					[]
+				],
+				"postava": [
+					"Lodivod Krab",
+					""
+				]
+			},
+			{
+				"nazev": "Odchod v souboji dvou hráčů",
+				"sedi": [
+					true,
+					false
+				],
+				"faze": "battle",
+				"pocitac": true,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					true
+				],
+				"jmena": [
+					"",
+					"Námořnice Medúza"
+				],
+				"text": "Hraje s počítačem",
+				"mola": [
+					[],
+					[]
+				],
+				"postava": [
+					"",
+					"Námořnice Medúza"
+				]
+			},
+			{
+				"nazev": "Za hráče hraje počítač a hráč sedí",
+				"sedi": [
+					true,
+					true
+				],
+				"faze": "battle",
+				"pocitac": true,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					true,
+					false
+				],
+				"jmena": [
+					"Kapitánka Velryba",
+					""
+				],
+				"text": "Hraje se",
+				"mola": [
+					[],
+					[]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
+				"nazev": "Konec partie, jeden zůstal",
+				"sedi": [
+					true,
+					false
+				],
+				"faze": "finished",
+				"pocitac": true,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					true
+				],
+				"jmena": [
+					"",
+					"Plavčík Tuleň"
+				],
+				"text": "Čeká hráč. Přisedni si!",
+				"mola": [
+					[
+						3,
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
+				"nazev": "Konec partie, oba odešli",
+				"sedi": [
+					false,
+					false
+				],
+				"faze": "finished",
+				"pocitac": false,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					false
+				],
+				"jmena": [
+					"",
+					""
+				],
+				"text": "Volno",
+				"mola": [
+					[
+						3,
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					""
+				]
+			}
+		]
+	},
+	"mojeMore": {
+		"popis": "Prohlížení vlastního moře na vlastním tahu (MatchMessages). naTahu: hráč je na tahu, nahrazen: za hráče hraje počítač, varovani: upozornění na limit tahu, leti: kdo má ve vzduchu střelu, lehky: lehký stůl, prohlizi: hráč klepl na Moje moře, sekund: jak dlouho prohlíží (bez údaje 0). Výsledek: tlacitka, info (null = beze změny), prohlizi = zda prohlížení platí.",
+		"stavy": [
+			{
+				"nazev": "Na tahu",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": null,
+				"lehky": false,
+				"prohlizi": false,
+				"tlacitka": [
+					"Moje moře",
+					"Vystřelit"
+				],
+				"info": null,
+				"vysledek": false
+			},
+			{
+				"nazev": "Na tahu u lehkého stolu",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": null,
+				"lehky": true,
+				"prohlizi": false,
+				"tlacitka": [
+					"Moje moře",
+					"Vyber políčko. (neaktivní)"
+				],
+				"info": null,
+				"vysledek": false
+			},
+			{
+				"nazev": "Prohlížení",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": null,
+				"lehky": false,
+				"prohlizi": true,
+				"tlacitka": [
+					"Zpět na střelbu"
+				],
+				"info": "Tvoje lodě. Střílet můžeš po návratu.",
+				"vysledek": true
+			},
+			{
+				"nazev": "Prohlížení u lehkého stolu",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": null,
+				"lehky": true,
+				"prohlizi": true,
+				"tlacitka": [
+					"Zpět na střelbu"
+				],
+				"info": "Tvoje lodě. Střílet můžeš po návratu.",
+				"vysledek": true
+			},
+			{
+				"nazev": "Prohlížení 9,9 s",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": null,
+				"lehky": false,
+				"prohlizi": true,
+				"sekund": 9.9,
+				"tlacitka": [
+					"Zpět na střelbu"
+				],
+				"info": "Tvoje lodě. Střílet můžeš po návratu.",
+				"vysledek": true
+			},
+			{
+				"nazev": "Prohlížení 10 s",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": null,
+				"lehky": false,
+				"prohlizi": true,
+				"sekund": 10,
+				"tlacitka": [
+					"Moje moře",
+					"Vystřelit"
+				],
+				"info": null,
+				"vysledek": false
+			},
+			{
+				"nazev": "Upozornění na tah při prohlížení",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": false,
+				"varovani": true,
+				"leti": null,
+				"lehky": false,
+				"prohlizi": true,
+				"tlacitka": [
+					"Zpět na střelbu"
+				],
+				"info": "Jsi na tahu. Vyber políčko a vystřel.\nTvoje lodě. Střílet můžeš po návratu.",
+				"vysledek": true
+			},
+			{
+				"nazev": "Tah soupeře",
+				"faze": "battle",
+				"naTahu": false,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": null,
+				"lehky": false,
+				"prohlizi": true,
+				"tlacitka": [
+					"Vystřelit (neaktivní)"
+				],
+				"info": null,
+				"vysledek": false
+			},
+			{
+				"nazev": "Letí vlastní střela",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": "you",
+				"lehky": false,
+				"prohlizi": true,
+				"tlacitka": [
+					"Vystřelit (neaktivní)"
+				],
+				"info": null,
+				"vysledek": false
+			},
+			{
+				"nazev": "Za hráče hraje počítač",
+				"faze": "battle",
+				"naTahu": true,
+				"nahrazen": true,
+				"varovani": false,
+				"leti": null,
+				"lehky": false,
+				"prohlizi": true,
+				"tlacitka": [
+					"Vystřelit (neaktivní)"
+				],
+				"info": null,
+				"vysledek": false
+			},
+			{
+				"nazev": "Konec partie",
+				"faze": "finished",
+				"naTahu": false,
+				"nahrazen": false,
+				"varovani": false,
+				"leti": null,
+				"lehky": false,
+				"prohlizi": true,
+				"tlacitka": [
+					"Hrát znovu"
+				],
+				"info": null,
+				"vysledek": false
+			}
+		]
+	},
+	"odznaky": {
+		"popis": "Odznaky nových objevů na konci partie (FindBadges.list): objevy v partii -> odznaky v pořadí alba.",
+		"konec": [
+			{
+				"nazev": "Bez objevu",
+				"objevy": [],
+				"odznaky": []
+			},
+			{
+				"nazev": "Čtverec",
+				"objevy": [
+					"ctverec"
+				],
+				"odznaky": [
+					"ctverec"
+				]
+			},
+			{
+				"nazev": "Pořadí jako v albu",
+				"objevy": [
+					"soused",
+					"zrcadlo"
+				],
+				"odznaky": [
+					"zrcadlo",
+					"soused"
+				]
+			},
+			{
+				"nazev": "Opakování a neznámé id",
+				"objevy": [
+					"trojice",
+					"trojice",
+					"neznamy"
+				],
+				"odznaky": [
+					"trojice"
+				]
+			},
+			{
+				"nazev": "Všech šest",
+				"objevy": [
+					"dvojity_zasah",
+					"soused",
+					"prouzek",
+					"trojice",
+					"ctverec",
+					"zrcadlo"
+				],
+				"odznaky": [
+					"zrcadlo",
+					"ctverec",
+					"trojice",
+					"prouzek",
+					"soused",
+					"dvojity_zasah"
+				]
+			}
+		]
+	},
+	"zprava": {
+		"popis": "Zpráva po výstřelu (Texts.shot a MatchMessages). behemLetu: info během efektu výstřelu (leti: you | foe) se zprávou z dřívějška. vystrely: kdo (ty, pocitac, souper), cislo, zasahy, potopeno, naTahu: po výstřelu soupeře je hráč na tahu -> text. Nikdy dvě rovnítka.",
+		"vystrely": [
+			{
+				"kdo": "pocitac",
+				"cislo": 40,
+				"zasahy": 0,
+				"potopeno": 0,
+				"naTahu": true,
+				"text": "Počítač vystřelil číslo 40. Jen voda. Jsi na tahu!"
+			},
+			{
+				"kdo": "souper",
+				"cislo": 12,
+				"zasahy": 1,
+				"potopeno": 0,
+				"naTahu": true,
+				"text": "Soupeř vystřelil číslo 12. 1 zásah! Jsi na tahu!"
+			},
+			{
+				"kdo": "ty",
+				"cislo": 24,
+				"zasahy": 1,
+				"potopeno": 0,
+				"naTahu": false,
+				"text": "Vystřelil jsi číslo 24. 1 zásah!"
+			},
+			{
+				"kdo": "ty",
+				"cislo": 24,
+				"zasahy": 2,
+				"potopeno": 0,
+				"naTahu": false,
+				"text": "Vystřelil jsi číslo 24. 2 zásahy!"
+			},
+			{
+				"kdo": "ty",
+				"cislo": 30,
+				"zasahy": 1,
+				"potopeno": 1,
+				"naTahu": false,
+				"text": "Vystřelil jsi číslo 30. 1 zásah! Loď je potopená!"
+			},
+			{
+				"kdo": "pocitac",
+				"cislo": 49,
+				"zasahy": 1,
+				"potopeno": 1,
+				"naTahu": true,
+				"text": "Počítač vystřelil číslo 49. 1 zásah! Potopil ti loď! Jsi na tahu!"
+			},
+			{
+				"kdo": "souper",
+				"cislo": 12,
+				"zasahy": 0,
+				"potopeno": 0,
+				"naTahu": true,
+				"text": "Soupeř vystřelil číslo 12. Jen voda. Jsi na tahu!"
+			}
+		],
+		"behemLetu": [
+			{
+				"nazev": "Vlastní střela letí",
+				"soupere": "computer",
+				"leti": "you",
+				"cislo": 24,
+				"zprava": null,
+				"lehky": false,
+				"info": "Vystřelil jsi číslo 24."
+			},
+			{
+				"nazev": "Vlastní střela, stará zpráva zmizí",
+				"soupere": "computer",
+				"leti": "you",
+				"cislo": 24,
+				"zprava": null,
+				"lehky": true,
+				"info": "Vystřelil jsi číslo 24."
+			},
+			{
+				"nazev": "Střela počítače pod výsledkem hráče",
+				"soupere": "computer",
+				"leti": "foe",
+				"cislo": 40,
+				"zprava": "Vystřelil jsi číslo 24. 1 zásah!",
+				"lehky": false,
+				"info": "Vystřelil jsi číslo 24. 1 zásah!\nPočítač vystřelil číslo 40."
+			},
+			{
+				"nazev": "Střela soupeře na lehkém stole",
+				"soupere": "player",
+				"leti": "foe",
+				"cislo": 12,
+				"zprava": "Vystřelil jsi číslo 30. Jen voda.",
+				"lehky": true,
+				"info": "Vystřelil jsi číslo 30. Jen voda.\nSoupeř vystřelil číslo 12."
+			},
+			{
+				"nazev": "Střela počítače bez předchozí zprávy",
+				"soupere": "computer",
+				"leti": "foe",
+				"cislo": 7,
+				"zprava": null,
+				"lehky": false,
+				"info": "Počítač vystřelil číslo 7."
+			}
+		]
+	},
+	"nastaveni": {
+		"popis": "Nastavení hráče (Progress.settings, SettingsSync). Bez zvuku, ten řídí nabídka Robloxu. effects: all | fewer, view: grid | table. overeni: co poslal klient -> čisté nastavení nebo null (zahodit). klepnuti: [čas, volba, hodnota] -> odeslano: [čas, nastavení] při odesílání nejvýš jednou za 0,5 s.",
+		"vychozi": {
+			"effects": "all",
+			"view": "grid"
+		},
+		"overeni": [
+			{
+				"nazev": "Platné",
+				"data": {
+					"effects": "fewer",
+					"view": "table"
+				},
+				"vysledek": {
+					"effects": "fewer",
+					"view": "table"
+				}
+			},
+			{
+				"nazev": "Výchozí",
+				"data": {
+					"effects": "all",
+					"view": "grid"
+				},
+				"vysledek": {
+					"effects": "all",
+					"view": "grid"
+				}
+			},
+			{
+				"nazev": "Chybí klíč",
+				"data": {
+					"effects": "fewer"
+				},
+				"vysledek": null
+			},
+			{
+				"nazev": "Zvuk navíc",
+				"data": {
+					"effects": "fewer",
+					"view": "grid",
+					"sound": false
+				},
+				"vysledek": null
+			},
+			{
+				"nazev": "Pole mince",
+				"data": {
+					"effects": "fewer",
+					"view": "grid",
+					"coins": 5000
+				},
+				"vysledek": null
+			},
+			{
+				"nazev": "Neznámá hodnota",
+				"data": {
+					"effects": "hodně",
+					"view": "grid"
+				},
+				"vysledek": null
+			},
+			{
+				"nazev": "Špatný typ",
+				"data": {
+					"effects": true,
+					"view": 1
+				},
+				"vysledek": null
+			},
+			{
+				"nazev": "Text místo tabulky",
+				"data": "fewer",
+				"vysledek": null
+			},
+			{
+				"nazev": "Seznam místo tabulky",
+				"data": [
+					"fewer",
+					"table"
+				],
+				"vysledek": null
+			}
+		],
+		"ulozene": [
+			{
+				"nazev": "Postup z doby před nastavením",
+				"data": {
+					"coins": 900,
+					"cards": [
+						24
+					]
+				},
+				"nastaveni": {
+					"effects": "all",
+					"view": "grid"
+				},
+				"mince": 900
+			},
+			{
+				"nazev": "Uložené nastavení",
+				"data": {
+					"settings": {
+						"effects": "fewer",
+						"view": "table"
+					}
+				},
+				"nastaveni": {
+					"effects": "fewer",
+					"view": "table"
+				},
+				"mince": 0
+			},
+			{
+				"nazev": "Poškozené nastavení",
+				"data": {
+					"coins": 50,
+					"settings": {
+						"effects": "x",
+						"view": "table"
+					}
+				},
+				"nastaveni": {
+					"effects": "all",
+					"view": "grid"
+				},
+				"mince": 50
+			}
+		],
+		"slouceni": [
+			{
+				"nazev": "Změna vyhraje nad uloženým",
+				"ulozeno": {
+					"settings": {
+						"effects": "all",
+						"view": "table"
+					}
+				},
+				"zmeny": {
+					"settings": {
+						"effects": "fewer",
+						"view": "grid"
+					}
+				},
+				"nastaveni": {
+					"effects": "fewer",
+					"view": "grid"
+				}
+			},
+			{
+				"nazev": "Bez změny zůstane uložené",
+				"ulozeno": {
+					"coins": 10,
+					"settings": {
+						"effects": "fewer",
+						"view": "table"
+					}
+				},
+				"zmeny": {
+					"coins": 5
+				},
+				"nastaveni": {
+					"effects": "fewer",
+					"view": "table"
+				}
+			}
+		],
+		"klepnuti": [
+			{
+				"nazev": "Jedno klepnutí",
+				"klepnuti": [
+					[
+						0,
+						"effects",
+						"fewer"
+					]
+				],
+				"odeslano": [
+					[
+						0,
+						{
+							"effects": "fewer",
+							"view": "grid"
+						}
+					]
+				]
+			},
+			{
+				"nazev": "Rychlé přepínání",
+				"klepnuti": [
+					[
+						0,
+						"effects",
+						"fewer"
+					],
+					[
+						0.1,
+						"effects",
+						"all"
+					],
+					[
+						0.3,
+						"effects",
+						"fewer"
+					]
+				],
+				"odeslano": [
+					[
+						0,
+						{
+							"effects": "fewer",
+							"view": "grid"
+						}
+					],
+					[
+						0.5,
+						{
+							"effects": "fewer",
+							"view": "grid"
+						}
+					]
+				]
+			},
+			{
+				"nazev": "Dvě volby za sebou",
+				"klepnuti": [
+					[
+						0,
+						"effects",
+						"fewer"
+					],
+					[
+						0.2,
+						"view",
+						"table"
+					]
+				],
+				"odeslano": [
+					[
+						0,
+						{
+							"effects": "fewer",
+							"view": "grid"
+						}
+					],
+					[
+						0.5,
+						{
+							"effects": "fewer",
+							"view": "table"
+						}
+					]
+				]
+			},
+			{
+				"nazev": "Pomalé klepání",
+				"klepnuti": [
+					[
+						0,
+						"view",
+						"table"
+					],
+					[
+						2,
+						"view",
+						"grid"
+					]
+				],
+				"odeslano": [
+					[
+						0,
+						{
+							"effects": "all",
+							"view": "table"
+						}
+					],
+					[
+						2,
+						{
+							"effects": "all",
+							"view": "grid"
+						}
+					]
+				]
+			}
+		]
+	},
+	"album": {
+		"popis": "Vysvětlení v albu a detail karty (zadání srozumitelne-album).",
+		"uvod": [
+			{
+				"mam": 3,
+				"celkem": 42,
+				"text": "Tref loď číslem a získáš jeho kartu. Máš 3 ze 42."
+			}
+		],
+		"vzacnosti": [
+			{
+				"vzacnost": "bezna",
+				"text": "běžná: 4 místa"
+			},
+			{
+				"vzacnost": "neobvykla",
+				"text": "neobvyklá: 3 místa"
+			},
+			{
+				"vzacnost": "epicka",
+				"text": "epická: 2 místa"
+			},
+			{
+				"vzacnost": "legendarni",
+				"text": "legendární: 1 místo"
+			}
+		],
+		"detail": [
+			{
+				"cislo": 49,
+				"text": "49 je v tabulce jen na 1 místě. Proto je legendární.",
+				"priklady": [
+					"7 × 7"
+				],
+				"policka": [
+					"7,7"
+				]
+			},
+			{
+				"cislo": 24,
+				"text": "24 je v tabulce na 4 místech. Proto je běžná.",
+				"priklady": [
+					"3 × 8",
+					"4 × 6",
+					"6 × 4",
+					"8 × 3"
+				],
+				"policka": [
+					"3,8",
+					"4,6",
+					"6,4",
+					"8,3"
+				]
+			},
+			{
+				"cislo": 36,
+				"text": "36 je v tabulce na 3 místech. Proto je neobvyklá.",
+				"priklady": [
+					"4 × 9",
+					"6 × 6",
+					"9 × 4"
+				],
+				"policka": [
+					"4,9",
+					"6,6",
+					"9,4"
+				]
+			},
+			{
+				"cislo": 27,
+				"text": "27 je v tabulce na 2 místech. Proto je epická.",
+				"priklady": [
+					"3 × 9",
+					"9 × 3"
+				],
+				"policka": [
+					"3,9",
+					"9,3"
+				]
+			}
+		],
+		"zamcena": [
+			{
+				"cislo": 49,
+				"text": "Tref loď číslem 49 a získáš tuhle kartu."
+			}
+		],
+		"souhrn": [
+			{
+				"cislo": 49,
+				"vzacnost": "legendarni",
+				"mince": 120,
+				"objevy": [
+					"ctverec"
+				],
+				"text": "+120 mincí · Nová karta: 49, legendární (jen 1 místo) · Objev: Čtverec"
+			},
+			{
+				"cislo": 24,
+				"vzacnost": "bezna",
+				"mince": 20,
+				"objevy": [],
+				"text": "+20 mincí · Nová karta: 24, běžná (4 místa)"
+			}
+		]
+	}
 }

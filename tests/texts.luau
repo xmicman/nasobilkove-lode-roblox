@@ -75,7 +75,7 @@ return function(expect: (string, any, any) -> ())
 	expect(
 		"souhrn výhry",
 		Texts.rewards({ coins = 120, cards = { { number = 49, rarity = "legendarni" } }, finds = { "ctverec" } }),
-		"+120 mincí · Nová karta: 49 (legendární) · Objev: Čtverec"
+		"+120 mincí · Nová karta: 49, legendární (jen 1 místo) · Objev: Čtverec"
 	)
 	expect("souhrn jen mince", Texts.rewards({ coins = 60, cards = {}, finds = {} }), "+60 mincí")
 	expect("souhrn nic", Texts.rewards({ coins = 0, cards = {}, finds = {} }), "")
@@ -107,6 +107,54 @@ return function(expect: (string, any, any) -> ())
 
 	-- Zpráva po výstřelu (scénáře zprava)
 	local data = serde.decode("json", fs.readFile("tests/scenare.json"))
+
+	-- Album: úvod, důvody vzácností, detail karty, souhrn (scénáře album)
+	for _, c in data.album.uvod do
+		expect(`album: {c.text}`, Texts.albumIntro(c.mam, c.celkem), c.text)
+	end
+	for _, c in data.album.vzacnosti do
+		expect(`vzácnost: {c.text}`, Texts.rarityReason(c.vzacnost), c.text)
+	end
+	local function examples(n: number): ({ string }, { string })
+		local cells = MathUtils.cellsFor(n)
+		local list, keys = {}, {}
+		for _, key in cells do
+			local a, b = MathUtils.pair(key)
+			table.insert(list, Texts.cardExample(a, b))
+			table.insert(keys, key)
+		end
+		return list, keys
+	end
+	for _, c in data.album.detail do
+		local cells = MathUtils.cellsFor(c.cislo)
+		expect(`detail {c.cislo}: věta`, Texts.cardWhy(c.cislo, #cells, MathUtils.rarity(c.cislo)), c.text)
+		local list, keys = examples(c.cislo)
+		expect(`detail {c.cislo}: příklady a políčka`, { list, keys }, { c.priklady, c.policka })
+	end
+	for _, c in data.album.zamcena do
+		expect(`nezískaná {c.cislo}`, Texts.cardLocked(c.cislo), c.text)
+	end
+	for _, c in data.album.souhrn do
+		local r = { coins = c.mince, cards = { { number = c.cislo, rarity = c.vzacnost } }, finds = c.objevy }
+		expect(`souhrn: {c.text}`, Texts.rewards(r), c.text)
+	end
+	-- Pro všech 42 čísel sedí věta s pravidlem vzácnosti a nemá „=“.
+	local mismatch = {}
+	for _, n in MathUtils.tableNumbers() do
+		local count = #MathUtils.cellsFor(n)
+		local rarity = MathUtils.rarity(n)
+		local why = Texts.cardWhy(n, count, rarity)
+		if Texts.RARITY_PLACES[rarity] ~= count or string.find(why, "=", 1, true) or not string.find(why, Texts.RARITY[rarity], 1, true) then
+			table.insert(mismatch, n)
+		end
+		local list = examples(n)
+		for _, e in list do
+			if string.find(e, "=", 1, true) then
+				table.insert(mismatch, n)
+			end
+		end
+	end
+	expect("detail sedí pro všechna čísla", mismatch, {})
 	for _, c in data.zprava.vystrely do
 		local foe = if c.kdo == "souper" then "player" else "computer"
 		local text = Texts.shot(c.kdo == "ty", c.cislo, c.zasahy, c.potopeno, foe)

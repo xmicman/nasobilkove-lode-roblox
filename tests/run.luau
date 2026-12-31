@@ -342,6 +342,7 @@ require("./badges")(expect)
 require("./settings")(expect)
 require("./targets")(expect)
 require("./shottimeline")(expect)
+require("./theme")(expect)
 
 print(`{passed} v pořádku, {failed} chyb`)
 process.exit(if failed > 0 then 1 else 0)

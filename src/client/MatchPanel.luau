@@ -3,26 +3,17 @@
 -- tlačítka (Hrát s počítačem, rozmístění, klávesnice, Hrát znovu) v části akce.
 -- Jen vykresluje stav, který mu dá Main. O ničem nerozhoduje.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
-
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local ShipIcon = require(script.Parent.ShipIcon)
 local Texts = require(script.Parent.Texts)
+local UiTheme = require(script.Parent.UiTheme)
 
--- Barvy z prototypu (reference/prototyp.html, :root), stejné jako v BoardFlat.
-local DEEP = Color3.fromHex("07445a")
-local SLAB = Color3.fromHex("fff6e6")
-local INK = Color3.fromHex("0b2f3f")
-local SUN = Color3.fromHex("ffd23f")
-local PURPLE = Color3.fromHex("b48cff")
-local GREEN = Color3.fromHex("3bb273")
-local WHITE = Color3.new(1, 1, 1)
-local RED_HEX = "#ff6b5a"
-
-local FONT_BIG = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
-local FONT_TEXT = Enum.Font.GothamBold
+local C = UiTheme.COLORS
+local RED_HEX = "#" .. C.hitText:ToHex()
+local FONT_BIG = UiTheme.FONT
+local FONT_TEXT = UiTheme.FONT_TEXT
+local FONT_MEASURE = Enum.Font.MontserratBold -- odhad výšky zprávy (TextService chce Enum.Font)
 
 -- Rozměry v bodech (vzhled, ne herní pravidla). Dotykové plochy mají aspoň 44 bodů.
 local GAP = 6
@@ -128,58 +119,27 @@ local function padding(parent: GuiObject, v: number, h: number)
 end
 
 local function sizeLimit(parent: GuiObject, max: number, min: number)
-	local c = Instance.new("UITextSizeConstraint")
+	-- UiTheme.label už omezení má, jen se upraví.
+	local c = parent:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
 	c.MaxTextSize = max
 	c.MinTextSize = min
 	c.Parent = parent
 end
 
-local function makeButton(parent: Instance, name: string, text: string, fill: Color3, color: Color3): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.AutoButtonColor = true
-	b.BackgroundColor3 = fill
-	b:SetAttribute("Fill", fill)
-	b.BorderSizePixel = 0
-	b.FontFace = FONT_BIG
-	b.Text = text
-	b.TextColor3 = color
-	b:SetAttribute("Ink", color)
-	b.TextScaled = true
-	corner(b, 12)
-	padding(b, 8, 8)
-	sizeLimit(b, 26, 10)
-	b.Parent = parent
-	return b
+-- Tlačítko podle druhu (UiTheme.KINDS): main, helper, idle, exit.
+local function makeButton(parent: Instance, name: string, text: string, kind: string): TextButton
+	return UiTheme.button(parent, name, text, kind)
 end
 
+-- Bílý text s obrysem 1 bod (víceřádkový).
 local function makeLabel(parent: Instance, name: string): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.Font = FONT_TEXT
-	l.TextColor3 = WHITE
-	l.TextScaled = true
-	l.TextWrapped = true
+	local l = UiTheme.label(parent, name, 22, true)
 	l.RichText = true
-	l.Parent = parent
 	return l
 end
 
--- Tlačítko, které teď nejde použít, je ztlumené, ale neprůhledné: přes průhledné tlačítko
--- by prosvítal stůl a čísla pod ním. Callback se hlídá v Main.
-local DISABLED_MIX = 0.55 -- jak moc se barva tlačítka přiblíží tmavému panelu
-local function setEnabled(b: TextButton, on: boolean)
-	local fill = b:GetAttribute("Fill")
-	local base = if typeof(fill) == "Color3" then fill else b.BackgroundColor3
-	b.BackgroundTransparency = 0
-	b.BackgroundColor3 = if on then base else base:Lerp(DEEP, DISABLED_MIX)
-	-- Na ztlumené výplni je tmavý text špatně čitelný, proto bílý.
-	local ink = b:GetAttribute("Ink")
-	b.TextColor3 = if on and typeof(ink) == "Color3" then ink else WHITE
-	b.TextTransparency = if on then 0 else 0.3
-	b.AutoButtonColor = on
-end
+-- Neaktivní tlačítko je tmavě šedé se šedým textem. Callback se hlídá v Main.
+local setEnabled = UiTheme.setEnabled
 
 function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	local info: Frame = flat.info
@@ -191,8 +151,8 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 
 	-- Info: zpráva nahoře, poslední výstřely dole.
 	local message = makeLabel(info, "Message")
-	message.BackgroundColor3 = DEEP
-	message.BackgroundTransparency = 0.15
+	message.BackgroundColor3 = C.card
+	message.BackgroundTransparency = 0.1
 	message.TextXAlignment = Enum.TextXAlignment.Left
 	message.TextYAlignment = Enum.TextYAlignment.Top
 	corner(message, 14)
@@ -206,11 +166,11 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	shotsBox.Position = UDim2.fromScale(0, 1)
 	shotsBox.Parent = info
 	local shotRows: { ShotRow } = {}
-	for i, color in { SUN, PURPLE } do
+	for i, color in { C.mine, C.foe } do
 		local frame = Instance.new("Frame")
 		frame.Name = if i == 1 then "Mine" else "Foe"
-		frame.BackgroundColor3 = DEEP
-		frame.BackgroundTransparency = 0.15
+		frame.BackgroundColor3 = C.card
+		frame.BackgroundTransparency = 0.1
 		frame.BorderSizePixel = 0
 		frame.Position = UDim2.new(0, 0, 0, (i - 1) * (SHOT_ROW + GAP))
 		frame.Size = UDim2.new(1, 0, 0, SHOT_ROW)
@@ -241,7 +201,7 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	end
 
 	-- Akce: všechny skupiny leží přes sebe, vždy je vidět jedna.
-	local start = makeButton(actions, "Start", Texts.START, GREEN, WHITE)
+	local start = makeButton(actions, "Start", Texts.START, "main")
 	start.Size = UDim2.new(1, 0, 0, START_HEIGHT)
 	on(start, callbacks.onStart)
 
@@ -251,15 +211,15 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	placeBox.Size = UDim2.fromScale(1, 1)
 	placeBox.Parent = actions
 	-- Otočit: místo slova obrázek lodě, která je na řadě (ShipIcon), název jen když se vejde.
-	local direction = makeButton(placeBox, "Direction", "", SLAB, INK)
+	local direction = makeButton(placeBox, "Direction", "", "helper")
 	local shipIcon = ShipIcon.new(direction)
-	local random = makeButton(placeBox, "Random", Texts.RANDOM, SLAB, INK)
-	local clear = makeButton(placeBox, "Clear", Texts.RESTART_PLACING, SLAB, INK)
-	local undo = makeButton(placeBox, "Undo", Texts.UNDO_SHIP, SLAB, INK)
-	local ready = makeButton(placeBox, "Ready", Texts.READY, GREEN, WHITE)
+	local random = makeButton(placeBox, "Random", Texts.RANDOM, "idle")
+	local clear = makeButton(placeBox, "Clear", Texts.RESTART_PLACING, "idle")
+	local undo = makeButton(placeBox, "Undo", Texts.UNDO_SHIP, "idle")
+	local ready = makeButton(placeBox, "Ready", Texts.READY, "main")
 	local timer = makeLabel(placeBox, "Timer")
-	timer.BackgroundColor3 = DEEP
-	timer.BackgroundTransparency = 0.15
+	timer.BackgroundColor3 = C.card
+	timer.BackgroundTransparency = 0.1
 	timer.FontFace = FONT_BIG
 	corner(timer, 12)
 	padding(timer, 8, 8)
@@ -278,7 +238,7 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	keypad.Parent = actions
 	local keys: { TextButton } = {}
 	for i, digit in { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" } do
-		local key = makeButton(keypad, "Key" .. digit, digit, SLAB, INK)
+		local key = makeButton(keypad, "Key" .. digit, digit, "helper")
 		key:SetAttribute("Column", (i - 1) % 5)
 		key:SetAttribute("Row", if i <= 5 then 0 else 1)
 		on(key, function()
@@ -286,37 +246,31 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 		end)
 		table.insert(keys, key)
 	end
-	local delete = makeButton(keypad, "Delete", Texts.DELETE, SLAB, INK)
+	local delete = makeButton(keypad, "Delete", Texts.DELETE, "idle")
 	delete:SetAttribute("Column", 5)
 	delete:SetAttribute("Row", 0)
 	on(delete, callbacks.onDelete)
 	table.insert(keys, delete)
-	local fire = makeButton(keypad, "Fire", Texts.FIRE, SUN, INK)
+	local fire = makeButton(keypad, "Fire", Texts.FIRE, "main")
 	fire:SetAttribute("Column", 5)
 	fire:SetAttribute("Row", 1)
 	on(fire, callbacks.onFire)
 
 	-- Lehký stůl: jedno velké tlačítko, nahoře „Vystřelit 24“, pod tím menší „zasáhne 4 pole“.
-	local tapFire = makeButton(actions, "TapToFire", "", SUN, INK)
+	local tapFire = makeButton(actions, "TapToFire", "", "main")
 	tapFire.Position = UDim2.new(0, 0, 0, 0)
-	local tapTitle = makeLabel(tapFire, "Title")
-	tapTitle.FontFace = FONT_BIG
-	tapTitle.TextColor3 = INK
-	tapTitle.RichText = false
-	sizeLimit(tapTitle, 26, 10)
-	local tapNote = makeLabel(tapFire, "Note")
-	tapNote.Font = FONT_TEXT
-	tapNote.TextColor3 = INK
-	tapNote.RichText = false
-	sizeLimit(tapNote, 16, 8)
+	local tapTitle = UiTheme.label(tapFire, "Title", 26)
+	tapTitle.Position = UDim2.fromOffset(0, 4)
+	local tapNote = UiTheme.label(tapFire, "Note", 16)
+	tapNote.FontFace = FONT_TEXT
 	on(tapFire, callbacks.onFire)
 
 	-- Moje moře: na vlastním tahu řádek nad klávesnicí, při prohlížení jediné tlačítko.
-	local ownSea = makeButton(actions, "OwnSea", Texts.OWN_SEA, SLAB, INK)
+	local ownSea = makeButton(actions, "OwnSea", Texts.OWN_SEA, "helper")
 	ownSea.Position = UDim2.new(0, 0, 0, 0)
 	on(ownSea, callbacks.onOwnSea)
 
-	local again = makeButton(actions, "Again", Texts.AGAIN, GREEN, WHITE)
+	local again = makeButton(actions, "Again", Texts.AGAIN, "main")
 	again.Size = UDim2.new(1, 0, 0, START_HEIGHT)
 	on(again, callbacks.onAgain)
 
@@ -435,7 +389,7 @@ function MatchPanel._messageHeight(self: MatchPanel, text: string): number
 		return MESSAGE_DESKTOP
 	end
 	local plain = string.gsub(text, "<[^>]+>", "")
-	local size = TextService:GetTextSize(plain, 22, FONT_TEXT, Vector2.new(width - 24, math.huge))
+	local size = TextService:GetTextSize(plain, 22, FONT_MEASURE, Vector2.new(width - 24, math.huge))
 	return math.ceil(size.Y) + 12 + 4
 end
 
@@ -488,7 +442,7 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	-- Tlačítko Moje moře nad klávesnicí nebo tlačítkem výstřelu posune je o řádek níž.
 	local ownShift = if showOwn and not viewing then keyH + GAP else 0
 	self.ownSea.Visible = showOwn
-	self.ownSea.Text = if viewing then Texts.BACK_TO_FIRE else Texts.OWN_SEA
+	UiTheme.setText(self.ownSea, if viewing then Texts.BACK_TO_FIRE else Texts.OWN_SEA)
 	self.keypad.Position = UDim2.new(0, 0, 0, ownShift)
 	self.tapFire.Position = UDim2.new(0, 0, 0, ownShift)
 	local showAgain = phase == "finished"
@@ -498,11 +452,11 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	self.tapFire.Visible = showTap
 	self.again.Visible = showAgain
 	if showStart then
-		self.start.Text = view.startText
+		UiTheme.setText(self.start, view.startText)
 		setEnabled(self.start, view.startEnabled)
 	end
 	if showAgain then
-		self.again.Text = view.againText
+		UiTheme.setText(self.again, view.againText)
 		setEnabled(self.again, view.againEnabled)
 	end
 
@@ -523,22 +477,20 @@ function MatchPanel.render(self: MatchPanel, view: View)
 			setEnabled(key, view.yourTurn)
 		end
 		setEnabled(self.fire, view.yourTurn and view.typed ~= "")
-		self.fire.Text = if view.typed ~= "" then Texts.fireNumber(view.typed) else Texts.FIRE
+		UiTheme.setText(self.fire, if view.typed ~= "" then Texts.fireNumber(view.typed) else Texts.FIRE)
 	end
 	if showTap then
 		-- Bez druhého řádku je nadpis přes celé tlačítko.
 		local note = view.fireNote ~= ""
 		self.tapTitle.Text = view.fireTitle
-		self.tapTitle.Size = UDim2.fromScale(1, if note then 0.6 else 1)
+		self.tapTitle.Size = UDim2.new(1, 0, if note then 0.6 else 1, -6)
 		self.tapNote.Text = view.fireNote
 		self.tapNote.Visible = note
 		self.tapNote.Position = UDim2.fromScale(0, 0.6)
 		self.tapNote.Size = UDim2.fromScale(1, 0.4)
 		setEnabled(self.tapFire, view.canFire)
-		local fade = if view.canFire then 0 else 0.3
 		for _, label in { self.tapTitle, self.tapNote } do
-			label.TextColor3 = if view.canFire then INK else WHITE
-			label.TextTransparency = fade
+			label.TextColor3 = if view.canFire then C.text else C.muted
 		end
 	end
 

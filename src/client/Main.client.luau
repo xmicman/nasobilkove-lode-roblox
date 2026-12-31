@@ -159,7 +159,7 @@ settingsView = SettingsView.new({
 		settingsView:setLimit(if open and current then current.limitLine() else nil)
 	end,
 })
-settingsView:setSlot(album.settingsSlot)
+settingsView:setSlot(album.settingsSlot, true)
 settingsView:setTouch(isPhone())
 adoptSettings = function(summary: any)
 	if type(summary) == "table" and SettingsSync.received(settingsSync, summary.settings, summary.loaded) then
@@ -1023,7 +1023,7 @@ local function start(tableId: string, side: number)
 		end,
 		cleanup = function()
 			alive = false
-			settingsView:setSlot(album.settingsSlot)
+			settingsView:setSlot(album.settingsSlot, true)
 			settingsView:setLimit(nil)
 			for _, connection in connections do
 				connection:Disconnect()

@@ -106,6 +106,9 @@ return table.freeze({
 	FOG_CLEAR = 1.2, -- za jak dlouho se mlha na začátku souboje rozestoupí
 	-- Písmo nadpisů a tlačítek: rodina z obsahu Robloxu a řez (Enum.FontWeight). Musí mít česká písmena.
 	FONT_TITLE = { family = "rbxasset://fonts/families/Nunito.json", weight = "Heavy" },
+	-- Písmo rozhraní ve stylu Robloxu (UiTheme). Kdyby řez nebo česká písmena chyběly, dát sem FONT_TITLE.
+	FONT_UI = { family = "rbxasset://fonts/families/Montserrat.json", weight = "Heavy" },
+	PRESS_SCALE = 0.94, -- jak moc se tlačítko při stisku zmenší
 	-- Zvuky (SoundFx na klientovi). Prázdné id = zvuk se přeskočí, dokud se nenahraje vlastní.
 	-- speed je PlaybackSpeed: nižší zní hlouběji (super-bomba se zástupnými zvuky).
 	-- Textury částic nahrané na Roblox (kopie textur ze Studia), aby fungovaly i ve webové verzi.
@@ -147,7 +150,8 @@ return table.freeze({
 		bridgeWidth = 6, -- šířka lávky
 		bridgeOverlap = 1.2, -- o kolik lávka zajede na palubu na obou koncích
 		tableX = 13.5, -- stoly na ostrůvku: vzdálenost od osy lávky
-		moloX = 6.2, -- mola u židlí: vzdálenost od osy lávky
+		moloX = 24.5, -- mola za stolem na písku, každé naproti moři své strany: vzdálenost od osy lávky
+		pathWidth = 4, -- šířka volné cesty od lávky ke každé židli
 		moloScale = 1.5,
 		tentZ = -23, -- stan na konci ostrůvku naproti lávce
 		signX = 6.5, -- cedulka u stolu: střed desky od osy lávky, nad krajem chodníku mezi stoly

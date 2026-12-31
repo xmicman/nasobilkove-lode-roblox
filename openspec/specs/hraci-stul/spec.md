@@ -388,7 +388,7 @@ Po 10 sekundách prohlížení se MUST hra sama vrátit na střelbu, stejně jak
 - **THEN** tlačítko „Moje moře“ se neukazuje
 
 ### Requirement: Tlačítko a okno Nastavení
-U stolu hned vedle Odejít (na telefonu dole pod panelem) a mimo stůl vedle mincí SHALL být tlačítko s ozubeným kolem a popiskem „Nastavení“ s dotykovou plochou aspoň 44 × 44 bodů. Otevře okno s volbou Efekty a na dotykovém zařízení Zobrazení. Změna MUST platit hned, bez potvrzování. Okno zavře křížek i klepnutí mimo ně. Okno MUST NOT propustit klepnutí ani klávesy do hry a zamířené políčko i rozepsané číslo zůstanou. Okno se MUST vejít na telefon 667 × 331 bodů na šířku i na výšku.
+U stolu hned vedle Odejít (na telefonu dole pod panelem) a mimo stůl hned vedle Album SHALL být tlačítko s ozubeným kolem a popiskem „Nastavení“ s dotykovou plochou aspoň 44 × 44 bodů. Otevře okno s volbou Efekty a na dotykovém zařízení Zobrazení. Změna MUST platit hned, bez potvrzování. Okno zavře křížek i klepnutí mimo ně. Okno MUST NOT propustit klepnutí ani klávesy do hry a zamířené políčko i rozepsané číslo zůstanou. Okno se MUST vejít na telefon 667 × 331 bodů na šířku i na výšku.
 
 #### Scenario: Otevření u stolu
 - **WHEN** hráč s namířeným [6,5] a rozepsaným číslem 3 klepne na Nastavení
@@ -408,7 +408,7 @@ U stolu hned vedle Odejít (na telefonu dole pod panelem) a mimo stůl vedle min
 
 #### Scenario: Mimo stůl
 - **WHEN** hráč stojí na ostrůvku a nesedí u stolu
-- **THEN** vlevo nahoře vidí Album, mince a Nastavení
+- **THEN** vlevo nahoře vidí velké ikony Album a Nastavení vedle sebe s popisky pod nimi a za nimi mince
 
 #### Scenario: Počítač
 - **WHEN** hráč otevře Nastavení na počítači s oknem 1280 × 720 bodů

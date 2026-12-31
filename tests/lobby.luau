@@ -155,10 +155,28 @@ return function(expect: Expect)
 		end
 		expect(`lobby: {t.name} i židle na palubě`, inside, true)
 	end
+	-- Molo na písku za okrajem paluby, uvnitř ohrady, za stolem naproti moři své strany.
+	local tableOf = {}
+	for _, t in layout.tables do
+		tableOf[t.name] = t
+	end
 	for _, m in layout.molos do
 		local islet = isletOf[string.find(m.table, "Lehky") and 1 or string.find(m.table, "Stredni") and 2 or 3]
-		local lx, lz = localTo(islet, m.x, m.z)
-		expect(`lobby: molo {m.table}/{m.side} na palubě`, distance(lx, lz, 0, 0) + 2.2 * lobby.moloScale <= deck, true)
+		local h = 2.2 * lobby.moloScale
+		local nearest, farthest = math.huge, 0
+		for _, c in corners(box("molo", m, h, h, 0, 1)) do
+			local lx, lz = localTo(islet, c[1], c[2])
+			nearest = math.min(nearest, distance(lx, lz, 0, 0))
+			farthest = math.max(farthest, distance(lx, lz, lobby.ring.x * lobby.scale, lobby.ring.z * lobby.scale))
+		end
+		expect(`lobby: molo {m.table}/{m.side} mimo okraj paluby`, nearest >= deck + 1, true)
+		expect(`lobby: molo {m.table}/{m.side} uvnitř ohrady`, farthest <= lobby.ring.radius * lobby.scale - 0.5, true)
+		local t = tableOf[m.table]
+		local mx, mz = localTo(islet, m.x, m.z)
+		local tx = localTo(islet, t.x, t.z)
+		local seaZ = (if m.side == 1 then 1 else -1) * Config.PLATE_Z
+		expect(`lobby: molo {m.table}/{m.side} naproti moři své strany`, math.abs(mz - seaZ) < 0.01, true)
+		expect(`lobby: molo {m.table}/{m.side} vně od stolu`, mx * tx > 0 and math.abs(mx) - h > math.abs(tx) + 4, true)
 	end
 
 	-- ---------- Nic se nepřekrývá ----------
@@ -208,6 +226,44 @@ return function(expect: Expect)
 		end
 	end
 	expect("lobby: lávky volné", blocked, {})
+	-- Volná cesta od lávky ke každému sedadlu (stůl s cílovou židlí cesta jen doplní k okraji).
+	local paths = LobbyLayout.seatPaths(layout)
+	expect("lobby: 24 úseků cest k 12 sedadlům", #paths, 24)
+	local stuck = {}
+	for _, part in paths do
+		local lane = box(`cesta {part.table}/{part.side}`, part, part.hx, part.hz, 0, 6)
+		for _, s in solids do
+			if s.name ~= part.table and overlaps(lane, s) then
+				table.insert(stuck, `{lane.name} × {s.name}`)
+			end
+		end
+		for _, wall in layout.walls do
+			if overlaps(lane, box("stěna", wall, wall.length / 2, 0.3, -1, 15)) then
+				table.insert(stuck, `{lane.name} × stěna`)
+			end
+		end
+	end
+	expect("lobby: cesty ke stolům volné", stuck, {})
+	-- Mola nestojí ve stěně ohrady.
+	local inWall = {}
+	for _, m in layout.molos do
+		local h = 2.2 * lobby.moloScale
+		for _, wall in layout.walls do
+			if overlaps(box("molo", m, h, h, 0, 1), box("stěna", wall, wall.length / 2, 0.3, -1, 15)) then
+				table.insert(inWall, `molo {m.table}/{m.side}`)
+			end
+		end
+	end
+	expect("lobby: mola mimo stěny", inWall, {})
+	-- Lodě na obou molech stolu míří proti sobě.
+	local moloYaw = {}
+	for _, m in layout.molos do
+		moloYaw[m.table .. "/" .. m.side] = m.yaw
+	end
+	for _, t in layout.tables do
+		local diff = (moloYaw[t.name .. "/2"] - moloYaw[t.name .. "/1"]) % (2 * math.pi)
+		expect(`lobby: lodě na molech {t.name} proti sobě`, math.abs(diff - math.pi) < 1e-6, true)
+	end
 
 	-- ---------- Lávky ----------
 	for _, bridge in layout.bridges do

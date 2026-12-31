@@ -23,6 +23,7 @@ local ComputerCaptain = require(Shared:WaitForChild("ComputerCaptain"))
 local MANUAL_TABLE = "GameTable"
 local SEAT_SIZE = Vector3.new(2, 0.2, 2)
 local RAY_TOP = 500 -- odkud se hledá podlaha
+local MOLO_RAY = 20 -- jak vysoko nad palubou začíná paprsek, který hledá zem pod molem
 local SHIP_GAP = 0.4 -- lodě na molu od sebe dělí aspoň taková mezera (podél osy Z modelu)
 local SIGN_PIXELS = 50
 local SIGN_BOARD = Color3.fromRGB(255, 247, 230)
@@ -190,6 +191,37 @@ local function buildMolo(frame: CFrame, parent: Instance): { MoloShip }
 	end
 	molo:ScaleTo(Config.LOBBY.moloScale)
 	placeOnFloor(molo, frame)
+	-- Na písek nebo palubu pod molem: nejnižší zásah ze středu a rohů, aby nevisel ve vzduchu.
+	local box, size = molo:GetBoundingBox()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local characters: { Instance } = { molo, parent }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(characters, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = characters
+	params.RespectCanCollide = true
+	local ground: number? = nil
+	for _, s in { { 0, 0 }, { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+		local at = box * Vector3.new(s[1] * size.X * 0.45, 0, s[2] * size.Z * 0.45)
+		local hit = Workspace:Raycast(Vector3.new(at.X, frame.Y + MOLO_RAY, at.Z), Vector3.new(0, -2 * MOLO_RAY, 0), params)
+		if hit then
+			ground = math.min(ground or math.huge, hit.Position.Y)
+		end
+	end
+	if ground then
+		placeOnFloor(molo, frame + Vector3.new(0, ground - frame.Y, 0))
+	else
+		warn(`Pod molem {parent.Name} není zem. Nechávám ho ve výšce paluby.`)
+	end
+	-- Molem jde projít.
+	for _, item in molo:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.CanCollide = false
+		end
+	end
 	molo.Parent = parent
 
 	local ships: { MoloShip } = {}

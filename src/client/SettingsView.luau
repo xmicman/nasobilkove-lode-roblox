@@ -4,16 +4,10 @@
 -- Okno nepropustí klepnutí do hry, klepnutí mimo okno ho zavře. Zvuk tu není, řídí ho nabídka Robloxu.
 local Players = game:GetService("Players")
 
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
 local Texts = require(script.Parent.Texts)
+local UiTheme = require(script.Parent.UiTheme)
 
-local PANEL = Color3.fromHex("0b2f3f")
-local SLAB = Color3.fromHex("fff6e6")
-local INK = Color3.fromHex("0b2f3f")
-local WHITE = Color3.new(1, 1, 1)
-local GOLD = Color3.fromHex("ffd23f")
-local FONT_BIG = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
-local FONT_TEXT = Enum.Font.GothamBold
+local C = UiTheme.COLORS
 
 -- Rozměry okna v bodech (vzhled, ne herní pravidla).
 local WINDOW_W = 380 -- největší šířka okna
@@ -22,7 +16,10 @@ local PAD = 14 -- vnitřní okraj okna
 local HEADER_H = 44 -- nadpis a křížek (dotyková plocha aspoň 44)
 local ROW_H = 52 -- řádek volby (tlačítka aspoň 44)
 local LIMIT_H = 40 -- řádek s odpočtem nebo upozorněním na tah
-local GAP = 8
+local GAP = 12 -- mezi volbami je místo pro bílý rámeček vybrané
+local ICON_SIZE = 64 -- mimo stůl: velká ikona s popiskem pod ní
+local ICON_SIZE_PHONE = 52
+local ICON_CAPTION = 18
 local BLEED = 200 -- pozadí přesahuje do bezpečné oblasti (výřez telefonu)
 
 export type Callbacks = {
@@ -44,6 +41,7 @@ type Fields = {
 	fewer: boolean,
 	standard: boolean,
 	touch: boolean,
+	icon: boolean, -- mimo stůl: velká ikona s popiskem pod ní
 	limitText: string?,
 	callbacks: Callbacks,
 }
@@ -59,36 +57,11 @@ local function corner(parent: Instance, r: UDim)
 	c.Parent = parent
 end
 
-local function sizeLimit(parent: Instance, max: number, min: number)
-	local c = Instance.new("UITextSizeConstraint")
-	c.MaxTextSize = max
-	c.MinTextSize = min
-	c.Parent = parent
+local function textButton(parent: Instance, name: string, text: string, kind: string): TextButton
+	return UiTheme.button(parent, name, text, kind, 22)
 end
 
-local function textButton(parent: Instance, name: string, text: string): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.BackgroundColor3 = SLAB
-	b.BorderSizePixel = 0
-	b.AutoButtonColor = true
-	b.FontFace = FONT_BIG
-	b.TextColor3 = INK
-	b.TextScaled = true
-	b.Text = text
-	corner(b, UDim.new(0, 12))
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	pad.Parent = b
-	sizeLimit(b, 22, 10)
-	b.Parent = parent
-	return b
-end
-
--- Ozubené kolo: tělo, čtyři příčky (osm zubů) a otvor uprostřed v barvě tlačítka.
+-- Ozubené kolo: bílé tělo, čtyři příčky (osm zubů) a tmavý otvor uprostřed.
 local function gear(parent: Instance): Frame
 	local box = Instance.new("Frame")
 	box.Name = "Kolo"
@@ -104,7 +77,7 @@ local function gear(parent: Instance): Frame
 		tooth.Position = UDim2.fromScale(0.5, 0.5)
 		tooth.Size = UDim2.fromScale(0.2, 0.98)
 		tooth.Rotation = i * 45
-		tooth.BackgroundColor3 = INK
+		tooth.BackgroundColor3 = C.gear
 		tooth.BorderSizePixel = 0
 		tooth.Parent = box
 		corner(tooth, UDim.new(0.2, 0))
@@ -113,7 +86,7 @@ local function gear(parent: Instance): Frame
 	body.AnchorPoint = Vector2.new(0.5, 0.5)
 	body.Position = UDim2.fromScale(0.5, 0.5)
 	body.Size = UDim2.fromScale(0.74, 0.74)
-	body.BackgroundColor3 = INK
+	body.BackgroundColor3 = C.gear
 	body.BorderSizePixel = 0
 	body.Parent = box
 	corner(body, UDim.new(0.5, 0))
@@ -121,7 +94,7 @@ local function gear(parent: Instance): Frame
 	hole.AnchorPoint = Vector2.new(0.5, 0.5)
 	hole.Position = UDim2.fromScale(0.5, 0.5)
 	hole.Size = UDim2.fromScale(0.34, 0.34)
-	hole.BackgroundColor3 = SLAB
+	hole.BackgroundColor3 = C.outline
 	hole.BorderSizePixel = 0
 	hole.ZIndex = 2
 	hole.Parent = box
@@ -131,36 +104,32 @@ end
 
 -- Řádek volby: popisek vlevo, dvě tlačítka vpravo, zvolené zlaté.
 local function choice(parent: Instance, name: string, title: string, a: string, b: string): Choice
+	-- Skupina: tmavší zaoblený rámeček se žlutým názvem vlevo a dvěma volbami vpravo.
 	local row = Instance.new("Frame")
 	row.Name = name
-	row.BackgroundTransparency = 1
 	row.Parent = parent
-	local label = Instance.new("TextLabel")
-	label.Name = "Popisek"
-	label.BackgroundTransparency = 1
-	label.Font = FONT_TEXT
-	label.TextColor3 = WHITE
-	label.TextScaled = true
+	UiTheme.section(row)
+	local label = UiTheme.label(row, "Popisek", 22)
+	UiTheme.groupLabel(label)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Text = title
-	label.Position = UDim2.fromScale(0, 0.15)
-	label.Size = UDim2.fromScale(0.36, 0.7)
-	sizeLimit(label, 22, 10)
-	label.Parent = row
-	local first = textButton(row, "A", a)
-	first.Position = UDim2.fromScale(0.38, 0)
-	first.Size = UDim2.new(0.31, -GAP / 2, 1, 0)
-	local second = textButton(row, "B", b)
-	second.Position = UDim2.new(0.69, GAP / 2, 0, 0)
-	second.Size = UDim2.new(0.31, -GAP / 2, 1, 0)
+	label.Position = UDim2.new(0, 10, 0.2, 0)
+	label.Size = UDim2.new(0.34, -10, 0.6, 0)
+	local first = textButton(row, "A", a, "idle")
+	first.Position = UDim2.new(0.36, 0, 0, 8)
+	first.Size = UDim2.new(0.32, -GAP / 2 - 4, 1, -16)
+	local second = textButton(row, "B", b, "idle")
+	second.Position = UDim2.new(0.68, GAP / 2 - 4, 0, 8)
+	second.Size = UDim2.new(0.32, -GAP / 2 - 4, 1, -16)
 	return { row = row, a = first, b = second }
 end
 
-local function mark(c: Choice, second: boolean)
-	c.a.BackgroundColor3 = if second then SLAB else GOLD
-	c.b.BackgroundColor3 = if second then GOLD else SLAB
-	c.a.BackgroundTransparency = if second then 0.35 else 0
-	c.b.BackgroundTransparency = if second then 0 else 0.35
+-- Vybraná volba má svou barvu a bílý rámeček, nevybraná je šedá.
+local function mark(c: Choice, second: boolean, kind: string)
+	UiTheme.setKind(c.a, if second then "idle" else kind)
+	UiTheme.setKind(c.b, if second then kind else "idle")
+	UiTheme.setSelected(c.a, not second)
+	UiTheme.setSelected(c.b, second)
 end
 
 function SettingsView.new(callbacks: Callbacks): SettingsView
@@ -170,40 +139,18 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	gui.DisplayOrder = 20 -- nad panelem, nápisem konce partie i albem
 	gui.Enabled = true
 
-	-- Tlačítko: kolo vlevo, popisek vpravo. Vkládá se do místa v BoardFlat nebo AlbumView.
-	local button = Instance.new("TextButton")
-	button.Name = "Nastaveni"
-	button.BackgroundColor3 = SLAB
-	button.BorderSizePixel = 0
-	button.AutoButtonColor = true
-	button.Text = ""
+	-- Tlačítko: u stolu kolo vlevo a popisek vpravo, mimo stůl velká ikona s popiskem pod ní
+	-- (setSlot s icon). Vkládá se do místa v BoardFlat nebo AlbumView.
+	local button = UiTheme.button(nil, "Nastaveni", Texts.SETTINGS, "helper", 22)
 	button.Size = UDim2.fromScale(1, 1)
-	corner(button, UDim.new(0, 14))
-	local icon = gear(button)
-	icon.AnchorPoint = Vector2.new(0, 0.5)
-	icon.Position = UDim2.new(0, 8, 0.5, 0)
-	icon.Size = UDim2.new(1, 0, 1, -14)
-	local caption = Instance.new("TextLabel")
-	caption.Name = "Popisek"
-	caption.BackgroundTransparency = 1
-	caption.FontFace = FONT_BIG
-	caption.TextColor3 = INK
-	caption.TextScaled = true
-	caption.Text = Texts.SETTINGS
-	caption.AnchorPoint = Vector2.new(1, 0.5)
-	caption.Position = UDim2.new(1, -8, 0.5, 0)
-	caption.Size = UDim2.new(1, -50, 0.62, 0)
-	sizeLimit(caption, 22, 10)
-	caption.Parent = button
+	gear(button)
 
 	-- Pozadí přes celou obrazovku: pohltí klepnutí, aby nešla do hry, a zavře okno.
 	local backdrop = Instance.new("TextButton")
 	backdrop.Name = "Pozadi"
 	backdrop.AutoButtonColor = false
 	backdrop.Text = ""
-	backdrop.BackgroundColor3 = Color3.new(0, 0, 0)
-	backdrop.BackgroundTransparency = 0.55
-	backdrop.BorderSizePixel = 0
+	UiTheme.backdrop(backdrop, 0.55)
 	backdrop.Position = UDim2.fromOffset(-BLEED, -BLEED)
 	backdrop.Size = UDim2.new(1, 2 * BLEED, 1, 2 * BLEED)
 	backdrop.Visible = false
@@ -216,50 +163,31 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	window.Text = ""
 	window.AnchorPoint = Vector2.new(0.5, 0.5)
 	window.Position = UDim2.fromScale(0.5, 0.5)
-	window.BackgroundColor3 = PANEL
-	window.BackgroundTransparency = 0.03
-	window.BorderSizePixel = 0
 	window.Visible = false
 	window.Parent = gui
 	corner(window, UDim.new(0, 18))
+	UiTheme.window(window)
+	-- Velký nadpis přes horní okraj okna.
+	UiTheme.title(window, Texts.SETTINGS)
 
-	local title = Instance.new("TextLabel")
-	title.Name = "Nadpis"
-	title.BackgroundTransparency = 1
-	title.FontFace = FONT_BIG
-	title.TextColor3 = WHITE
-	title.TextScaled = true
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Text = Texts.SETTINGS
-	title.Position = UDim2.fromOffset(PAD, PAD + 6)
-	title.Size = UDim2.new(1, -2 * PAD - HEADER_H - GAP, 0, HEADER_H - 12)
-	sizeLimit(title, 26, 12)
-	title.Parent = window
-
-	local close = textButton(window, "Zavrit", "×")
+	local close = textButton(window, "Zavrit", "×", "exit")
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.new(1, -PAD, 0, PAD)
 	close.Size = UDim2.fromOffset(HEADER_H, HEADER_H)
 	-- Křížek přes skoro celé tlačítko: znak × je v písmu malý.
-	local closePad = close:FindFirstChildOfClass("UIPadding") :: UIPadding
+	local closeCaption = UiTheme.caption(close)
+	local closePad = closeCaption:FindFirstChildOfClass("UIPadding") :: UIPadding
 	closePad.PaddingTop, closePad.PaddingBottom = UDim.new(0, 0), UDim.new(0, 2)
 	closePad.PaddingLeft, closePad.PaddingRight = UDim.new(0, 0), UDim.new(0, 0)
-	local closeLimit = close:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
-	closeLimit.MaxTextSize = 44
+	local closeLimit = closeCaption:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	closeLimit.MaxTextSize = 40
 
 	local effects = choice(window, "Efekty", Texts.SETTINGS_EFFECTS, Texts.EFFECTS_ALL, Texts.EFFECTS_FEWER)
 	local view = choice(window, "Zobrazeni", Texts.SETTINGS_VIEW, Texts.VIEW_GRID, Texts.VIEW_3D)
 
-	local limit = Instance.new("TextLabel")
-	limit.Name = "Limit"
-	limit.BackgroundTransparency = 1
-	limit.Font = FONT_TEXT
-	limit.TextColor3 = GOLD
-	limit.TextScaled = true
-	limit.TextWrapped = true
+	local limit = UiTheme.label(window, "Limit", 20, true)
+	UiTheme.groupLabel(limit)
 	limit.Text = ""
-	sizeLimit(limit, 20, 10)
-	limit.Parent = window
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
@@ -274,6 +202,7 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 		fewer = false,
 		standard = false,
 		touch = false,
+		icon = false,
 		limitText = nil,
 		callbacks = callbacks,
 	}
@@ -311,6 +240,7 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		settingsView:_layout()
 	end)
+	settingsView:_layoutButton()
 	settingsView:_render()
 	settingsView:_layout()
 	return settingsView
@@ -344,16 +274,47 @@ function SettingsView._layout(self: SettingsView)
 	self.window.Size = UDim2.fromOffset(w, h)
 end
 
+-- Tlačítko u stolu: kolo vlevo, popisek vpravo. Mimo stůl: kolo uprostřed, popisek pod tlačítkem.
+function SettingsView._layoutButton(self: SettingsView)
+	local icon = self.button:FindFirstChild("Kolo") :: Frame
+	local caption = UiTheme.caption(self.button)
+	if self.icon then
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Size = UDim2.fromScale(0.62, 0.62)
+		caption.AnchorPoint = Vector2.new(0.5, 0)
+		caption.Position = UDim2.new(0.5, 0, 1, 0)
+		caption.Size = UDim2.new(1, 40, 0, ICON_CAPTION + 8)
+	else
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 8, 0.5, 0)
+		icon.Size = UDim2.new(1, 0, 1, -14)
+		caption.AnchorPoint = Vector2.new(1, 0.5)
+		caption.Position = UDim2.new(1, -4, 0.5, 0)
+		caption.Size = UDim2.new(1, -46, 1, 0)
+	end
+end
+
+-- Velikost ikony mimo stůl (na telefonu menší).
+function SettingsView.iconSize(phone: boolean): number
+	return if phone then ICON_SIZE_PHONE else ICON_SIZE
+end
+
 function SettingsView._render(self: SettingsView)
-	mark(self.effects, self.fewer)
-	mark(self.view, self.standard)
+	mark(self.effects, self.fewer, "main")
+	mark(self.view, self.standard, "helper")
 	self.limit.Text = self.limitText or ""
 end
 
 -- Kam vložit tlačítko (místo v BoardFlat nebo AlbumView). nil: tlačítko schovat.
-function SettingsView.setSlot(self: SettingsView, slot: Instance?)
+-- icon: mimo stůl velká ikona s popiskem pod ní.
+function SettingsView.setSlot(self: SettingsView, slot: Instance?, icon: boolean?)
 	self.button.Parent = slot
 	self.button.Visible = slot ~= nil
+	if (icon == true) ~= self.icon then
+		self.icon = icon == true
+		self:_layoutButton()
+	end
 end
 
 function SettingsView.setValues(self: SettingsView, fewer: boolean, standard: boolean)

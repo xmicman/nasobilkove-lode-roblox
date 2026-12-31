@@ -27,6 +27,9 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13e | `nastaveni` | jedno tlačítko Nastavení místo přepínačů (bez zvuku), volby se ukládají | hotovo |
 | 13f | `otoceni-lode` | tlačítko Otočit s obrázkem lodě a průhledný náhled lodě před položením | hotovo |
 | 13g | `znovu-rozmistit` | tlačítka Začít znovu a Vzít loď zpátky při rozmísťování | hotovo |
+| 13h | `srozumitelne-album` | úvodní věta, důvody vzácností a detail karty s tabulkou | hotovo |
+| 13i | `vzhled-ui` | vzhled ve stylu Robloxu: tlačítka s přechodem, okna, písmo Montserrat | hotovo |
+| 13j | `volna-cesta-ke-stolu` | mola za stolem proti sobě, volná cesta od lávky ke stolu | hotovo |
 | 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.

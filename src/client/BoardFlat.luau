@@ -16,13 +16,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BoardModel = require(script.Parent.BoardModel)
 local Texts = require(script.Parent.Texts)
+local UiTheme = require(script.Parent.UiTheme)
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local SeaTheme = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeaTheme"))
 
--- Barvy z prototypu (reference/prototyp.html, :root).
-local DEEP = Color3.fromHex("07445a")
-local SLAB = Color3.fromHex("fff6e6")
-local INK = Color3.fromHex("0b2f3f")
+-- Barvy moře a lodí (barvy rozhraní jsou v UiTheme).
+local INK = Color3.fromHex("0b2f3f") -- čísla na okraji desky, než je přebarví SeaTheme
 local SUN = Color3.fromHex("ffd23f")
 local WHITE = Color3.new(1, 1, 1)
 -- Barvy moře jsou v SeaTheme, stejné jako na 3D stole. Vlastní loď je na 3D stole model,
@@ -31,14 +30,11 @@ local SHIP = Color3.fromHex("5b2a86")
 local PREVIEW_TRANSPARENCY = 0.45 -- náhled lodě před položením
 -- Poslední výstřely jako ve výpisu: hráč žlutě, soupeř fialově.
 local PURPLE = Color3.fromHex("b48cff")
--- Zůstat v otázce na odchod je výraznější než Odejít.
-local GREEN = Color3.fromHex("3bb273")
 local CONFIRM_WIDTH = 340 -- otázka na odchod: největší šířka
 local CONFIRM_HEIGHT = 170
 
 local FONT_BIG = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
 local FONT_NUM = Enum.Font.GothamBlack
-local FONT_TEXT = Enum.Font.GothamBold
 
 -- Rozměry rozvržení v bodech (vzhled, ne herní pravidla).
 local TILE_SCALE = 0.86 -- políčko v buňce, zbytek je mezera; klepnutí do mezery patří buňce
@@ -219,7 +215,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	board.Visible = false
 	corner(board, UDim.new(0, 16))
 	local shadow = Instance.new("UIStroke")
-	shadow.Color = DEEP
+	shadow.Color = UiTheme.COLORS.outline
 	shadow.Thickness = 2
 	shadow.Transparency = 0.4
 	shadow.Parent = board
@@ -494,7 +490,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	-- Telefon: pevné pozadí pod panelem. 3D stůl pod ním by vypadal jako druhá mřížka.
 	local backdrop = Instance.new("Frame")
 	backdrop.Name = "Backdrop"
-	backdrop.BackgroundColor3 = DEEP
+	backdrop.BackgroundColor3 = UiTheme.COLORS.windowBottom
 	backdrop.BorderSizePixel = 0
 	backdrop.ZIndex = 0
 	backdrop.Visible = false
@@ -517,7 +513,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	eqBox.Name = "Equations"
 	eqBox.LayoutOrder = 1
 	eqBox.Size = UDim2.new(1, 0, 0, 0)
-	eqBox.BackgroundColor3 = DEEP
+	eqBox.BackgroundColor3 = UiTheme.COLORS.card
 	eqBox.BorderSizePixel = 0
 	eqBox.Visible = false
 	corner(eqBox, UDim.new(0, 14))
@@ -525,22 +521,10 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	self.eqBox = eqBox
 
 	for i = 1, 2 do
-		local b = Instance.new("TextButton")
-		b.Name = "Equation" .. i
-		b.AutoButtonColor = false
-		b.BorderSizePixel = 0
-		b.FontFace = FONT_BIG
-		b.TextScaled = true
-		b.Text = ""
+		-- Příklad: ten, který svítí, žlutý s rámečkem, druhý šedý.
+		local b = UiTheme.button(nil, "Equation" .. i, "", "idle", 40)
 		b.Visible = false
-		corner(b, UDim.new(0, 12))
-		local pad = Instance.new("UIPadding")
-		pad.PaddingTop = UDim.new(0.14, 0)
-		pad.PaddingBottom = UDim.new(0.14, 0)
-		pad.PaddingLeft = UDim.new(0, 8)
-		pad.PaddingRight = UDim.new(0, 8)
-		pad.Parent = b
-		self.eqConstraints[i] = sizeLimit(b, 40, 12)
+		self.eqConstraints[i] = UiTheme.caption(b):FindFirstChild("Limit") :: UITextSizeConstraint
 		b.Parent = eqBox
 		self.eqButtons[i] = b
 		local flip = i == 2
@@ -572,23 +556,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	actions.Parent = panel
 	self.actions = actions
 
-	local leave = Instance.new("TextButton")
-	leave.Name = "Leave"
-	leave.BackgroundColor3 = SLAB
-	leave.BorderSizePixel = 0
-	leave.AutoButtonColor = true
-	leave.FontFace = FONT_BIG
-	leave.TextColor3 = INK
-	leave.TextScaled = true
-	leave.Text = Texts.LEAVE
-	corner(leave, UDim.new(0, 14))
-	local leavePad = Instance.new("UIPadding")
-	leavePad.PaddingTop = UDim.new(0, 8)
-	leavePad.PaddingBottom = UDim.new(0, 8)
-	leavePad.PaddingLeft = UDim.new(0, 12)
-	leavePad.PaddingRight = UDim.new(0, 12)
-	leavePad.Parent = leave
-	sizeLimit(leave, 24, 12)
+	local leave = UiTheme.button(nil, "Leave", Texts.LEAVE, "exit", 24)
 	leave.Parent = gui
 	self.leave = leave
 
@@ -604,9 +572,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	confirm.Name = "LeaveConfirm"
 	confirm.Text = ""
 	confirm.AutoButtonColor = false
-	confirm.BackgroundColor3 = Color3.new(0, 0, 0)
-	confirm.BackgroundTransparency = 0.45
-	confirm.BorderSizePixel = 0
+	UiTheme.backdrop(confirm)
 	confirm.Position = UDim2.fromOffset(-200, -200)
 	confirm.Size = UDim2.new(1, 400, 1, 400)
 	confirm.ZIndex = 20
@@ -619,49 +585,31 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
 	box.Position = UDim2.fromScale(0.5, 0.5)
 	box.Size = UDim2.fromOffset(CONFIRM_WIDTH, CONFIRM_HEIGHT)
-	box.BackgroundColor3 = DEEP
-	box.BorderSizePixel = 0
 	box.ZIndex = 21
 	corner(box, UDim.new(0, 18))
+	UiTheme.window(box)
 	local boxSize = Instance.new("UISizeConstraint")
 	boxSize.MaxSize = Vector2.new(CONFIRM_WIDTH, CONFIRM_HEIGHT)
 	boxSize.Parent = box
 	box.Parent = confirm
 
-	local question = Instance.new("TextLabel")
-	question.Name = "Question"
-	question.BackgroundTransparency = 1
+	local question = UiTheme.label(box, "Question", 24, true)
 	question.Position = UDim2.new(0, 16, 0, 14)
 	question.Size = UDim2.new(1, -32, 0, 64)
-	question.Font = FONT_TEXT
-	question.TextColor3 = WHITE
-	question.TextScaled = true
-	question.TextWrapped = true
 	question.Text = Texts.LEAVE_CONFIRM
 	question.ZIndex = 22
-	sizeLimit(question, 24, 12)
-	question.Parent = box
 
-	local function confirmButton(name: string, text: string, color: Color3, textColor: Color3, left: boolean): TextButton
-		local b = Instance.new("TextButton")
-		b.Name = name
+	local function confirmButton(name: string, text: string, kind: string, left: boolean): TextButton
+		local b = UiTheme.button(nil, name, text, kind, 26)
 		b.AnchorPoint = Vector2.new(if left then 0 else 1, 1)
 		b.Position = UDim2.new(if left then 0 else 1, if left then 16 else -16, 1, -16)
 		b.Size = UDim2.new(0.5, -24, 0, 60)
-		b.BackgroundColor3 = color
-		b.BorderSizePixel = 0
-		b.FontFace = FONT_BIG
-		b.TextColor3 = textColor
-		b.TextScaled = true
-		b.Text = text
-		b.ZIndex = 22
-		corner(b, UDim.new(0, 14))
-		sizeLimit(b, 26, 12)
+		UiTheme.setZIndex(b, 22)
 		b.Parent = box
 		return b
 	end
-	local yes = confirmButton("Yes", Texts.LEAVE_YES, SLAB, INK, true)
-	local no = confirmButton("No", Texts.LEAVE_NO, GREEN, WHITE, false)
+	local yes = confirmButton("Yes", Texts.LEAVE_YES, "exit", true)
+	local no = confirmButton("No", Texts.LEAVE_NO, "main", false)
 
 	table.insert(
 		self.connections,
@@ -1088,11 +1036,10 @@ function BoardFlat.render(self: BoardFlat, state: BoardModel.State, result: stri
 		local eq = equations[i]
 		if eq then
 			b.Visible = true
-			b.Text = Texts.equation(eq.a, eq.b, result)
+			UiTheme.setText(b, Texts.equation(eq.a, eq.b, result))
 			b:SetAttribute("On", eq.on)
-			b.BackgroundColor3 = if eq.on then SUN else WHITE
-			b.BackgroundTransparency = if eq.on then 0 else 0.88
-			b.TextColor3 = if eq.on then INK else WHITE
+			UiTheme.setKind(b, if eq.on then "coin" else "idle")
+			UiTheme.setSelected(b, eq.on)
 		else
 			b.Visible = false
 			b:SetAttribute("On", nil)
