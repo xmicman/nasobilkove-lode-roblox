@@ -15,7 +15,9 @@ local FindBadges = require(Shared:WaitForChild("FindBadges"))
 local BadgeView = require(script.Parent.BadgeView)
 local ColorShop = require(script.Parent.ColorShop)
 local CardDetail = require(script.Parent.CardDetail)
+local UserInputService = game:GetService("UserInputService")
 local Texts = require(script.Parent.Texts)
+local HudLayout = require(script.Parent.HudLayout)
 local UiTheme = require(script.Parent.UiTheme)
 
 -- Barvy z UiTheme (zadání vzhled-ui).
@@ -36,7 +38,7 @@ local FIND_ORDER = FindBadges.ORDER
 local BADGE_MIN = 28 -- odznak v albu aspoň tak velký, i na telefonu
 
 local BUTTON_H = 48 -- pilulka s mincemi
-local ICON, ICON_PHONE = 64, 52 -- ikony Album a Nastavení mimo stůl, popisek pod nimi
+local ICON, ICON_PHONE = 64, 52 -- ikona Album mimo stůl, popisek pod ní
 local ICON_CAPTION = 22
 local PHONE_HEIGHT = 500 -- nižší obrazovka (telefon) má menší ikony
 local CLOSE_SIZE = 48
@@ -170,7 +172,7 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	gui.DisplayOrder = 7
 	gui.Enabled = false
 
-	-- Mimo stůl pod horní lištou Robloxu: ikony Album a Nastavení u sebe, za nimi mince.
+	-- Mimo stůl pod horní lištou Robloxu: vlevo ikona Album a za ní mince, Nastavení vpravo (HudLayout).
 	local albumButton = button(gui, "Album", Texts.ALBUM, "helper")
 	albumButton.Position = UDim2.fromOffset(12, 6)
 	book(albumButton)
@@ -217,7 +219,7 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	coins.Size = UDim2.new(1, -56, 1, 0)
 	UiTheme.outline(coins, 2)
 
-	-- Místo pro ikonu Nastavení hned vedle Album.
+	-- Místo pro Nastavení vpravo nahoře, stejně jako u stolu.
 	local settingsSlot = Instance.new("Frame")
 	settingsSlot.Name = "NastaveniMisto"
 	settingsSlot.BackgroundTransparency = 1
@@ -660,17 +662,20 @@ function AlbumView._layout(self: AlbumView, close: TextButton)
 	end
 end
 
--- Horní řada mimo stůl: ikony Album a Nastavení u sebe, za nimi pilulka s mincemi.
+-- Horní řada mimo stůl: vlevo ikona Album a za ní pilulka s mincemi, Nastavení vpravo nahoře
+-- na stejném místě jako u stolu (HudLayout.offTable), u seznamu hráčů Robloxu.
 function AlbumView._layoutTop(self: AlbumView)
 	local area = self.gui.AbsoluteSize
 	local size = if area.Y > 0 and area.Y < PHONE_HEIGHT then ICON_PHONE else ICON
 	local top = 6
 	self.button.Size = UDim2.fromOffset(size, size)
 	self.button.Position = UDim2.fromOffset(12, top)
-	-- Album a Nastavení u sebe, mince za nimi.
-	self.settingsSlot.Size = UDim2.fromOffset(size, size)
-	self.settingsSlot.Position = UDim2.fromOffset(12 + size + 10, top)
-	self.coinsPill.Position = UDim2.fromOffset(12 + 2 * size + 10 + 14, top + math.floor((size - BUTTON_H) / 2))
+	self.coinsPill.Position = UDim2.fromOffset(12 + size + 14, top + math.floor((size - BUTTON_H) / 2))
+	-- Telefon stejně jako v Main (dotyk a kratší strana pod PHONE_SHORT_SIDE).
+	local phone = UserInputService.TouchEnabled and math.min(area.X, area.Y) < Config.PHONE_SHORT_SIDE
+	local r = HudLayout.offTable(area.X, area.Y, phone, Config.FLAT_PADDING)
+	self.settingsSlot.Position = UDim2.fromOffset(r.x, r.y)
+	self.settingsSlot.Size = UDim2.fromOffset(r.w, r.h)
 end
 
 -- Přepne záložku. Otázka na nákup se zavře.
@@ -790,6 +795,30 @@ function AlbumView._render(self: AlbumView)
 		self.daily.Text = ""
 		self.stats.Text = ""
 	end
+end
+
+-- Po změně jazyka: stálé popisky, vysvětlivka vzácností a vše, co skládá _render.
+function AlbumView.relabel(self: AlbumView)
+	UiTheme.setText(self.button, Texts.ALBUM)
+	UiTheme.setText(self.tabAlbum, Texts.ALBUM)
+	UiTheme.setText(self.tabColors, Texts.TAB_COLORS)
+	UiTheme.setText(self.window:FindFirstChild("Zavrit") :: GuiButton, Texts.CLOSE)
+	for _, tag in self.legend:GetChildren() do
+		if tag:IsA("TextLabel") then
+			tag.Text = Texts.rarityReason(tag.Name)
+		end
+	end
+	local dialog = self.confirm:FindFirstChild("Otazka", true)
+	if dialog then
+		UiTheme.setText(dialog:FindFirstChild("Koupit") :: GuiButton, Texts.BUY)
+		UiTheme.setText(dialog:FindFirstChild("Zpet") :: GuiButton, Texts.BACK)
+	end
+	local pending = self.pending
+	self:_render()
+	if pending then
+		self:_setPending(pending)
+	end
+	self.detail:relabel()
 end
 
 -- Nový souhrn ze serveru.

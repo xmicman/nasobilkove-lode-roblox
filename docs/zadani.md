@@ -92,4 +92,4 @@ Tyhle body nejsou potvrzené. Návrh platí, dokud ho někdo nezmění.
 | Limit na tah, aby nikdo neblokoval stůl | žádný odpočet; po 60 sekundách nečinnosti upozornění, po dalších 60 tah propadne, po třetím propadnutí dohraje počítač |
 | Vyrovnání šancí dospělého a dítěte | zatím nic |
 | Počet stolů | dva od každé obtížnosti |
-| Angličtina | až po české verzi, texty držet na jednom místě |
+| Angličtina | hotovo: volba v Nastavení, texty v `src/client/lang` (změna volba-jazyka) |

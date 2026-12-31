@@ -71,6 +71,75 @@ function Placement.preview(ships: { { string } }, row: number, col: number, vert
 	return { cells = cells, ok = GameLogic.fits(ships, cells) }
 end
 
+-- Přetažení položené lodě. from: políčko, za které hráč loď chytil, to: políčko při puštění,
+-- vertical: směr přetahované lodě. Loď se drží za chycené políčko, u kraje se posune dovnitř
+-- (GameLogic.shipCells) a nesmí se dotýkat ostatních lodí. Zůstane na stejném místě v seznamu.
+local function moveTarget(ships: { { string } }, from: any, to: any, vertical: any): (number?, { string }?, string)
+	if type(from) ~= "table" or type(to) ~= "table" or type(vertical) ~= "boolean" then
+		return nil, nil, "bad"
+	end
+	local fr, fc = rawget(from, "row"), rawget(from, "col")
+	local tr, tc = rawget(to, "row"), rawget(to, "col")
+	for _, v in { fr, fc, tr, tc } do
+		if type(v) ~= "number" or v % 1 ~= 0 then
+			return nil, nil, "bad"
+		end
+	end
+	if not MathUtils.onGrid(fr, fc) or not MathUtils.onGrid(tr, tc) then
+		return nil, nil, "bad"
+	end
+	local grabbed = MathUtils.key(fr, fc)
+	for index, ship in ships do
+		local at = table.find(ship, grabbed)
+		if at then
+			local offset = at - 1
+			local row = if vertical then math.max(1, tr - offset) else tr
+			local col = if vertical then tc else math.max(1, tc - offset)
+			local cells = GameLogic.shipCells(row, col, #ship, vertical)
+			local others = table.clone(ships)
+			table.remove(others, index)
+			if not GameLogic.fits(others, cells) then
+				return index, cells, "blocked"
+			end
+			if table.concat(cells, ";") == table.concat(ship, ";") then
+				return index, cells, "same"
+			end
+			return index, cells, "moved"
+		end
+	end
+	return nil, nil, "bad"
+end
+
+-- Vrací nové lodě a kód: "moved", "same" (stejné místo), "blocked" (dotýkala by se), "bad" (data, mřížka, from není na lodi).
+function Placement.move(ships: { { string } }, from: any, to: any, vertical: any): ({ { string } }, string)
+	local index, cells, code = moveTarget(ships, from, to, vertical)
+	if code ~= "moved" or not index or not cells then
+		return ships, code
+	end
+	local result = table.clone(ships)
+	result[index] = cells
+	return result, "moved"
+end
+
+-- Náhled přetahované lodě: políčka a jestli tam smí. nil: chybná data nebo from není na lodi.
+function Placement.movePreview(ships: { { string } }, from: any, to: any, vertical: any): Preview?
+	local _, cells, code = moveTarget(ships, from, to, vertical)
+	if not cells then
+		return nil
+	end
+	return { cells = cells, ok = code ~= "blocked" }
+end
+
+-- Směr položené lodě: nastojato, když se políčka liší řádkem.
+function Placement.isVertical(ship: { string }): boolean
+	if #ship < 2 then
+		return false
+	end
+	local r1 = MathUtils.pair(ship[1])
+	local r2 = MathUtils.pair(ship[2])
+	return r1 ~= r2
+end
+
 -- Políčka, kam už další loď nesmí (sousedí s lodí i rohem). Když jsou položené všechny, nic.
 function Placement.blocked(ships: { { string } }): { [string]: boolean }
 	local out: { [string]: boolean } = {}

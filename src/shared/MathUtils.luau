@@ -58,17 +58,14 @@ function MathUtils.parseNumber(raw: any): number?
 	return if n >= 1 and n <= SIZE * SIZE then n else nil
 end
 
--- Dětské vysvětlení, proč číslo v tabulce není.
-function MathUtils.whyMissing(n: number): string
+-- Proč číslo v tabulce není: největší činitel do 10 (small) a druhý činitel (big).
+-- small == 1 znamená prvočíslo. Větu složí jazykový balíček (Texts.whyMissing).
+function MathUtils.missingReason(n: number): { number: number, small: number, big: number }
 	local small = SIZE
 	while n % small ~= 0 do
 		small -= 1
 	end
-	local big = n // small
-	local reason = if small == 1
-		then `Je to prvočíslo, jde složit jen jako 1 × {n}.`
-		else `Třeba {small} × {big} by šlo, ale {big} už je mimo tabulku.`
-	return `Číslo {n} v násobilce 10 × 10 neexistuje! {reason}`
+	return { number = n, small = small, big = n // small }
 end
 
 return MathUtils

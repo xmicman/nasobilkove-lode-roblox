@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BoardModel = require(script.Parent.BoardModel)
 local Texts = require(script.Parent.Texts)
 local UiTheme = require(script.Parent.UiTheme)
+local HudLayout = require(script.Parent.HudLayout)
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local SeaTheme = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeaTheme"))
 
@@ -45,9 +46,7 @@ local DESKTOP_MARGIN = 16
 local DESKTOP_PANEL_WIDTH = 340
 local DESKTOP_ACTIONS_WIDTH = 380
 local GAP = 6
-local LEAVE_PHONE = 120 -- telefon: šířka tlačítka Odejít, vedle něj je štítek s obtížností
 local BACKDROP_BLEED = 200 -- telefon: o kolik pozadí přesahuje okraj ScreenGui do bezpečné oblasti
-local SETTINGS_W = 160 -- šířka tlačítka Nastavení vedle Odejít (na telefonu nejvýš zbytek řádku)
 local TEXT_MAX = 18 -- největší písmo čísla v políčku, se zesvětlením roste
 local TEXT_GROW = 3 -- o kolik bodů roste písmo s každým stupněm zesvětlení
 
@@ -557,10 +556,11 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	self.actions = actions
 
 	local leave = UiTheme.button(nil, "Leave", Texts.LEAVE, "exit", 24)
+	UiTheme.exitIcon(leave)
 	leave.Parent = gui
 	self.leave = leave
 
-	-- Místo pro tlačítko Nastavení vedle Odejít.
+	-- Místo pro tlačítko Nastavení vpravo nahoře (HudLayout).
 	local settingsSlot = Instance.new("Frame")
 	settingsSlot.Name = "NastaveniMisto"
 	settingsSlot.BackgroundTransparency = 1
@@ -736,7 +736,6 @@ function BoardFlat._layout(self: BoardFlat)
 	if self.isPhone then
 		self.eqHeight = 36
 		local eqSpace = if self.eqCount > 0 then self.eqCount * self.eqHeight + (self.eqCount + 1) * GAP + GAP else 0
-		local leaveH = 44
 		self.board.Visible = self.mode ~= "hidden"
 		self.backdrop.Visible = true
 		self.actions.Parent = self.panel
@@ -745,20 +744,20 @@ function BoardFlat._layout(self: BoardFlat)
 		local panelH
 		if w >= h then
 			-- Na šířku: mřížka vlevo přes celou výšku, panel vpravo. Při schované mřížce je vlevo vidět 3D stůl.
-			local side = math.min(h - 2 * pad, w - MIN_PANEL_SIDE - 3 * pad)
-			self.board.Position = UDim2.fromOffset(pad, top + pad)
+			-- Odejít a Nastavení v řádku nahoře nad panelem (HudLayout), mřížka i panel stejně velké.
+			local r = HudLayout.phone({ w = w, h = h, top = top, pad = pad, minPanelSide = MIN_PANEL_SIDE, need = 0 })
+			local side = r.board.w
+			self.board.Position = UDim2.fromOffset(r.board.x, r.board.y)
 			self.board.Size = UDim2.fromOffset(side, side)
-			local x = pad + side + pad
-			local pw = w - x - pad
-			panelH = h - 3 * pad - leaveH
+			local x = r.panel.x
+			panelH = r.panel.h
 			-- U stolu je skok vypnutý a tlačítko Robloxu pro skok schované, panel jde přes celou šířku.
-			self.panel.Position = UDim2.fromOffset(x, top + pad)
-			self.panel.Size = UDim2.fromOffset(pw, panelH)
+			self.panel.Position = UDim2.fromOffset(x, r.panel.y)
+			self.panel.Size = UDim2.fromOffset(r.panel.w, panelH)
 			-- Přesah přes bezpečnou oblast (výřez, spodní lišta iPhonu), kam ScreenGui nesahá.
 			self.backdrop.Position = UDim2.fromOffset(x - pad, -BACKDROP_BLEED)
 			self.backdrop.Size = UDim2.new(0, w - x + pad + BACKDROP_BLEED, 1, 2 * BACKDROP_BLEED)
-			-- Odejít a Nastavení vlevo dole pod panelem.
-			self:_placeBottomRow(x, top + h - pad, pw, leaveH)
+			self:_placeRow(r.leave, r.settings)
 			self.free = { x0 = 0, y0 = top, x1 = pad + side, y1 = top + h }
 		else
 			-- Na výšku: mřížka nahoře přes šířku, panel pod ní. Panel potřebuje místo na dva příklady, info a akce.
@@ -766,20 +765,20 @@ function BoardFlat._layout(self: BoardFlat)
 			local reserve = math.max(self.eqReserve, self.eqCount)
 			local eqReserveH = if reserve > 0 then reserve * self.eqHeight + (reserve + 1) * GAP + GAP else 0
 			local need = eqReserveH + MIN_INFO + GAP + actionsH
-			local side = math.min(w - 2 * pad, h - need - leaveH - 4 * pad)
-			self.board.Position = UDim2.fromOffset((w - side) / 2, top + pad)
+			-- Odejít a Nastavení v řádku nahoře nad mřížkou (HudLayout), mřížka i panel stejně velké.
+			local r = HudLayout.phone({ w = w, h = h, top = top, pad = pad, minPanelSide = MIN_PANEL_SIDE, need = need })
+			local side = r.board.w
+			self.board.Position = UDim2.fromOffset(r.board.x, r.board.y)
 			self.board.Size = UDim2.fromOffset(side, side)
-			local y = top + pad + side + pad
-			-- Panel končí nad řádkem s Odejít a Nastavení.
-			panelH = top + h - y - 2 * pad - leaveH
-			self.panel.Position = UDim2.fromOffset(pad, y)
-			self.panel.Size = UDim2.fromOffset(w - 2 * pad, panelH)
+			local y = r.panel.y
+			panelH = r.panel.h
+			self.panel.Position = UDim2.fromOffset(r.panel.x, y)
+			self.panel.Size = UDim2.fromOffset(r.panel.w, panelH)
 			-- Přesah přes bezpečnou oblast dole (lišta iPhonu), kam ScreenGui nesahá.
 			self.backdrop.Position = UDim2.fromOffset(-BACKDROP_BLEED, y - pad / 2)
 			self.backdrop.Size = UDim2.new(1, 2 * BACKDROP_BLEED, 0, top + h - y + pad / 2 + BACKDROP_BLEED)
-			-- Odejít a Nastavení vlevo dole.
-			self:_placeBottomRow(pad, top + h - pad, w - 2 * pad, leaveH)
-			self.free = { x0 = 0, y0 = top, x1 = w, y1 = y - pad }
+			self:_placeRow(r.leave, r.settings)
+			self.free = { x0 = 0, y0 = r.board.y, x1 = w, y1 = y - pad }
 		end
 		-- Mřížka uvnitř desky s okrajem FLAT_PADDING.
 		self.grid.Size = UDim2.new(1, -2 * pad, 1, -2 * pad)
@@ -804,12 +803,9 @@ function BoardFlat._layout(self: BoardFlat)
 		self.actions.AnchorPoint = Vector2.new(1, 1)
 		self.actions.Position = UDim2.fromOffset(w - DESKTOP_MARGIN, top + h - DESKTOP_MARGIN)
 		self.actions.Size = UDim2.fromOffset(math.min(DESKTOP_ACTIONS_WIDTH, w / 2 - DESKTOP_MARGIN), actionsH)
-		self.leave.AnchorPoint = Vector2.new(0, 0)
-		self.leave.Position = UDim2.fromOffset(DESKTOP_MARGIN, top + 8)
-		self.leave.Size = UDim2.fromOffset(150, 50)
-		self.settingsSlot.AnchorPoint = Vector2.zero
-		self.settingsSlot.Position = UDim2.fromOffset(DESKTOP_MARGIN + 150 + GAP, top + 8)
-		self.settingsSlot.Size = UDim2.fromOffset(SETTINGS_W + 10, 50)
+		-- Odejít vlevo nahoře, Nastavení vpravo nahoře (HudLayout).
+		local r = HudLayout.desktop(w, top)
+		self:_placeRow(r.leave, r.settings)
 		-- Volno nad nejvyšším možným panelem (dva příklady, zpráva a dva výstřely), ať se kamera nehýbe při míření.
 		local reserve = 2 * self.eqHeight + 4 * GAP + self.infoMax
 		self.free = { x0 = 0, y0 = top + 58, x1 = w, y1 = top + h - DESKTOP_MARGIN - reserve - GAP }
@@ -820,18 +816,33 @@ function BoardFlat._layout(self: BoardFlat)
 	self:_sizeEquations()
 end
 
--- Telefon: Odejít a vedle něj Nastavení v řádku zleva od x, y je spodní okraj.
-function BoardFlat._placeBottomRow(self: BoardFlat, x: number, y: number, width: number, height: number)
-	local lw = math.min(width, LEAVE_PHONE)
-	self.leave.AnchorPoint = Vector2.new(0, 1)
-	self.leave.Position = UDim2.fromOffset(x, y)
-	self.leave.Size = UDim2.fromOffset(lw, height)
-	self.settingsSlot.AnchorPoint = Vector2.new(0, 1)
-	self.settingsSlot.Position = UDim2.fromOffset(x + lw + GAP, y)
-	self.settingsSlot.Size = UDim2.fromOffset(math.max(0, math.min(SETTINGS_W, width - lw - GAP)), height)
+-- Odejít a Nastavení podle HudLayout (body v ScreenGui stolu).
+function BoardFlat._placeRow(self: BoardFlat, leave: HudLayout.Rect, settings: HudLayout.Rect)
+	self.leave.AnchorPoint = Vector2.zero
+	self.leave.Position = UDim2.fromOffset(leave.x, leave.y)
+	self.leave.Size = UDim2.fromOffset(leave.w, leave.h)
+	self.settingsSlot.AnchorPoint = Vector2.zero
+	self.settingsSlot.Position = UDim2.fromOffset(settings.x, settings.y)
+	self.settingsSlot.Size = UDim2.fromOffset(settings.w, settings.h)
+end
+
+-- Odejít vlevo nahoře jen při rozmísťování a souboji. Před startem a po konci je v akcích (MatchPanel).
+function BoardFlat.setLeaveCorner(self: BoardFlat, visible: boolean)
+	self.leave.Visible = visible
 end
 
 -- Má se Odejít nejdřív zeptat? Otevřená otázka zůstane, i když partie mezitím skončí.
+-- Po změně jazyka: Odejít a otázka na odchod.
+function BoardFlat.relabel(self: BoardFlat)
+	UiTheme.setText(self.leave, Texts.LEAVE)
+	local box = (self.confirm :: any):FindFirstChild("Box")
+	if box then
+		(box:FindFirstChild("Question") :: TextLabel).Text = Texts.LEAVE_CONFIRM
+		UiTheme.setText(box:FindFirstChild("Yes") :: GuiButton, Texts.LEAVE_YES)
+		UiTheme.setText(box:FindFirstChild("No") :: GuiButton, Texts.LEAVE_NO)
+	end
+end
+
 function BoardFlat.setLeaveConfirm(self: BoardFlat, needed: boolean)
 	self.leaveConfirm = needed
 end
@@ -1006,7 +1017,7 @@ local function setBands(self: BoardFlat, ar: number?, ac: number?)
 	end
 end
 
--- Moře soupeře s mířením. result nahradí „?“ v příkladech (rozepsané číslo nebo známý výsledek).
+-- Moře soupeře s mířením. result nahradí „?“ v příkladech (jen známý výsledek, BoardModel.equationResult).
 function BoardFlat.render(self: BoardFlat, state: BoardModel.State, result: string?)
 	local ar, ac = state.row, state.col
 	if self.mode == "enemy" then
@@ -1059,7 +1070,8 @@ function BoardFlat.renderOwn(
 	self: BoardFlat,
 	ships: { [string]: boolean },
 	blocked: { [string]: boolean },
-	foeMarks: { [string]: BoardModel.Mark }
+	foeMarks: { [string]: BoardModel.Mark },
+	faded: { [string]: boolean }? -- přetahovaná loď, ztlumená na původním místě
 )
 	if self.mode ~= "own" then
 		return
@@ -1075,7 +1087,7 @@ function BoardFlat.renderOwn(
 				elseif view.ship then "ship"
 				elseif view.blocked then "block"
 				else "water"
-			look(self, cell, state, view.text)
+			look(self, cell, state, view.text, faded ~= nil and faded[`{row},{col}`] == true)
 		end
 	end
 end

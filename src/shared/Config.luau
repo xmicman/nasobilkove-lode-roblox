@@ -24,10 +24,14 @@ return table.freeze({
 	-- Nastavení hráče: výchozí hodnoty pro nového hráče i starší uložený postup. Zvuk v nastavení
 	-- není, hlasitost si hráč řídí v nabídce Robloxu.
 	-- effects: "all" (vše) | "fewer" (méně), view: "grid" (Mřížka) | "table" (3D stůl, jen dotykové).
-	SETTINGS_DEFAULT = { effects = "all", view = "grid" },
+	SETTINGS_DEFAULT = { effects = "all", view = "grid", language = "auto" }, -- language: auto = podle Robloxu a zařízení
 	ROTATE_SECONDS = 0.25, -- jak dlouho se otáčí loď na tlačítku Otočit (s méně efekty hned)
 	SETTINGS_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma změnami nastavení odeslanými serveru
 	-- Žebříček (OrderedDataStore). Změna názvu začne žebříček od nuly.
+	-- Značky (CollectionService) pro texty ve světě, které klient přeloží (WorldTexts).
+	TAG_SIGN = "NasobilkoveCedulka",
+	TAG_CAPTAIN = "NasobilkovyPocitac",
+	TAG_BOARD = "NasobilkovaTabule",
 	LEADERBOARD_WINS = "Wins_v1",
 	LEADERBOARD_COINS = "Coins_v1",
 	LEADERBOARD_SIZE = 10,
@@ -109,6 +113,7 @@ return table.freeze({
 	-- Písmo rozhraní ve stylu Robloxu (UiTheme). Kdyby řez nebo česká písmena chyběly, dát sem FONT_TITLE.
 	FONT_UI = { family = "rbxasset://fonts/families/Montserrat.json", weight = "Heavy" },
 	PRESS_SCALE = 0.94, -- jak moc se tlačítko při stisku zmenší
+	LEAVE_GAP = 12, -- mezera mezi Odejít a hlavní akcí (Hrát, Hrát znovu) v bodech
 	-- Zvuky (SoundFx na klientovi). Prázdné id = zvuk se přeskočí, dokud se nenahraje vlastní.
 	-- speed je PlaybackSpeed: nižší zní hlouběji (super-bomba se zástupnými zvuky).
 	-- Textury částic nahrané na Roblox (kopie textur ze Studia), aby fungovaly i ve webové verzi.
@@ -188,8 +193,8 @@ return table.freeze({
 	},
 	-- tapToFire: střílí se klepnutím bez klávesnice, svítí stejná čísla a dosah čísla.
 	TABLES = {
-		{ id = "lehky", name = "Lehký stůl", coins = 1, showNumbers = true, showSum = true, tapToFire = true },
-		{ id = "stredni", name = "Střední stůl", coins = 2, showNumbers = false, showSum = true, tapToFire = false },
-		{ id = "tezky", name = "Těžký stůl", coins = 3, showNumbers = false, showSum = false, tapToFire = false },
+		{ id = "lehky", coins = 1, showNumbers = true, showSum = true, tapToFire = true },
+		{ id = "stredni", coins = 2, showNumbers = false, showSum = true, tapToFire = false },
+		{ id = "tezky", coins = 3, showNumbers = false, showSum = false, tapToFire = false },
 	},
 })

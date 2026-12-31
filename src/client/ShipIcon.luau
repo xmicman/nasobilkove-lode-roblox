@@ -153,6 +153,11 @@ function ShipIcon.new(button: GuiButton): ShipIcon
 	return self
 end
 
+-- Po změně jazyka.
+function ShipIcon.relabel(self: ShipIcon)
+	self.caption.Text = Texts.ROTATE
+end
+
 function ShipIcon._fit(self: ShipIcon, width: number)
 	self.caption.Visible = width >= CAPTION_MIN_WIDTH
 end

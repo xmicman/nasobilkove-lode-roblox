@@ -7,6 +7,7 @@ local ComputerCaptain = require("../src/shared/ComputerCaptain")
 local Config = require("../src/shared/Config")
 local LobbyLayout = require("../src/shared/LobbyLayout")
 local TableSign = require("../src/shared/TableSign")
+local Texts = require("../src/client/Texts")
 
 type Expect = (string, any, any) -> ()
 
@@ -425,7 +426,7 @@ return function(expect: Expect)
 			bots = c.boti,
 			names = c.jmena,
 		}
-		expect(`cedulka: {c.nazev}: text`, TableSign.text(status), c.text)
+		expect(`cedulka: {c.nazev}: text`, Texts.SIGN[TableSign.code(status)], c.text)
 		expect(`cedulka: {c.nazev}: mola`, { TableSign.ships(status, 1), TableSign.ships(status, 2) }, c.mola)
 		expect(`cedulka: {c.nazev}: postava`, TableSign.computerSeats(status), c.postava)
 	end
@@ -441,26 +442,37 @@ return function(expect: Expect)
 	end
 	expect(
 		"cedulka: stejný stav, stejný podpis",
-		TableSign.signature(sample({ 3, 2 }, "Lodivod Krab")),
-		TableSign.signature(sample({ 2, 3 }, "Lodivod Krab"))
+		TableSign.signature(sample({ 3, 2 }, "krab")),
+		TableSign.signature(sample({ 2, 3 }, "krab"))
 	)
 	expect(
 		"cedulka: jiná postava, jiný podpis",
-		TableSign.signature(sample({}, "Lodivod Krab")) ~= TableSign.signature(sample({}, "Plavčík Tuleň")),
+		TableSign.signature(sample({}, "krab")) ~= TableSign.signature(sample({}, "tulen")),
 		true
 	)
 
 	-- ---------- Jména postavy počítače ----------
-	expect("postava: aspoň 8 jmen", #ComputerCaptain.NAMES >= 8, true)
-	local seen = {}
-	for _, name in ComputerCaptain.NAMES do
-		expect(`postava: {name} bez mezery na kraji a bez (AI)`, name == string.gsub(name, "^%s+", "") and not string.find(name, "AI", 1, true), true)
-		expect(`postava: {name} jen jednou`, seen[name], nil)
-		seen[name] = true
+	expect("postava: aspoň 8 jmen", #ComputerCaptain.KEYS >= 8, true)
+	for code, pack in Texts.packs do
+		local seen = {}
+		for _, key in ComputerCaptain.KEYS do
+			local name = pack.CAPTAINS[key]
+			expect(`postava {code}: {key} má jméno`, type(name), "string")
+			if type(name) == "string" then
+				expect(`postava {code}: {name} bez mezery na kraji a bez (AI)`, name == string.gsub(name, "^%s+", "") and not string.find(name, "AI", 1, true), true)
+				expect(`postava {code}: {name} jen jednou`, seen[name], nil)
+				seen[name] = true
+			end
+		end
 	end
-	expect("postava: jméno s (AI)", ComputerCaptain.display("Kapitán Kosatka"), "Kapitán Kosatka (AI)")
+	expect("postava: jméno s (AI)", Texts.packs.cs.captain("kosatka"), "Kapitán Kosatka (AI)")
 	expect("postava: výběr ze seznamu", ComputerCaptain.pick(function(_a: number, b: number): number
 		return b
-	end), ComputerCaptain.NAMES[#ComputerCaptain.NAMES])
-	expect("cedulka: volný stůl", TableSign.text(TableSign.free()), "Volno")
+	end), ComputerCaptain.KEYS[#ComputerCaptain.KEYS])
+	expect("cedulka: volný stůl", TableSign.code(TableSign.free()), "free")
+	for _, code in TableSign.CODES do
+		for lang, pack in Texts.packs do
+			expect(`cedulka {lang}: text pro {code}`, type(pack.SIGN[code]), "string")
+		end
+	end
 end

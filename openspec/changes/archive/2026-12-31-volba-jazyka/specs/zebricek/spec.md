@@ -1,0 +1,35 @@
+## MODIFIED Requirements
+
+### Requirement: Tabule v zátoce
+Server SHALL postavit na ostrůvku tabuli se dvěma sloupci: „Výhry“ a „Mince“, nadpisy v jazyce hráče. V každém je nejvýš 10 hráčů ze všech serverů hry, seřazených od nejvyššího čísla, s pořadím, zobrazovaným jménem z Robloxu a číslem. Hráč s 0 výhrami nebo 0 mincemi se v daném sloupci MUST NOT objevit. Tabule MUST NOT stát v záběru hráče u stolu a MUST NOT blikat ani se hýbat. Ručně postavenou tabuli `Zebricek` ve `Workspace` server MUST NOT stavět znovu, jen do ní píše.
+
+#### Scenario: Plná tabule
+- **WHEN** ve hře je 15 hráčů s výhrami 1 až 15
+- **THEN** sloupec Výhry ukazuje pořadí 1 až 10 s výhrami 15 až 6
+
+#### Scenario: Málo hráčů
+- **WHEN** výhru má zatím jen jeden hráč a mince tři hráči
+- **THEN** ve sloupci Výhry je jeden řádek a ve sloupci Mince tři
+
+#### Scenario: Pohled od stolu
+- **WHEN** hráč sedí na `Seat1` nebo na `Seat2` a míří na moře soupeře
+- **THEN** tabuli nevidí a deska zůstává celá vidět
+
+#### Scenario: Tabule v angličtině
+- **WHEN** hráč s angličtinou přijde k tabuli
+- **THEN** vidí anglický nadpis a nadpisy sloupců, jména a čísla jsou stejná jako u hráče s češtinou
+
+### Requirement: Seznam hráčů na serveru
+Server SHALL v seznamu hráčů vpravo nahoře ukázat u každého hráče na serveru jeho výhry a mince získané celkem a změnit je hned po každé změně. Sloupce jsou společné pro všechny hráče, proto MUST mít názvy bez jazyka: „🏆“ pro výhry a „🪙“ pro mince. Do seznamu MUST NOT dávat nic jiného z postupu.
+
+#### Scenario: Zásah
+- **WHEN** hráč na středním stole zasáhne 2 políčka
+- **THEN** v seznamu hráčů má hned o 40 mincí víc
+
+#### Scenario: Nákup
+- **WHEN** hráč se 700 mincemi koupí Korálový útes
+- **THEN** v seznamu hráčů má dál 700 mincí
+
+#### Scenario: Názvy sloupců
+- **WHEN** na serveru hraje hráč s češtinou a hráč s angličtinou
+- **THEN** oba vidí v seznamu hráčů sloupce „🏆“ a „🪙“

@@ -133,6 +133,14 @@ function CardDetail.isOpen(self: CardDetail): boolean
 	return self.gui.Enabled
 end
 
+-- Po změně jazyka: otevřený detail se složí znovu.
+function CardDetail.relabel(self: CardDetail)
+	local n = self.number
+	if n and self:isOpen() then
+		self:show(n, self.owned)
+	end
+end
+
 function CardDetail.close(self: CardDetail)
 	self.gui.Enabled = false
 	self.number = nil

@@ -1,9 +1,12 @@
 --!strict
 -- Žebříček: tabule v zátoce (výhry a mince získané celkem ze všech serverů, OrderedDataStore)
--- a seznam hráčů na serveru (leaderstats). Řádky skládá Shared/Leaderboard.
+-- a seznam hráčů na serveru (leaderstats). Řádky vybere Shared/Leaderboard. Server píše jen jména
+-- a čísla (atributy Rows a BoardState), nadpisy a řádky v jazyce hráče skládá klient (WorldTexts).
 -- Když úložiště nejde, tabule ukáže poslední známé pořadí a hra běží dál.
 
+local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserService = game:GetService("UserService")
@@ -29,8 +32,9 @@ local coinsStore: OrderedDataStore? = nil
 -- Co už je v žebříčku zapsané, ať se nezapisuje znovu totéž.
 local written: { [number]: { wins: number, coins: number } } = {}
 local names: { [number]: string } = {}
-local columns: { wins: { string }?, coins: { string }? } = { wins = nil, coins = nil }
+local columns: { wins: { Leaderboard.Row }?, coins: { Leaderboard.Row }? } = { wins = nil, coins = nil }
 local labels: { wins: TextLabel?, coins: TextLabel?, status: TextLabel? } = { wins = nil, coins = nil, status = nil }
+local boardGui: SurfaceGui? = nil
 
 -- Jedno upozornění pro vývojáře, hráči nic nevidí.
 local function warnOnce(err: any)
@@ -126,11 +130,15 @@ local function fillGui(gui: SurfaceGui)
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 50
 	gui.LightInfluence = 0
-	label(gui, "Nadpis", UDim2.fromScale(0.05, 0.03), UDim2.fromScale(0.9, 0.14), Leaderboard.TITLE, GOLD)
-	label(gui, "VyhryNadpis", UDim2.fromScale(0.04, 0.19), UDim2.fromScale(0.44, 0.09), Leaderboard.WINS, GOLD)
-	label(gui, "MinceNadpis", UDim2.fromScale(0.52, 0.19), UDim2.fromScale(0.44, 0.09), Leaderboard.COINS, GOLD)
+	gui.AutoLocalize = false
+	gui:SetAttribute("BoardState", "loading")
+	CollectionService:AddTag(gui, Config.TAG_BOARD)
+	boardGui = gui
+	label(gui, "Nadpis", UDim2.fromScale(0.05, 0.03), UDim2.fromScale(0.9, 0.14), "", GOLD)
+	label(gui, "VyhryNadpis", UDim2.fromScale(0.04, 0.19), UDim2.fromScale(0.44, 0.09), "", GOLD)
+	label(gui, "MinceNadpis", UDim2.fromScale(0.52, 0.19), UDim2.fromScale(0.44, 0.09), "", GOLD)
 	-- Dokud se žebříček nenačte, jedna věta přes celou tabuli místo sloupců.
-	local status = label(gui, "Stav", UDim2.fromScale(0.05, 0.45), UDim2.fromScale(0.9, 0.12), Leaderboard.LOADING, TEXT)
+	local status = label(gui, "Stav", UDim2.fromScale(0.05, 0.45), UDim2.fromScale(0.9, 0.12), "", TEXT)
 	labels.status = status
 	local function column(name: string, x: number): TextLabel
 		local l = label(gui, name, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.44, 0.66), "", TEXT)
@@ -205,13 +213,16 @@ local function render()
 	local loaded = columns.wins ~= nil and columns.coins ~= nil
 	local w, c, st = labels.wins, labels.coins, labels.status
 	if w then
-		w.Text = if loaded then Leaderboard.column(columns.wins) else ""
+		w:SetAttribute("Rows", if loaded then HttpService:JSONEncode(columns.wins) else nil)
 	end
 	if c then
-		c.Text = if loaded then Leaderboard.column(columns.coins) else ""
+		c:SetAttribute("Rows", if loaded then HttpService:JSONEncode(columns.coins) else nil)
 	end
 	if st then
 		st.Visible = not loaded
+	end
+	if boardGui then
+		boardGui:SetAttribute("BoardState", if loaded then "ok" else "loading")
 	end
 end
 

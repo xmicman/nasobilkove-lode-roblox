@@ -273,6 +273,16 @@ function EndBanner.show(
 	end
 end
 
+-- Po změně jazyka: jen texty, bez animace a konfet.
+function EndBanner.setTexts(self: EndBanner, title: string, detail: string, rewards: string)
+	if not self.visible then
+		return
+	end
+	self.title.Text = title
+	self.detail.Text = detail
+	self.rewards.Text = rewards
+end
+
 function EndBanner.hide(self: EndBanner)
 	if not self.visible then
 		return

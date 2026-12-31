@@ -7,6 +7,7 @@ local TextService = game:GetService("TextService")
 
 local ShipIcon = require(script.Parent.ShipIcon)
 local Texts = require(script.Parent.Texts)
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")) :: any
 local UiTheme = require(script.Parent.UiTheme)
 
 local C = UiTheme.COLORS
@@ -35,6 +36,7 @@ export type Callbacks = {
 	onFire: () -> (),
 	onAgain: () -> (),
 	onOwnSea: () -> (), -- Moje moře / Zpět na střelbu
+	onLeave: () -> (), -- Odejít v řádku s hlavní akcí (před startem a po konci), bez otázky
 }
 
 -- Poslední výstřel ve výpisu: příklady v obou pořadích pod sebou, výsledek vpravo.
@@ -54,6 +56,7 @@ export type View = {
 	rotateAnimate: boolean?, -- hráč právě klepl na Otočit a efekty nejsou omezené
 	allPlaced: boolean,
 	placingDone: boolean, -- hráč klepl na Hotovo a čeká na soupeře
+	draft: boolean?, -- před startem pokládá lodě (lode-hned-po-usednuti): tlačítka pro lodě bez Hotovo a odpočtu
 	secondsLeft: number?,
 	yourTurn: boolean,
 	typed: string,
@@ -93,6 +96,7 @@ type Fields = {
 	tapTitle: TextLabel,
 	tapNote: TextLabel,
 	again: TextButton,
+	leave: TextButton, -- Odejít vedle hlavní akce
 	ownSea: TextButton, -- Moje moře / Zpět na střelbu, řádek nad klávesnicí nebo tlačítkem výstřelu
 	connections: { RBXScriptConnection },
 	view: View?,
@@ -274,6 +278,16 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	again.Size = UDim2.new(1, 0, 0, START_HEIGHT)
 	on(again, callbacks.onAgain)
 
+	-- Odejít před startem a po konci partie: třetina řádku vlevo, hlavní akce dvě třetiny vpravo (u palce).
+	-- Mezi nimi je mezera Config.LEAVE_GAP, ať se netrefí omylem. Výšku řádku nastaví render.
+	local leave = makeButton(actions, "LeaveAction", Texts.LEAVE, "exit")
+	UiTheme.exitIcon(leave)
+	leave.Size = UDim2.new(1 / 3, -Config.LEAVE_GAP / 2, 0, START_HEIGHT)
+	on(leave, callbacks.onLeave)
+	for _, main in { start, again } do
+		main.Size = UDim2.new(2 / 3, -Config.LEAVE_GAP / 2, 0, START_HEIGHT)
+	end
+
 	-- Na počítači nejvyšší info: zpráva a dva poslední výstřely (kvůli rámování kamery).
 	flat:setInfoMax(MESSAGE_DESKTOP + 2 * SHOT_ROW + 2 * GAP)
 
@@ -299,6 +313,7 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 		tapTitle = tapTitle,
 		tapNote = tapNote,
 		again = again,
+		leave = leave,
 		ownSea = ownSea,
 		connections = connections,
 		view = nil,
@@ -424,7 +439,8 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	self.message.Visible = view.info ~= ""
 	-- Info je jen tak vysoké, jak je potřeba, ať nezakrývá stůl. Na telefonu podle délky zprávy.
 	-- Vedle samotného tlačítka startu nebo Hrát znovu je zpráva stejně vysoká jako tlačítko (vyšší, jen když se text nevejde).
-	local single = (phase == "idle" and view.canStart) or phase == "finished"
+	local draft = phase == "idle" and view.draft == true
+	local single = (phase == "idle" and view.canStart and not draft) or phase == "finished"
 	local messageH = if self.isPhone then self:_messageHeight(view.info)
 		elseif single and view.info ~= "" then math.max(START_HEIGHT, self:_messageHeight(view.info))
 		else MESSAGE_DESKTOP
@@ -433,7 +449,7 @@ function MatchPanel.render(self: MatchPanel, view: View)
 
 	-- Akce podle fáze.
 	local showStart = phase == "idle" and view.canStart
-	local showPlace = phase == "placing"
+	local showPlace = phase == "placing" or draft
 	local battle = phase == "battle"
 	local viewing = battle and view.viewingOwn
 	local showOwn = battle and (view.viewingOwn or view.canViewOwn)
@@ -451,6 +467,17 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	self.keypad.Visible = showKeys
 	self.tapFire.Visible = showTap
 	self.again.Visible = showAgain
+	-- Před startem a po konci je Odejít tady, ne vlevo nahoře (Main schová roh přes BoardFlat).
+	local showLeave = phase == "idle" or phase == "finished"
+	self.leave.Visible = showLeave
+	-- Před startem jsou tlačítka pro lodě na stejném místě jako při rozmísťování a řádek Odejít a Hrát pod nimi.
+	local rowY = if draft then 2 * keyH + 2 * GAP else 0
+	self.leave.Position = UDim2.new(0, 0, 0, rowY)
+	for _, main in { self.start, self.again } do
+		main.Position = UDim2.new(1 / 3, Config.LEAVE_GAP / 2, 0, rowY)
+	end
+	self.ready.Visible = not draft
+	self.timer.Visible = not draft
 	if showStart then
 		UiTheme.setText(self.start, view.startText)
 		setEnabled(self.start, view.startEnabled)
@@ -468,8 +495,9 @@ function MatchPanel.render(self: MatchPanel, view: View)
 		setEnabled(self.direction, canRotate)
 		setEnabled(self.random, not view.placingDone)
 		local anyShip = (view.shipsPlaced or 0) > 0 and not view.placingDone
-		setEnabled(self.clear, anyShip)
-		setEnabled(self.undo, anyShip)
+		-- Bez lodí a po Hotovo jsou schované, místo zůstane prázdné (skryta-neaktivni-tlacitka).
+		self.clear.Visible = anyShip
+		self.undo.Visible = anyShip
 		self.timer.Text = if view.secondsLeft then Texts.secondsLeft(view.secondsLeft) else ""
 	end
 	if showKeys then
@@ -483,25 +511,46 @@ function MatchPanel.render(self: MatchPanel, view: View)
 		-- Bez druhého řádku je nadpis přes celé tlačítko.
 		local note = view.fireNote ~= ""
 		self.tapTitle.Text = view.fireTitle
-		self.tapTitle.Size = UDim2.new(1, 0, if note then 0.6 else 1, -6)
+		-- Druhý řádek končí nad tmavším spodním lemem tlačítka (UiTheme, 88 % výšky).
+		self.tapTitle.Size = UDim2.new(1, 0, if note then 0.56 else 1, -6)
 		self.tapNote.Text = view.fireNote
 		self.tapNote.Visible = note
-		self.tapNote.Position = UDim2.fromScale(0, 0.6)
-		self.tapNote.Size = UDim2.fromScale(1, 0.4)
+		self.tapNote.Position = UDim2.fromScale(0, 0.54)
+		self.tapNote.Size = UDim2.fromScale(1, 0.3)
 		setEnabled(self.tapFire, view.canFire)
 		for _, label in { self.tapTitle, self.tapNote } do
 			label.TextColor3 = if view.canFire then C.text else C.muted
 		end
 	end
 
-	local height = if showStart or showAgain
+	local height = if draft
+		then 2 * keyH + 2 * GAP + START_HEIGHT
+		elseif showStart or showAgain or showLeave
 		then START_HEIGHT
-		elseif viewing then keyH
+		-- Při prohlížení vlastního moře zůstane výška jako se střelbou: Zpět na střelbu je tam, kde bylo Moje moře.
+		elseif viewing then (if view.tapToFire then self:_tapHeight() else 2 * keyH + GAP) + keyH + GAP
 		elseif showTap then self:_tapHeight() + ownShift
 		elseif showKeys then 2 * keyH + GAP + ownShift
 		elseif showPlace then 2 * keyH + GAP
 		else 0
 	self.flat:setActionsHeight(height)
+end
+
+-- Po změně jazyka: stálé popisky. Ostatní složí render() (Main ho po změně zavolá).
+function MatchPanel.relabel(self: MatchPanel)
+	UiTheme.setText(self.random, Texts.RANDOM)
+	UiTheme.setText(self.clear, Texts.RESTART_PLACING)
+	UiTheme.setText(self.undo, Texts.UNDO_SHIP)
+	UiTheme.setText(self.ready, Texts.READY)
+	UiTheme.setText(self.leave, Texts.LEAVE)
+	local delete = self.keypad:FindFirstChild("Delete") :: GuiButton?
+	if delete then
+		UiTheme.setText(delete, Texts.DELETE)
+	end
+	self.shipIcon:relabel()
+	if self.view then
+		self:render(self.view)
+	end
 end
 
 -- Jen odpočet, bez celého vykreslení.

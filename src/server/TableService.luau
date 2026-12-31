@@ -10,6 +10,7 @@
 -- Na sedadle, za které hraje počítač, sedí postava počítače se jménem s „(AI)“ (TableSign.computerSeats).
 -- Postava není hráč, TableMatch ji vidí jako prázdné sedadlo, ale nikdo jiný si tam nesedne.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -18,7 +19,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local LobbyLayout = require(Shared:WaitForChild("LobbyLayout"))
 local TableSign = require(Shared:WaitForChild("TableSign"))
-local ComputerCaptain = require(Shared:WaitForChild("ComputerCaptain"))
 
 local MANUAL_TABLE = "GameTable"
 local SEAT_SIZE = Vector3.new(2, 0.2, 2)
@@ -276,6 +276,7 @@ local function buildSign(frame: CFrame, parent: Instance): { TextLabel }
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = SIGN_PIXELS
 		gui.LightInfluence = 0
+		gui.AutoLocalize = false
 		gui.Parent = board
 		local label = Instance.new("TextLabel")
 		label.Name = "Text"
@@ -287,6 +288,9 @@ local function buildSign(frame: CFrame, parent: Instance): { TextLabel }
 		label.TextColor3 = SIGN_TEXT
 		label.TextScaled = true
 		label.Text = ""
+		-- Text podle jazyka hráče dosadí klient (WorldTexts) podle atributu SignCode.
+		label:SetAttribute("SignCode", "free")
+		CollectionService:AddTag(label, Config.TAG_SIGN)
 		label.Parent = gui
 		table.insert(labels, label)
 	end
@@ -528,7 +532,10 @@ local function placeComputer(tableId: string, side: number, name: string, base: 
 		return { name = name, seat = seat, model = nil }
 	end
 	model.Name = "Pocitac" .. side
-	humanoid.DisplayName = ComputerCaptain.display(name)
+	-- Jméno podle jazyka hráče nastaví klient (WorldTexts) lokálně podle atributu Captain.
+	humanoid.DisplayName = "(AI)"
+	model:SetAttribute("Captain", name)
+	CollectionService:AddTag(model, Config.TAG_CAPTAIN)
 	model:PivotTo(seat.CFrame * CFrame.new(0, 2, 0))
 	model.Parent = tables[tableId] or Workspace
 	local animator = humanoid:FindFirstChildOfClass("Animator")
@@ -604,9 +611,9 @@ function TableService.setStatus(tableId: string, status: TableSign.Status)
 		return
 	end
 	decor.signature = signature
-	local text = TableSign.text(status)
+	local code = TableSign.code(status)
 	for _, label in decor.labels do
-		label.Text = text
+		label:SetAttribute("SignCode", code)
 	end
 	for side, ships in decor.molos do
 		local left = TableSign.ships(status, side)

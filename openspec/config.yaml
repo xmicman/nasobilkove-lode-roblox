@@ -22,6 +22,7 @@ rules:
     - Pravidlo, které jde ověřit mimo Studio, přidej i do tests/scenare.json.
   design:
     - Uveď, co běží na serveru a co na klientovi, a co přesně klient dostane.
+    - Uveď, kterých invariantů z docs/invarianty.md se změna týká a proč je neporuší.
   tasks:
     - Poslední skupina úkolů je vždy ruční zkouška ve Studiu na počítači a v emulátoru telefonu.
 

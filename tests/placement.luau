@@ -2,6 +2,8 @@
 -- Testy rozmístění po klepnutí a nápovědy. Spouští je tests/run.luau.
 local Hints = require("../src/shared/Hints")
 local Placement = require("../src/shared/Placement")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 
 return function(expect: (string, any, any) -> ())
 	local function keys(set: { [string]: boolean }): { string }
@@ -82,4 +84,20 @@ return function(expect: (string, any, any) -> ())
 	end
 	expect("náhled odpovídá položení", mismatch, {})
 	expect("náhled mimo mřížku", Placement.preview({}, 0, 3, false), nil)
+
+	-- Přetažení položené lodě (presunuti-lodi)
+	for _, c in serde.decode("json", fs.readFile("tests/scenare.json")).presun.pripady do
+		local from = { row = c.z[1], col = c.z[2] }
+		local to = { row = c.na[1], col = c.na[2] }
+		local moved, moveCode = Placement.move(c.lode, from, to, c.svisle)
+		expect(`přesun: {c.nazev}`, { moved, moveCode }, { c.vysledek, c.kod })
+		local preview = Placement.movePreview(c.lode, from, to, c.svisle)
+		if c.kod == "bad" then
+			expect(`přesun náhled: {c.nazev}`, preview, nil)
+		else
+			expect(`přesun náhled: {c.nazev}`, preview and preview.ok, c.kod ~= "blocked")
+		end
+	end
+	expect("přesun: data místo tabulky", { Placement.move({ { "1,1" } }, "1,1", nil, true) }, { { { "1,1" } }, "bad" })
+	expect("směr lodě", { Placement.isVertical({ "2,2", "3,2" }), Placement.isVertical({ "2,2", "2,3" }) }, { true, false })
 end

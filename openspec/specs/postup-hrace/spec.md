@@ -114,7 +114,7 @@ Dokud hráč sedí u stolu, tlačítko Album ani okno alba se MUST NOT ukazovat.
 - **THEN** vidí všechny čtyři barvy s náhledem a tlačítky aspoň 44 bodů velkými bez posouvání stránky
 
 ### Requirement: Uložení postupu
-Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, objevy, dnešní úkol, počet splněných dnů, koupené barvy, zvolenou barvu a nastavení (Efekty, Zobrazení) tak, aby přežily odpojení i nový server. Ukládá se po konci partie, po nákupu, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
+Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, objevy, dnešní úkol, počet splněných dnů, koupené barvy, zvolenou barvu a nastavení (Jazyk, Efekty, Zobrazení) tak, aby přežily odpojení i nový server. Ukládá se po konci partie, po nákupu, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
 
 #### Scenario: Odpojení uprostřed partie
 - **WHEN** hráč v partii získal 30 mincí a kartu 24 a pak se odpojí
@@ -139,6 +139,10 @@ Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, obj
 #### Scenario: Nastavení na jiném serveru
 - **WHEN** hráč nastaví Efekty na „méně“ a připojí se na jiný server téže hry
 - **THEN** má Efekty „méně“
+
+#### Scenario: Nastavení bez jazyka
+- **WHEN** se připojí hráč s uloženým nastavením Efekty „méně“ z doby před volbou jazyka
+- **THEN** má Efekty „méně“ a jazyk podle Robloxu a zařízení
 
 ### Requirement: Výpadek ukládání
 Když uložený stav nejde načíst nebo uložit, hra SHALL běžet dál beze změny a hráči MUST NOT nic hlásit. Odměny se drží v paměti serveru a načtení i uložení se zkouší znovu. Uložený stav MUST NOT přepsat prázdným nebo starším stavem. Co hráč získal během výpadku, se po úspěšném načtení přičte.
@@ -177,6 +181,10 @@ Server SHALL posílat každému klientovi jen jeho vlastní mince, výhry, karty
 #### Scenario: Rychlé přepínání
 - **WHEN** hráč během 0,3 sekundy přepne Efekty na „méně“, „vše“ a „méně“
 - **THEN** po připojení na jiný server má Efekty „méně“
+
+#### Scenario: Neznámý jazyk
+- **WHEN** klient pošle nastavení s jazykem „de“
+- **THEN** server ho celé zahodí a uložené nastavení se nezmění
 
 ### Requirement: Podoba odznaků
 Každý ze šesti objevů SHALL mít vlastní odznak: kulatou medaili vlastní barvy se značkou. Žádné dva odznaky MUST NOT mít stejnou barvu. Odznaky MUST být nakreslené z prvků rozhraní hry, bez obrázků nahraných na Roblox, a MUST vypadat stejně na počítači, telefonu i ve webové verzi. Nezískaný objev má šedou medaili s otazníkem, která neprozradí jeho barvu ani značku.

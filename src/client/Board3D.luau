@@ -27,7 +27,12 @@ local LEFT: number = Config.BOARD_LEFT
 local TOP: { number } = Config.BOARD_TOP
 local PLATE_TOP: number = Config.PLATE_TOP
 local MARKER_LIFT: number = Config.MARKER_LIFT -- o kolik je dno lodi nad deskou
-local PREVIEW_TRANSPARENCY = 0.55 -- průhledná loď před položením
+-- Náhled a přetahovaná loď nejsou průhledné, jen světlejší. Moře je SurfaceGui na průhledné desce
+-- a Roblox řadí průhledné věci podle vzdálenosti středu: průhledná loď v horních řádcích (dál než
+-- střed moře) by se schovala pod moře a zbyl by z ní jen stěžeň.
+local PREVIEW_LIGHTEN = 0.45 -- náhled lodě před položením: barvy o tolik blíž bílé
+local DRAG_LIGHTEN = 0.65 -- přetahovaná loď na původním místě
+local WHITE = Color3.new(1, 1, 1)
 local PICK_LIFT: number = Config.PICK_LIFT * STEP -- výška roviny pro klepnutí nad deskou
 local DECK: number = Config.SHIP_DECK * STEP -- výška paluby lodi nad jejím dnem
 local DECK_LABEL_Y: number = PLATE_TOP + MARKER_LIFT + DECK + 0.01 -- hodnota nad palubou
@@ -55,10 +60,11 @@ type Ship = {
 	sunk: boolean,
 	fade: number,
 	outline: Highlight?,
+	light: boolean?, -- zesvětlená jako přetahovaná
 }
 
--- Průhledná loď před položením: model a jeho původní barvy (na zakázaném místě zčervená).
-type Preview = { model: Model, colors: { [BasePart]: Color3 } }
+-- Světlá loď před položením: model a jeho původní barvy (na zakázaném místě zčervená).
+type Preview = { model: Model, colors: { [BasePart]: Color3 }, outline: Highlight }
 
 type Fields = {
 	pivot: CFrame,
@@ -586,7 +592,12 @@ end
 -- Vlastní deska: lodě s hodnotami, křížky při rozmísťování a výstřely soupeře.
 function Board3D.renderOwn(
 	self: Board3D,
-	own: { ships: { { string } }, blocked: { [string]: boolean }, foeMarks: { [string]: BoardModel.Mark } }
+	own: {
+		ships: { { string } },
+		blocked: { [string]: boolean },
+		foeMarks: { [string]: BoardModel.Mark },
+		faded: { string }?, -- přetahovaná loď, zůstane zeslabená na původním místě
+	}
 )
 	if not self.alive then
 		return
@@ -601,6 +612,22 @@ function Board3D.renderOwn(
 		end
 		return false
 	end, 0, {})
+	-- Přetahovaná loď zesvětlená, ostatní v původních barvách.
+	local fadedId: string? = nil
+	if own.faded then
+		local sorted = table.clone(own.faded)
+		table.sort(sorted)
+		fadedId = table.concat(sorted, ";")
+	end
+	for id, entry in self.ships do
+		local light = id == fadedId
+		if (entry.light == true) ~= light and not entry.sunk then
+			for part, color in entry.colors do
+				part.Color = if light then color:Lerp(WHITE, DRAG_LIGHTEN) else color
+			end
+			entry.light = light
+		end
+	end
 
 	local seen: { [string]: boolean } = {}
 	local burning: { [string]: number } = {}
@@ -814,7 +841,6 @@ function Board3D.setPreview(self: Board3D, cells: { string }?, ok: boolean)
 		local colors: { [BasePart]: Color3 } = {}
 		for _, part in partsOf(model) do
 			colors[part] = part.Color
-			part.LocalTransparencyModifier = PREVIEW_TRANSPARENCY
 			part.CastShadow = false
 			part.CanQuery = false
 		end
@@ -824,7 +850,14 @@ function Board3D.setPreview(self: Board3D, cells: { string }?, ok: boolean)
 			end
 		end
 		model.Name = "Nahled" .. n
-		entry = { model = model, colors = colors }
+		-- Obrys celé lodi, aby byla vidět celá délka i na světlém moři.
+		local outline = Instance.new("Highlight")
+		outline.Name = "Obrys"
+		outline.FillTransparency = 1
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Adornee = model
+		outline.Parent = model
+		entry = { model = model, colors = colors, outline = outline }
 		self.preview[n] = entry
 	end
 	local e = entry :: Preview
@@ -832,8 +865,9 @@ function Board3D.setPreview(self: Board3D, cells: { string }?, ok: boolean)
 	e.model:PivotTo(self.pivot * CFrame.new(sum / n) * CFrame.Angles(0, angle, 0))
 	local red = Color3.fromHex(self.theme.hit)
 	for part, color in e.colors do
-		part.Color = if ok then color else red
+		part.Color = if ok then color:Lerp(WHITE, PREVIEW_LIGHTEN) else red
 	end
+	e.outline.OutlineColor = if ok then Color3.new(1, 1, 1) else red
 	e.model.Parent = self.folder
 end
 

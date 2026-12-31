@@ -49,11 +49,19 @@ U každého stolu SHALL být cedulka čitelná z lávky i z ostrůvku: „Volno�
 - **THEN** žádnou cedulku nevidí a ostatní hráči na ostrůvku ji vidí dál
 
 ### Requirement: Molo s loděmi
-U každé židle SHALL stát molo se třemi loděmi délek 3, 2 a 2, za stolem na straně dál od chodníku, srovnané s polovinou desky, kde je moře té strany. Lodě na obou molech stolu MUST mířit proti sobě. Molo MUST stát na zemi, nepřekrývat sloupky paluby, stůl, židli ani stan a jít jím projít. Během rozmísťování MUST na molu ubývat položené lodě. Mezi rozmístěním a koncem partie MUST být prázdné, potom zase plné. Molo MUST NOT prozradit, kde lodě na moři leží.
+U každé židle SHALL stát molo se třemi loděmi délek 3, 2 a 2, za stolem na straně dál od chodníku, srovnané s polovinou desky, kde je moře té strany. Lodě na obou molech stolu MUST mířit proti sobě. Molo MUST stát na zemi, nepřekrývat sloupky paluby, stůl, židli ani stan a jít jím projít. Před startem a během rozmísťování MUST na molu ubývat položené lodě. Mezi rozmístěním a koncem partie MUST být prázdné, potom zase plné. Molo MUST NOT prozradit, kde lodě na moři leží.
 
 #### Scenario: Před partií
-- **WHEN** u stolu nikdo nehraje
+- **WHEN** u stolu nikdo nehraje a nikdo nepoložil loď
 - **THEN** obě mola mají tři lodě
+
+#### Scenario: Loď před startem
+- **WHEN** hráč na `Seat1` před startem položí loď délky 3
+- **THEN** na jeho molu zůstanou dvě lodě délky 2 a molo u `Seat2` se nezmění a cedulka dál ukazuje „Čeká hráč. Přisedni si!“
+
+#### Scenario: Odchod před startem
+- **WHEN** hráč na `Seat1` před startem položí dvě lodě a odejde
+- **THEN** jeho molo má zase tři lodě
 
 #### Scenario: Položená loď
 - **WHEN** hráč na `Seat1` při rozmísťování položí loď délky 3

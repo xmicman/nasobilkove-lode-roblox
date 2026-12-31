@@ -92,16 +92,29 @@ function MatchView.build(state: GameLogic.State, side: number, extras: Extras): 
 	return payload
 end
 
+-- Lodě před startem (lode-hned-po-usednuti): jen vlastní lodě hráče, který pohled dostane.
+export type Draft = {
+	ships: { { string } },
+	event: RawEvent?,
+}
+
 -- Hráč sedí u stolu a nehraje. reason: sám (Hrát s počítačem), čeká na konec cizí partie (busy),
 -- nebo může hrát spolu s hráčem, který právě dohrál s počítačem (together).
-function MatchView.idle(level: number, canStart: boolean, reason: IdleReason?, waitingAgain: boolean?): Payload
-	return {
+-- draft: hráč smí před startem pokládat lodě (placing = true) a tohle jsou jeho lodě.
+function MatchView.idle(level: number, canStart: boolean, reason: IdleReason?, waitingAgain: boolean?, draft: Draft?): Payload
+	local payload: Payload = {
 		phase = "idle",
 		tableLevel = level,
 		canStart = canStart,
 		reason = reason or "alone",
 		waitingAgain = waitingAgain == true,
+		placing = draft ~= nil,
 	}
+	if draft then
+		payload.ships = draft.ships
+		payload.event = eventFor(draft.event, 1)
+	end
+	return payload
 end
 
 return MatchView

@@ -2,6 +2,7 @@
 -- Klient u stolu: pozná z atributů TableId a Side, že hráč sedí, a spustí kameru, 3D stůl a obrazovku.
 -- Partii řídí server: klient posílá úkony přes Remotes.MatchAction a kreslí pohled z Remotes.MatchState.
 -- Míření a rozepsané číslo zůstávají jen tady, server dostane až vystřelené číslo.
+local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -11,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Hints = require(Shared:WaitForChild("Hints"))
+local Language = require(Shared:WaitForChild("Language"))
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
 local Placement = require(Shared:WaitForChild("Placement"))
 local SettingsSync = require(Shared:WaitForChild("SettingsSync"))
@@ -31,6 +33,7 @@ local SettingsView = require(script.Parent.SettingsView)
 local ShotFx = require(script.Parent.ShotFx)
 local SoundFx = require(script.Parent.SoundFx)
 local Texts = require(script.Parent.Texts)
+local WorldTexts = require(script.Parent.WorldTexts)
 
 -- Žádný chat. TextChatService je vypnutý v projektu, tohle je pojistka.
 -- CoreGui nemusí být hned připravený, proto pár pokusů.
@@ -42,6 +45,25 @@ task.spawn(function()
 		task.wait(1)
 	end
 end)
+
+-- Seznam hráčů Robloxu: u stolu skrytý (vpravo nahoře je Nastavení), po odchodu zase vidět.
+-- CoreGui nemusí být hned připravený, proto pár pokusů. Novější volba přeruší starší pokusy.
+local playerListToken = 0
+local function showPlayerList(visible: boolean)
+	playerListToken += 1
+	local token = playerListToken
+	task.spawn(function()
+		for _ = 1, 10 do
+			if token ~= playerListToken then
+				return
+			end
+			if pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, visible) then
+				return
+			end
+			task.wait(1)
+		end
+	end)
+end
 
 local SIZE: number = Config.GRID_SIZE
 local player = Players.LocalPlayer
@@ -56,8 +78,16 @@ type Session = {
 	cleanup: () -> (),
 	settingsChanged: (effectsChanged: boolean) -> (), -- volba z okna Nastavení
 	limitLine: () -> string?, -- odpočet nebo upozornění na tah pro okno Nastavení
+	relabel: () -> (), -- po změně jazyka: popisky, zpráva a nápis konce partie znovu
 }
 local session: Session? = nil
+-- Jazyk: ruční volba z nastavení, jinak podle Robloxu a zařízení. Hned při startu, ať se pohledy
+-- postaví rovnou ve správném jazyce.
+local function chosenLanguage(choice: string?): string
+	return Language.resolve(choice, LocalizationService.RobloxLocaleId, LocalizationService.SystemLocaleId)
+end
+Texts.setLanguage(chosenLanguage(nil))
+WorldTexts.start()
 -- Poslední pohled ze serveru. Může přijít dřív, než se sezení spustí.
 local latest: any = nil
 -- Nastavení z okna Nastavení, ukládá se k postupu (SettingsSync, ProfileCore).
@@ -133,6 +163,7 @@ local function useSettings(effectsChanged: boolean)
 	fewerEffects = settingsSync.current.effects == "fewer"
 	standardView = settingsSync.current.view == "table"
 	environment:setFewerEffects(fewerEffects)
+	Texts.setLanguage(chosenLanguage(settingsSync.current.language))
 	settingsView:setValues(fewerEffects, standardView)
 	local current = session
 	if current then
@@ -150,6 +181,11 @@ settingsView = SettingsView.new({
 		useSettings(false)
 		sendSettings()
 	end,
+	onLanguage = function(code: string)
+		SettingsSync.change(settingsSync, "language", code)
+		useSettings(false)
+		sendSettings()
+	end,
 	onOpen = function(open: boolean)
 		-- Album a Nastavení nejsou otevřené naráz.
 		if open then
@@ -159,8 +195,18 @@ settingsView = SettingsView.new({
 		settingsView:setLimit(if open and current then current.limitLine() else nil)
 	end,
 })
-settingsView:setSlot(album.settingsSlot, true)
+settingsView:setSlot(album.settingsSlot)
 settingsView:setTouch(isPhone())
+-- Změna jazyka: popisky všude znovu, rozehraná partie složí zprávy a nápis konce znovu.
+Texts.onChanged(function()
+	album:relabel()
+	settingsView:relabel()
+	WorldTexts.refresh()
+	local current = session
+	if current then
+		current.relabel()
+	end
+end)
 adoptSettings = function(summary: any)
 	if type(summary) == "table" and SettingsSync.received(settingsSync, summary.settings, summary.loaded) then
 		useSettings(true)
@@ -237,11 +283,17 @@ local function start(tableId: string, side: number)
 	local pointerRow: number?, pointerCol: number? = nil, nil
 	local holding: InputObject? = nil -- dotyk nebo levé tlačítko myši stisknuté nad vlastním mořem
 	local previewKey = ""
+	-- Přetažení položené lodě: chycené políčko, směr lodě a loď. Tažení začne až na jiném políčku,
+	-- do té doby je to klepnutí (zvednutí).
+	local grab: { row: number, col: number, vertical: boolean, ship: { string } }? = nil
+	local dragging = false
 	-- Na vlastním tahu prohlíží vlastní moře (Moje moře). Jen dívání, server o něm neví.
 	local viewingOwn = false
 	local viewStart = 0 -- os.clock() klepnutí na Moje moře
 	local viewToken = 0 -- číslo zapnutí: starý odklad návratu pozná, že už neplatí
 	local message: string? = nil -- zpráva po události, zmizí při dalším míření
+	-- Jak zprávu složit znovu po změně jazyka (zpráva se pamatuje jako událost, ne jako text).
+	local remake: (() -> string?)? = nil
 	local deadline: number? = nil -- os.clock() konce rozmístění
 	local limitText: string? = nil -- řádek limitu pro okno Nastavení (z posledního render)
 	-- Efekt výstřelu: do jeho konce je vidět stav před výstřelem a políčka se mění při dopadu.
@@ -250,7 +302,7 @@ local function start(tableId: string, side: number)
 	local sawBattle = false -- souboj proběhl v tomto sezení: konec partie se ukáže s animací
 	local lightDecided = false -- den nebo noc už podle pohledu ze serveru nastavené
 	environment:setSeated(true)
-	type Effect = { by: string, number: number, started: number, text: string? }
+	type Effect = { by: string, number: number, started: number, text: string?, make: (() -> string?)? }
 	local effect: Effect? = nil
 	local effectGeneration = 0
 	-- Po konci efektu kamera chvíli zůstane na moři, kam se střílelo (os.clock() konce).
@@ -258,6 +310,12 @@ local function start(tableId: string, side: number)
 
 	local function phase(): string?
 		return if payload then payload.phase else nil
+	end
+
+	-- Smí hráč pokládat lodě: při rozmísťování před Hotovo, nebo před startem (lode-hned-po-usednuti).
+	local function canPlace(): boolean
+		local p = phase()
+		return (p == "placing" and payload.ready ~= true) or (p == "idle" and payload.placing == true)
 	end
 
 	local function myTurn(): boolean
@@ -373,8 +431,19 @@ local function start(tableId: string, side: number)
 			return
 		end
 		local preview = nil
-		if pointerRow and pointerCol and phase() == "placing" and not payload.ready and not settingsView:isOpen() then
-			preview = Placement.preview(payload.ships or {}, pointerRow, pointerCol, vertical)
+		if pointerRow and pointerCol and canPlace() and not settingsView:isOpen() then
+			if grab then
+				if dragging then
+					preview = Placement.movePreview(
+						payload.ships or {},
+						{ row = grab.row, col = grab.col },
+						{ row = pointerRow, col = pointerCol },
+						grab.vertical
+					)
+				end
+			else
+				preview = Placement.preview(payload.ships or {}, pointerRow, pointerCol, vertical)
+			end
 		end
 		local key = if preview then `{table.concat(preview.cells, ";")}|{preview.ok}` else ""
 		if key == previewKey then
@@ -395,12 +464,25 @@ local function start(tableId: string, side: number)
 		viewingOwn = stillViewing()
 		local p = phase()
 		local ships = if payload and payload.ships then payload.ships else {}
+		-- Tažení skončí s rozmísťováním, po Hotovo, s otevřeným Nastavením a když loď už neleží, kde ji chytil.
+		if grab then
+			local still = false
+			for _, ship in ships do
+				if table.concat(ship, ";") == table.concat(grab.ship, ";") then
+					still = true
+				end
+			end
+			if not still or not canPlace() or settingsView:isOpen() then
+				grab, dragging = nil, false
+			end
+		end
+		local faded = if grab and dragging then grab.ship else nil
 		local allShots = if payload and payload.shots then payload.shots else {}
 		local allFoeShots = if payload and payload.foeShots then payload.foeShots else {}
 		-- Během efektu stav před výstřelem, políčka se mění při dopadu.
 		local myShots = shownShots(allShots, "you")
 		local foeShots = shownShots(allFoeShots, "foe")
-		local blocked = if p == "placing" and not payload.ready then Placement.blocked(ships) else {}
+		local blocked = if canPlace() then Placement.blocked(ships) else {}
 		local foeMarks = BoardModel.marks(foeShots, SIZE)
 		BoardModel.setShots(aim, myShots)
 		-- Lehký stůl během souboje: dosah čísel a kam střílet po zásahu, jen z dopadlých výstřelů.
@@ -420,20 +502,19 @@ local function start(tableId: string, side: number)
 			then "hidden"
 			elseif effect then "hidden"
 			elseif viewingOwn then "own"
-			elseif p == "placing"
+			elseif p == "placing" or canPlace()
 			then "own"
 			elseif p == nil or p == "idle" or myTurn() then "enemy"
 			else "hidden"
 		flat:setMode(mode)
 		-- Během rozmísťování a souboje se Odejít nejdřív zeptá.
 		flat:setLeaveConfirm(p == "placing" or p == "battle")
+		-- Odejít vlevo nahoře jen při rozmísťování a souboji, jinak je v řádku s hlavní akcí.
+		-- Bez partie (ještě nepřišel stav) zůstane v rohu, ať jde odejít vždy.
+		flat:setLeaveCorner(shownPhase ~= "idle" and shownPhase ~= "finished")
 
-		-- Výsledek v příkladu: známý výsledek, jinak rozepsané číslo, jinak „?“.
-		local result: string? = nil
-		if aim.row and aim.col then
-			local goal = BoardModel.cell(aim, aim.row, aim.col).text
-			result = if goal and goal ~= "?" then goal elseif typed ~= "" then typed else nil
-		end
+		-- Výsledek v příkladu: jen známý výsledek, jinak „?“. Napsané číslo je na tlačítku výstřelu (U1).
+		local result = BoardModel.equationResult(aim)
 
 		-- Políčka posledního výstřelu obou hráčů (svatozář žlutě a fialově).
 		local mineFresh, foeFresh = {}, {}
@@ -466,10 +547,10 @@ local function start(tableId: string, side: number)
 			end
 		end
 		board3d:render(aim, wrecks)
-		board3d:renderOwn({ ships = ships, blocked = blocked, foeMarks = foeMarks })
+		board3d:renderOwn({ ships = ships, blocked = blocked, foeMarks = foeMarks, faded = faded })
 		board3d:renderFoeShips(if shownPhase == "finished" then payload.foeShips else nil)
 		flat:render(aim, result)
-		flat:renderOwn(BoardModel.cellSet(ships), blocked, foeMarks)
+		flat:renderOwn(BoardModel.cellSet(ships), blocked, foeMarks, if faded then BoardModel.cellSet({ faded }) else nil)
 
 		-- Lehký stůl: číslo zamířeného políčka pro tlačítko výstřelu.
 		local aimed = if aim.row and aim.col then aim.row * aim.col else nil
@@ -510,12 +591,13 @@ local function start(tableId: string, side: number)
 			againText = view.againText,
 			againEnabled = view.againEnabled,
 			info = view.info,
-			vertical = vertical,
-			shipLength = view.shipLength,
+			vertical = if faded and grab then grab.vertical else vertical,
+			shipLength = if faded then #faded else view.shipLength,
 			shipsPlaced = if payload and type(payload.ships) == "table" then #payload.ships else 0,
 			rotateAnimate = rotateAnimate,
 			allPlaced = view.allPlaced,
 			placingDone = view.placingDone,
+			draft = phase() == "idle" and payload ~= nil and payload.placing == true,
 			secondsLeft = secondsLeft(),
 			yourTurn = view.yourTurn,
 			typed = typed,
@@ -560,14 +642,17 @@ local function start(tableId: string, side: number)
 			then e.by == "foe"
 			elseif h and os.clock() < h.untilTime then h.own
 			-- Po prohře zůstane vlastní moře s poslední potopenou lodí, po výhře moře soupeře.
-			else p == "placing" or (p == "battle" and not myTurn()) or (p == "finished" and payload.won == false)
+			else p == "placing" or canPlace() or (p == "battle" and not myTurn()) or (p == "finished" and payload.won == false)
 		CameraController.sit(model, side, if ownView then "own" else "enemy", free)
 		updatePreview()
 	end
 
-	-- Zpráva k události ze serveru.
-	local function describe(event: any): string?
-		return MatchMessages.describe(payload, event, aim.tapToFire)
+	-- Zpráva k události ze serveru. maker: totéž jako funkce, aby šla složit znovu v jiném jazyce.
+	local function maker(event: any): () -> string?
+		local snapshot = payload
+		return function(): string?
+			return MatchMessages.describe(snapshot, event, aim.tapToFire, UserInputService.TouchEnabled)
+		end
 	end
 
 	-- Konec efektu: střely zmizí, ukáže se zpráva s výsledkem. Volá se i při přeskočení.
@@ -581,6 +666,7 @@ local function start(tableId: string, side: number)
 		board3d:setAnimate(false)
 		if e.text then
 			message = e.text
+			remake = e.make
 		end
 	end
 
@@ -592,7 +678,7 @@ local function start(tableId: string, side: number)
 		end
 	end
 
-	local function startEffect(by: string, shot: any, text: string?)
+	local function startEffect(by: string, shot: any, text: string?, make: (() -> string?)?)
 		finishEffect()
 		effectGeneration += 1
 		local generation = effectGeneration
@@ -616,6 +702,7 @@ local function start(tableId: string, side: number)
 		if fewerEffects then
 			-- Méně efektů: nic neletí, výsledek i zpráva hned. Kamera chvíli zůstane na zasaženém moři.
 			message = text
+			remake = make
 			hold = { own = by == "foe", untilTime = os.clock() + Config.CAMERA_HOLD }
 			endingSound()
 			later(Config.CAMERA_HOLD + 0.01, render)
@@ -626,7 +713,7 @@ local function start(tableId: string, side: number)
 		if by == "you" then
 			message = nil
 		end
-		effect = { by = by, number = shot.number, started = os.clock(), text = text }
+		effect = { by = by, number = shot.number, started = os.clock(), text = text, make = make }
 		board3d:setAnimate(true)
 		local desk: Board3D.Desk = if by == "you" then "enemy" else "own"
 		fx:play(shot.number, shot.hit, {
@@ -691,14 +778,16 @@ local function start(tableId: string, side: number)
 			if event.kind == "shot" then
 				finishEffect()
 			end
-			local text = describe(event)
+			local make = maker(event)
+			local text = make()
 			local list = if event.by == "you" then payload.shots else payload.foeShots
 			local shot = if event.kind == "shot" then lastOf(list) else nil
 			if shot then
 				-- Zpráva s výsledkem až po dopadu.
-				startEffect(event.by, shot, text)
+				startEffect(event.by, shot, text, make)
 			elseif text then
 				message = text
+				remake = make
 			end
 			if event.kind == "shot" and event.by == "you" then
 				BoardModel.clear(aim)
@@ -722,6 +811,16 @@ local function start(tableId: string, side: number)
 
 	local function aimAt(row: number, col: number)
 		local p = phase()
+		if p == "idle" and payload.placing then
+			-- Před startem se na moře soupeře nemíří, jen se řekne proč.
+			message = Texts.FOE_SEA_LATER
+			remake = function(): string?
+				return Texts.FOE_SEA_LATER
+			end
+			sounds:play("tap")
+			render()
+			return
+		end
 		if p == "placing" or p == "finished" or viewingOwn then
 			return
 		end
@@ -733,8 +832,21 @@ local function start(tableId: string, side: number)
 		end
 	end
 
+	-- Během tažení otočí přetahovanou loď (klávesa R nebo Otočit). Směr příští lodě se nemění.
+	local function rotateDrag(): boolean
+		if not (grab and dragging) then
+			return false
+		end
+		grab.vertical = not grab.vertical
+		rotateAnimate = not fewerEffects
+		previewKey = "" -- náhled se překreslí, i když by vyšla stejná políčka
+		updatePreview()
+		render()
+		return true
+	end
+
 	local function placeAt(row: number, col: number)
-		if phase() == "placing" and not payload.ready then
+		if canPlace() then
 			sounds:play("tap")
 			send("place", { row = row, col = col, vertical = vertical })
 		end
@@ -781,6 +893,9 @@ local function start(tableId: string, side: number)
 		-- Míří na políčko a číslo nesedí: nic se neposílá, tah zůstává.
 		if row and col and n ~= row * col then
 			message = Texts.WRONG_ANSWER
+			remake = function(): string?
+				return Texts.WRONG_ANSWER
+			end
 			sounds:play("nope")
 			render()
 			return
@@ -792,10 +907,10 @@ local function start(tableId: string, side: number)
 	flat = BoardFlat.new({
 		onTap = function(row: number, col: number)
 			if flat.mode == "own" then
-				-- Vlastní moře: jen rozmísťování. Při prohlížení v souboji klepnutí nic nedělá.
-				if phase() == "placing" then
-					placeAt(row, col)
-				end
+				-- Vlastní moře: rozmísťování řeší stisk a puštění (InputBegan/InputEnded), jinak by se
+				-- klepnutí poslalo dvakrát a přetažení by po puštění na lodi loď zvedlo.
+				-- Při prohlížení v souboji klepnutí nic nedělá.
+				return
 			else
 				aimAt(row, col)
 			end
@@ -808,6 +923,7 @@ local function start(tableId: string, side: number)
 		onLeave = leaveSeat,
 	})
 	settingsView:setSlot(flat.settingsSlot)
+	showPlayerList(false)
 	panel = MatchPanel.new(flat, {
 		onStart = function()
 			if phase() == "idle" and payload.canStart and not payload.waitingAgain then
@@ -815,7 +931,10 @@ local function start(tableId: string, side: number)
 			end
 		end,
 		onDirection = function()
-			if phase() ~= "placing" or payload.ready or Placement.nextLength(payload.ships or {}) == nil then
+			if rotateDrag() then
+				return
+			end
+			if not canPlace() or Placement.nextLength(payload.ships or {}) == nil then
 				return
 			end
 			vertical = not vertical
@@ -823,17 +942,17 @@ local function start(tableId: string, side: number)
 			render()
 		end,
 		onRandom = function()
-			if phase() == "placing" then
+			if canPlace() then
 				send("random")
 			end
 		end,
 		onClear = function()
-			if phase() == "placing" and not payload.ready and #(payload.ships or {}) > 0 then
+			if canPlace() and #(payload.ships or {}) > 0 then
 				send("clear")
 			end
 		end,
 		onUndo = function()
-			if phase() == "placing" and not payload.ready and #(payload.ships or {}) > 0 then
+			if canPlace() and #(payload.ships or {}) > 0 then
 				send("undo")
 			end
 		end,
@@ -850,6 +969,7 @@ local function start(tableId: string, side: number)
 				send("again")
 			end
 		end,
+		onLeave = leaveSeat,
 		onOwnSea = function()
 			local now = stillViewing()
 			if now or canViewOwn() then
@@ -894,6 +1014,8 @@ local function start(tableId: string, side: number)
 					delete()
 				elseif input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter then
 					fire()
+				elseif input.KeyCode == Enum.KeyCode.R then
+					rotateDrag()
 				end
 				return
 			end
@@ -921,6 +1043,11 @@ local function start(tableId: string, side: number)
 	end
 	local function pointerAt(position: Vector3)
 		pointerRow, pointerCol = ownCellAt(position)
+		-- Chycená loď se začne táhnout, až stisk přejede na jiné políčko.
+		if grab and holding and not dragging and pointerRow and (pointerRow ~= grab.row or pointerCol ~= grab.col) then
+			dragging = true
+			render()
+		end
 		updatePreview()
 	end
 	table.insert(
@@ -930,7 +1057,7 @@ local function start(tableId: string, side: number)
 			if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
 				return
 			end
-			if settingsView:isOpen() or phase() ~= "placing" or payload.ready then
+			if settingsView:isOpen() or not canPlace() then
 				return
 			end
 			-- Na 3D stole patří zpracovaný vstup tlačítkům přes stůl, ne moři.
@@ -940,6 +1067,13 @@ local function start(tableId: string, side: number)
 			local row, col = ownCellAt(input.Position)
 			if row and col then
 				holding = input
+				grab, dragging = nil, false
+				local cell = `{row},{col}`
+				for _, ship in payload.ships or {} do
+					if table.find(ship, cell) then
+						grab = { row = row, col = col, vertical = Placement.isVertical(ship), ship = ship }
+					end
+				end
 				pointerAt(input.Position)
 			end
 		end)
@@ -963,11 +1097,26 @@ local function start(tableId: string, side: number)
 				return
 			end
 			holding = nil
+			local g, wasDragging = grab, dragging
+			grab, dragging = nil, false
 			local row, col = ownCellAt(input.Position)
 			if input.UserInputType == Enum.UserInputType.Touch then
 				-- Dotyk nemá najetí: po puštění náhled zmizí.
 				pointerRow, pointerCol = nil, nil
-				updatePreview()
+			end
+			updatePreview()
+			if g and wasDragging then
+				-- Puštění přetahované lodě: na povoleném místě ji přesune, jinde se nic nezmění.
+				if row and col and not settingsView:isOpen() and canPlace() then
+					local from, to = { row = g.row, col = g.col }, { row = row, col = col }
+					local preview = Placement.movePreview(payload.ships or {}, from, to, g.vertical)
+					if preview and preview.ok then
+						sounds:play("tap")
+						send("move", { from = from, to = to, vertical = g.vertical })
+					end
+				end
+				render()
+				return
 			end
 			-- Puštění mimo vlastní moře nic nepoloží.
 			if row and col and not settingsView:isOpen() then
@@ -1021,9 +1170,26 @@ local function start(tableId: string, side: number)
 		limitLine = function(): string?
 			return limitText
 		end,
+		relabel = function()
+			if message and remake then
+				message = remake()
+			end
+			local e = effect
+			if e and e.make then
+				e.text = e.make()
+			end
+			flat:relabel()
+			panel:relabel()
+			if banner.visible and payload then
+				local title, detail, rewards = MatchMessages.banner(payload)
+				banner:setTexts(title, detail, rewards)
+			end
+			render()
+		end,
 		cleanup = function()
 			alive = false
-			settingsView:setSlot(album.settingsSlot, true)
+			settingsView:setSlot(album.settingsSlot)
+			showPlayerList(true)
 			settingsView:setLimit(nil)
 			for _, connection in connections do
 				connection:Disconnect()

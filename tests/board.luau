@@ -23,6 +23,15 @@ return function(expect: (string, any, any) -> ())
 	local b = BoardModel.new(10, never)
 	expect("6 × 5 zamíří", BoardModel.tap(b, 6, 5), true)
 	expect("6 × 5 příklady", BoardModel.equations(b), { { a = 6, b = 5, on = true }, { a = 5, b = 6, on = false } })
+	-- Výsledek v příkladu: neodkryté „?“ (nil), po výstřelu 30 známý výsledek (priklad-bez-rozepsaneho-cisla).
+	do
+		local r = BoardModel.new(10, never)
+		BoardModel.tap(r, 6, 5)
+		local before = BoardModel.equationResult(r)
+		r.fired[30] = true
+		expect("6 × 5 výsledek v příkladu", { before, BoardModel.equationResult(r) }, { nil, "30" })
+		expect("bez míření žádný výsledek", BoardModel.equationResult(BoardModel.new(10, never)), nil)
+	end
 	local band, stray = 0, {}
 	for row = 1, 10 do
 		for col = 1, 10 do

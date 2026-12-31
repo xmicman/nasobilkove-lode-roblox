@@ -5,6 +5,7 @@ local serde = require("@lune/serde")
 local Config = require("../src/shared/Config")
 local Progress = require("../src/shared/Progress")
 local SettingsSync = require("../src/shared/SettingsSync")
+local Language = require("../src/shared/Language")
 
 return function(expect: (string, any, any) -> ())
 	local data = serde.decode("json", fs.readFile("tests/scenare.json")).nastaveni
@@ -63,19 +64,42 @@ return function(expect: (string, any, any) -> ())
 		expect(`nastavení odeslání: {c.nazev}, nic nečeká`, SettingsSync.wait(sync, 100), nil)
 	end
 
+	-- Jazyk
+	local lang = serde.decode("json", fs.readFile("tests/scenare.json")).jazyk
+	for _, c in lang.detect do
+		expect(`jazyk detect: {c.nazev}`, Language.detect(c.roblox, c.system), c.jazyk)
+	end
+	for _, c in lang.resolve do
+		expect(`jazyk resolve: {c.nazev}`, Language.resolve(c.volba, c.roblox, c.system), c.jazyk)
+	end
+	for _, c in lang.overeni do
+		expect(`jazyk ověření: {c.nazev}`, Progress.settings(c.data), c.vysledek)
+	end
+	for _, c in lang.ulozene do
+		expect(`jazyk uložení: {c.nazev}`, Progress.summary(Progress.sanitize(c.data), 1).settings, c.nastaveni)
+	end
+	do
+		local sync = SettingsSync.new()
+		SettingsSync.change(sync, "language", "en")
+		expect("jazyk odeslání: volba se pošle", SettingsSync.due(sync, 0), { effects = "all", view = "grid", language = "en" })
+		local old = SettingsSync.new()
+		SettingsSync.received(old, { effects = "fewer", view = "grid" } :: any, true)
+		expect("jazyk převzetí: starší bez jazyka", old.current.language, "auto")
+	end
+
 	-- Převzetí uloženého nastavení ze serveru
 	do
 		local sync = SettingsSync.new()
-		local fewer = { effects = "fewer", view = "table" }
+		local fewer = { effects = "fewer", view = "table", language = "auto" }
 		expect("převzetí: nenačtený postup ne", SettingsSync.received(sync, fewer, false), false)
 		expect("převzetí: načtený ano", { SettingsSync.received(sync, fewer, true), sync.current }, { true, fewer })
-		expect("převzetí: jen jednou", SettingsSync.received(sync, { effects = "all", view = "grid" }, true), false)
+		expect("převzetí: jen jednou", SettingsSync.received(sync, { effects = "all", view = "grid", language = "auto" }, true), false)
 		local changed = SettingsSync.new()
 		SettingsSync.change(changed, "effects", "fewer")
 		expect(
 			"převzetí: hráč už změnil",
-			{ SettingsSync.received(changed, { effects = "all", view = "table" }, true), changed.current },
-			{ false, { effects = "fewer", view = "grid" } }
+			{ SettingsSync.received(changed, { effects = "all", view = "table", language = "auto" }, true), changed.current },
+			{ false, { effects = "fewer", view = "grid", language = "auto" } }
 		)
 	end
 end

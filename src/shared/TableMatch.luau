@@ -61,6 +61,13 @@ type Match = {
 
 type Timing = { fire: number, action: number }
 
+-- Lodě před startem (lode-hned-po-usednuti): patří hráči i straně, drží je jen server.
+type Draft = {
+	player: any,
+	ships: { { string } },
+	random: (number, number) -> number,
+}
+
 export type Core = {
 	action: (player: any, action: any, data: any) -> (), -- úkon od klienta (neověřený)
 	seatChanged: (tableId: string, side: number, player: any) -> (), -- TableService.onChange
@@ -75,6 +82,7 @@ function TableMatch.new(env: Env): Core
 	local timing: { [any]: Timing } = {}
 	local lastGeneration = 0
 	local published: { [string]: string } = {} -- poslední stav cedulky podle stolu
+	local drafts: { [string]: { [number]: Draft } } = {} -- lodě před startem podle stolu a strany
 
 	local function rngOf(match: Match): GameLogic.Rng
 		return function(a: number, b: number): number
@@ -149,6 +157,62 @@ function TableMatch.new(env: Env): Core
 		return nil, 0
 	end
 
+	-- Smí hráč u stolu pokládat lodě před startem? Sedí a u stolu není rozehraná partie,
+	-- ani jeho vlastní skončená (ta se opakuje přes again s prázdným mořem).
+	local function canDraft(tableId: string, side: number, player: any): boolean
+		local current = matches[tableId]
+		return not (current and (current.state.phase ~= "finished" or current.sides[side].player == player))
+	end
+
+	-- Lodě hráče před startem. create: založí prázdné, když ještě nejsou.
+	local function draftOf(player: any, create: boolean): Draft?
+		local tableId, side = seatOf(player)
+		if not tableId or not canDraft(tableId, side, player) then
+			return nil
+		end
+		local list = drafts[tableId]
+		if not list then
+			if not create then
+				return nil
+			end
+			list = {}
+			drafts[tableId] = list
+		end
+		local draft = list[side]
+		if draft and draft.player ~= player then
+			draft = nil
+		end
+		if not draft and create then
+			draft = { player = player, ships = {}, random = env.newRandom() }
+			list[side] = draft
+		end
+		return draft
+	end
+
+	local function dropDraft(tableId: string, side: number)
+		local list = drafts[tableId]
+		if list then
+			list[side] = nil
+		end
+	end
+
+	-- Nabídka bez partie. Kdo smí pokládat lodě před startem, dostane jen své lodě.
+	local function idleFor(player: any, tableId: string, side: number, event: MatchView.RawEvent?): MatchView.Payload
+		local level = env.level(tableId)
+		local current = matches[tableId]
+		if current and current.state.phase ~= "finished" then
+			-- U stolu se hraje partie, ve které hráč není: počká na konec.
+			return MatchView.idle(level, false, "busy")
+		end
+		local draft = draftOf(player, false)
+		local own: MatchView.Draft = { ships = if draft then draft.ships else {}, event = event }
+		if env.occupant(tableId, 3 - side) then
+			-- Druhý hráč právě dohrál: mohou hrát spolu, až klepnou oba.
+			return MatchView.idle(level, true, "together", wantsOf(tableId)[side] == true, own)
+		end
+		return MatchView.idle(level, true, "alone", nil, own)
+	end
+
 	-- Pošle hráči aktuální stav: partii, nabídku bez partie, nebo nil, když nesedí.
 	local function refresh(player: any)
 		local tableId, side = seatOf(player)
@@ -161,17 +225,7 @@ function TableMatch.new(env: Env): Core
 			sendTo(player, viewFor(match, mySide, nil))
 			return
 		end
-		local level = env.level(tableId)
-		local current = matches[tableId]
-		if current and current.state.phase ~= "finished" then
-			-- U stolu se hraje partie, ve které hráč není: počká na konec.
-			sendTo(player, MatchView.idle(level, false, "busy"))
-		elseif env.occupant(tableId, 3 - side) then
-			-- Druhý hráč právě dohrál: mohou hrát spolu, až klepnou oba.
-			sendTo(player, MatchView.idle(level, true, "together", wantsOf(tableId)[side] == true))
-		else
-			sendTo(player, MatchView.idle(level, true, "alone"))
-		end
+		sendTo(player, idleFor(player, tableId, side, nil))
 	end
 
 	local function refreshTable(tableId: string)
@@ -222,6 +276,17 @@ function TableMatch.new(env: Env): Core
 			for side = 1, 2 do
 				for _, ship in match.state.players[side].ships do
 					table.insert(placed[side], #ship)
+				end
+			end
+		elseif phase == "none" or phase == "finished" then
+			-- Před startem ubývají lodě na molu podle lodí, které hráč na místě položil.
+			local list = drafts[tableId] or {}
+			for side = 1, 2 do
+				local draft = list[side]
+				if draft and env.occupant(tableId, side) == draft.player then
+					for _, ship in draft.ships do
+						table.insert(placed[side], #ship)
+					end
 				end
 			end
 		end
@@ -381,14 +446,24 @@ function TableMatch.new(env: Env): Core
 			warned = false,
 			gains = { Progress.emptyGain(), Progress.emptyGain() },
 		}
+		local list = drafts[tableId] or {}
 		for side, s in sides do
 			if s.bot then
 				local computer = match.state.players[side]
 				computer.ships = GameLogic.fillShips({}, rngOf(match))
 				computer.ready = true
 				takeOver(match, side)
+			else
+				-- Lodě položené před startem zůstanou. S celou flotilou je strana hned hotová.
+				local draft = list[side]
+				if draft and draft.player == s.player then
+					local me = match.state.players[side]
+					me.ships = draft.ships
+					me.ready = GameLogic.validFleet(draft.ships)
+				end
 			end
 		end
+		drafts[tableId] = nil
 		matches[tableId] = match
 
 		-- Po vypršení času se chybějící lodě doplní každému, kdo ještě není hotový.
@@ -405,7 +480,12 @@ function TableMatch.new(env: Env): Core
 			end
 			beginBattle(match)
 		end)
-		send(match, nil)
+		if match.state.players[1].ready and match.state.players[2].ready then
+			-- Oba hotoví už při startu: rovnou souboj, bez rozmísťování.
+			beginBattle(match)
+		else
+			send(match, nil)
+		end
 		refreshOthers(match)
 	end
 
@@ -448,6 +528,50 @@ function TableMatch.new(env: Env): Core
 		return nil, 0
 	end
 
+	-- Kam patří úkon s loděmi: rozmísťování v partii, nebo lodě před startem. Stejný kód pro obojí.
+	type Target = {
+		ships: { { string } },
+		set: (ships: { { string } }) -> (),
+		reply: (event: MatchView.RawEvent?) -> (),
+		rng: GameLogic.Rng,
+	}
+	local function targetOf(player: any): Target?
+		local match, side = placingMatch(player)
+		if match then
+			local me = match.state.players[side]
+			return {
+				ships = me.ships,
+				set = function(ships: { { string } })
+					me.ships = ships
+				end,
+				reply = function(event: MatchView.RawEvent?)
+					sendTo(player, viewFor(match, side, event))
+				end,
+				rng = rngOf(match),
+			}
+		end
+		local draft = draftOf(player, true)
+		if not draft then
+			return nil
+		end
+		local d = draft :: Draft
+		local tableId, mySide = seatOf(player)
+		return {
+			ships = d.ships,
+			set = function(ships: { { string } })
+				d.ships = ships
+			end,
+			reply = function(event: MatchView.RawEvent?)
+				if tableId then
+					sendTo(player, idleFor(player, tableId, mySide, event))
+				end
+			end,
+			rng = function(a: number, b: number): number
+				return d.random(a, b)
+			end,
+		}
+	end
+
 	local handlers: { [string]: Handler } = {
 		sync = function(player: any, _data: any)
 			refresh(player)
@@ -467,52 +591,64 @@ function TableMatch.new(env: Env): Core
 		end,
 
 		place = function(player: any, data: any)
-			local match, side = placingMatch(player)
-			if not match or type(data) ~= "table" then
+			local target = targetOf(player)
+			if not target or type(data) ~= "table" then
 				return
 			end
-			local me = match.state.players[side]
-			local ships, code = Placement.tap(me.ships, rawget(data, "row"), rawget(data, "col"), rawget(data, "vertical"))
+			local ships, code =
+				Placement.tap(target.ships, rawget(data, "row"), rawget(data, "col"), rawget(data, "vertical"))
 			if code == "placed" or code == "lifted" then
-				me.ships = ships
-				sendTo(player, viewFor(match, side, { kind = "placed" }))
+				target.set(ships)
+				target.reply({ kind = "placed" })
 			else
-				sendTo(player, viewFor(match, side, { kind = "error", code = code }))
+				target.reply({ kind = "error", code = code })
 			end
 		end,
 
 		random = function(player: any, _data: any)
-			local match, side = placingMatch(player)
-			if not match then
+			local target = targetOf(player)
+			if not target then
 				return
 			end
-			match.state.players[side].ships = GameLogic.fillShips({}, rngOf(match))
-			sendTo(player, viewFor(match, side, { kind = "placed" }))
+			target.set(GameLogic.fillShips({}, target.rng))
+			target.reply({ kind = "placed" })
 		end,
 
 		-- Začít znovu: všechny lodě zpátky z moře, odpočet běží dál.
 		clear = function(player: any, _data: any)
-			local match, side = placingMatch(player)
-			if not match then
+			local target = targetOf(player)
+			if not target then
 				return
 			end
-			match.state.players[side].ships = {}
-			sendTo(player, viewFor(match, side, { kind = "placed" }))
+			target.set({})
+			target.reply({ kind = "placed" })
+		end,
+
+		-- Přetažení položené lodě (Placement.move): z chyceného políčka na nové místo, pořadí lodí zůstane.
+		move = function(player: any, data: any)
+			local target = targetOf(player)
+			if not target or type(data) ~= "table" then
+				return
+			end
+			local ships, code = Placement.move(target.ships, rawget(data, "from"), rawget(data, "to"), rawget(data, "vertical"))
+			if code == "moved" then
+				target.set(ships)
+				target.reply({ kind = "placed" })
+			elseif code ~= "same" then
+				target.reply({ kind = "error", code = "blocked" })
+			end
 		end,
 
 		-- Vzít loď zpátky: zvedne naposledy položenou loď (lodě jsou v pořadí položení).
 		undo = function(player: any, _data: any)
-			local match, side = placingMatch(player)
-			if not match then
+			local target = targetOf(player)
+			if not target or #target.ships == 0 then
 				return
 			end
-			local ships = table.clone(match.state.players[side].ships)
-			if #ships == 0 then
-				return
-			end
+			local ships = table.clone(target.ships)
 			table.remove(ships)
-			match.state.players[side].ships = ships
-			sendTo(player, viewFor(match, side, { kind = "placed" }))
+			target.set(ships)
+			target.reply({ kind = "placed" })
 		end,
 
 		ready = function(player: any, _data: any)
@@ -656,6 +792,8 @@ function TableMatch.new(env: Env): Core
 			if list then
 				list[side] = nil
 			end
+			-- Lodě před startem odcházejí s hráčem.
+			dropDraft(tableId, side)
 			local match = matches[tableId]
 			if match and match.sides[side].player == previous then
 				leaveMatch(match, side)
@@ -689,6 +827,13 @@ function TableMatch.new(env: Env): Core
 					if list then
 						list[side] = nil
 					end
+				end
+			end
+		end
+		for tableId, list in drafts do
+			for side, draft in list do
+				if draft.player == player then
+					dropDraft(tableId, side)
 				end
 			end
 		end

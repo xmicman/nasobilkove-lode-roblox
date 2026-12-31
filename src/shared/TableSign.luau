@@ -11,17 +11,13 @@ export type Status = {
 	seated: { boolean }, -- kdo sedí na Seat1 a Seat2
 	phase: Phase, -- partie u stolu
 	vsComputer: boolean, -- aspoň jednu stranu hraje počítač
-	placed: { { number } }, -- délky lodí, které strana při rozmísťování už položila
+	placed: { { number } }, -- délky lodí, které strana už položila (před startem a při rozmísťování)
 	bots: { boolean }, -- za stranu hraje počítač
-	names: { string }, -- jméno postavy počítače strany ("" bez počítače)
+	names: { string }, -- klíč jména postavy počítače strany (ComputerCaptain.KEYS, "" bez počítače)
 }
 
-TableSign.TEXTS = {
-	free = "Volno",
-	waiting = "Čeká hráč. Přisedni si!",
-	computer = "Hraje s počítačem",
-	busy = "Hraje se",
-}
+-- Kódy cedulky, text podle jazyka hráče je v balíčcích (Texts.SIGN).
+TableSign.CODES = { "free", "waiting", "computer", "busy" }
 
 function TableSign.free(): Status
 	return {
@@ -34,26 +30,27 @@ function TableSign.free(): Status
 	}
 end
 
-function TableSign.text(status: Status): string
+-- Kód cedulky: „free“, „waiting“, „computer“, nebo „busy“.
+function TableSign.code(status: Status): string
 	local count = (if status.seated[1] then 1 else 0) + (if status.seated[2] then 1 else 0)
 	if count == 0 then
-		return TableSign.TEXTS.free
+		return "free"
 	elseif count == 2 then
-		return TableSign.TEXTS.busy
+		return "busy"
 	elseif (status.phase == "placing" or status.phase == "battle") and status.vsComputer then
-		return TableSign.TEXTS.computer
+		return "computer"
 	end
-	return TableSign.TEXTS.waiting
+	return "waiting"
 end
 
--- Délky lodí, které na molu strany zůstanou. Před partií a po ní jsou tam všechny,
--- při rozmísťování ubývají položené, v souboji je molo prázdné.
+-- Délky lodí, které na molu strany zůstanou. Před startem a při rozmísťování ubývají
+-- položené (status.placed), v souboji je molo prázdné.
 function TableSign.ships(status: Status, side: number): { number }
 	if status.phase == "battle" then
 		return {}
 	end
 	local left = table.clone(Config.SHIP_LENGTHS)
-	if status.phase == "placing" then
+	do
 		for _, length in status.placed[side] or {} do
 			local i = table.find(left, length)
 			if i then

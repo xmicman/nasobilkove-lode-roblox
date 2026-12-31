@@ -74,7 +74,7 @@ return function(expect: (string, any, any) -> ())
 	expect("konec: bez odpočtu", final.secondsLeft, nil)
 
 	-- Bez partie
-	expect("bez partie", MatchView.idle(3, true), { phase = "idle", tableLevel = 3, canStart = true, reason = "alone", waitingAgain = false })
+	expect("bez partie", MatchView.idle(3, true), { phase = "idle", tableLevel = 3, canStart = true, reason = "alone", waitingAgain = false, placing = false })
 	expect("čeká na konec cizí partie", MatchView.idle(1, false, "busy").reason, "busy")
 	expect("hrát spolu, už klepl", MatchView.idle(1, true, "together", true).waitingAgain, true)
 

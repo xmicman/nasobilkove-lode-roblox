@@ -103,7 +103,11 @@ function MatchMessages.prompt(payload: any, ctx: Ctx): string
 		if payload.reason == "busy" then
 			return Texts.BUSY
 		elseif payload.reason == "together" then
+			-- Ve dvou je důležitější, že musí klepnout oba.
 			return if payload.waitingAgain then Texts.WAIT_AGAIN else Texts.TOGETHER_HINT
+		elseif payload.placing then
+			-- Před startem (lode-hned-po-usednuti): pokládej lodě, s celou flotilou klepni na Hrát.
+			return MatchMessages.idlePrompt(payload, ctx.touch)
 		end
 		return Texts.START_HINT
 	elseif p == "placing" then
@@ -121,8 +125,22 @@ function MatchMessages.prompt(payload: any, ctx: Ctx): string
 	return if ctx.touch then Texts.AIM_PROMPT else Texts.AIM_PROMPT_MOUSE
 end
 
--- Zpráva k události ze serveru. nil = nic neříkat.
-function MatchMessages.describe(payload: any, event: any, tapToFire: boolean): string?
+-- Pokládá hráč lodě? Při rozmísťování, nebo před startem (idle s placing).
+function MatchMessages.placingShips(payload: any): boolean
+	local p = if payload then payload.phase else nil
+	return p == "placing" or (p == "idle" and payload.placing == true)
+end
+
+-- Výzva před startem podle položených lodí. touch: klepni, jinak klikni.
+function MatchMessages.idlePrompt(payload: any, touch: boolean): string
+	if Placement.nextLength(payload.ships or {}) == nil then
+		return if touch then Texts.SHIPS_READY_START else Texts.SHIPS_READY_START_MOUSE
+	end
+	return if touch then Texts.PLACE_PROMPT else Texts.PLACE_PROMPT_MOUSE
+end
+
+-- Zpráva k události ze serveru. nil = nic neříkat. touch: dotyk (klepni), jinak myš (klikni), výchozí dotyk.
+function MatchMessages.describe(payload: any, event: any, tapToFire: boolean, touch: boolean?): string?
 	local kind = event.kind
 	local foe = MatchMessages.foeKind(payload)
 	if kind == "start" then
@@ -143,13 +161,17 @@ function MatchMessages.describe(payload: any, event: any, tapToFire: boolean): s
 		end
 		return text
 	elseif kind == "placed" then
+		if payload.phase == "idle" then
+			-- Před startem není Hotovo: s celou flotilou výzva k Hrát, jinak k pokládání.
+			return MatchMessages.idlePrompt(payload, touch ~= false)
+		end
 		if Placement.nextLength(payload.ships or {}) == nil then
 			return Texts.ALL_PLACED
 		end
 		return nil
 	elseif kind == "error" then
 		if event.code == "not_in_table" and type(event.number) == "number" then
-			return MathUtils.whyMissing(event.number)
+			return Texts.whyMissing(MathUtils.missingReason(event.number))
 		end
 		return Texts.error(event.code, event.number, foe)
 	elseif kind == "forfeit" then
@@ -237,7 +259,7 @@ function MatchMessages.panel(payload: any, ctx: Ctx): Panel
 		info = table.concat(MatchMessages.infoLines(payload, ctx), "\n"),
 		allPlaced = p == "placing" and Placement.nextLength(payload.ships or {}) == nil,
 		placingDone = p == "placing" and payload.ready == true,
-		shipLength = if p == "placing" then Placement.nextLength(payload.ships or {}) else nil,
+		shipLength = if MatchMessages.placingShips(payload) then Placement.nextLength(payload.ships or {}) else nil,
 		yourTurn = canAct,
 		-- Lehký stůl: jedno tlačítko. Když hráč nemůže střílet, říká proč (letí střela, hraje soupeř).
 		-- Jinak „Vystřelit 24“ a pod tím dosah, bez míření výzva vybrat políčko.
@@ -267,9 +289,8 @@ end
 function MatchMessages.buttons(payload: any, ctx: Ctx, view: Panel, vertical: boolean?): { Button }
 	local p = if payload then payload.phase else nil
 	local out: { Button } = {}
-	if p == "idle" and view.canStart then
-		table.insert(out, { name = "start", text = view.startText, enabled = view.startEnabled })
-	elseif p == "placing" then
+	-- Před startem a po konci partie je Odejít v řádku s hlavní akcí (viditelne-odejit).
+	local function shipButtons(withReady: boolean)
 		table.insert(out, {
 			name = "direction",
 			text = Texts.ROTATE,
@@ -278,9 +299,26 @@ function MatchMessages.buttons(payload: any, ctx: Ctx, view: Panel, vertical: bo
 		})
 		table.insert(out, { name = "random", text = Texts.RANDOM, enabled = not view.placingDone })
 		local anyShip = payload ~= nil and type(payload.ships) == "table" and #payload.ships > 0
-		table.insert(out, { name = "clear", text = Texts.RESTART_PLACING, enabled = anyShip and not view.placingDone })
-		table.insert(out, { name = "undo", text = Texts.UNDO_SHIP, enabled = anyShip and not view.placingDone })
-		table.insert(out, { name = "ready", text = Texts.READY, enabled = view.allPlaced and not view.placingDone })
+		-- Bez lodí a po Hotovo nejsou vidět (skryta-neaktivni-tlacitka).
+		if anyShip and not view.placingDone then
+			table.insert(out, { name = "clear", text = Texts.RESTART_PLACING, enabled = true })
+			table.insert(out, { name = "undo", text = Texts.UNDO_SHIP, enabled = true })
+		end
+		if withReady then
+			table.insert(out, { name = "ready", text = Texts.READY, enabled = view.allPlaced and not view.placingDone })
+		end
+	end
+	if p == "idle" then
+		-- Před startem tlačítka pro lodě bez Hotovo (lode-hned-po-usednuti), pod nimi Hrát a Odejít.
+		if payload.placing then
+			shipButtons(false)
+		end
+		if view.canStart then
+			table.insert(out, { name = "start", text = view.startText, enabled = view.startEnabled })
+		end
+		table.insert(out, { name = "leave", text = Texts.LEAVE, enabled = true })
+	elseif p == "placing" then
+		shipButtons(true)
 	elseif p == "battle" and view.viewingOwn then
 		table.insert(out, { name = "own", text = Texts.BACK_TO_FIRE, enabled = true })
 	elseif p == "battle" then
@@ -294,6 +332,7 @@ function MatchMessages.buttons(payload: any, ctx: Ctx, view: Panel, vertical: bo
 		end
 	elseif p == "finished" then
 		table.insert(out, { name = "again", text = view.againText, enabled = view.againEnabled })
+		table.insert(out, { name = "leave", text = Texts.LEAVE, enabled = true })
 	end
 	return out
 end

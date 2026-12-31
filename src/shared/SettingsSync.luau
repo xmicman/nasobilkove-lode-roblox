@@ -5,7 +5,7 @@ local Config = require("./Config")
 
 local SettingsSync = {}
 
-export type Settings = { effects: string, view: string }
+export type Settings = { effects: string, view: string, language: string }
 
 export type Sync = {
 	current: Settings, -- co platí u klienta
@@ -18,7 +18,7 @@ export type Sync = {
 function SettingsSync.new(): Sync
 	local d = Config.SETTINGS_DEFAULT
 	return {
-		current = { effects = d.effects, view = d.view },
+		current = { effects = d.effects, view = d.view, language = d.language },
 		changed = false,
 		adopted = false,
 		pending = false,
@@ -32,7 +32,7 @@ function SettingsSync.received(sync: Sync, settings: Settings?, loaded: boolean?
 		return false
 	end
 	sync.adopted = true
-	sync.current = { effects = settings.effects, view = settings.view }
+	sync.current = { effects = settings.effects, view = settings.view, language = settings.language or "auto" }
 	return true
 end
 

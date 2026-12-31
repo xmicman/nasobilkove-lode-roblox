@@ -243,6 +243,17 @@ function BoardModel.colLabelOn(state: State, col: number): boolean
 end
 
 -- Příklad v obou pořadích, u čtvercového čísla jen jednou. „on“ je ten, po kterém se sčítá.
+-- Výsledek v příkladu u zamířeného políčka: známá hodnota (lehký stůl nebo už vystřelené číslo), jinak nil („?“).
+-- Napsané číslo sem nepatří, je jen na tlačítku výstřelu (invariant U1, priklad-bez-rozepsaneho-cisla).
+function BoardModel.equationResult(state: State): string?
+	local row, col = state.row, state.col
+	if not row or not col then
+		return nil
+	end
+	local text = BoardModel.cell(state, row, col).text
+	return if text and text ~= "?" then text else nil
+end
+
 function BoardModel.equations(state: State): { Equation }
 	local row, col = state.row, state.col
 	if not row or not col then

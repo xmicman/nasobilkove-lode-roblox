@@ -26,17 +26,39 @@ return function(expect: (string, any, any) -> ())
 	-- Bez partie
 	local alone = { phase = "idle", canStart = true, reason = "alone" }
 	expect("sám: info", MatchMessages.panel(alone, ctx()).info, Texts.START_HINT)
-	expect("sám: tlačítko", buttons(alone), { "Hrát s počítačem" })
+	expect("sám: tlačítko", buttons(alone), { "Hrát s počítačem", "Odejít" })
+	-- Před startem (lode-hned-po-usednuti): tlačítka pro lodě bez Hotovo, výzva podle lodí.
+	local draft = { phase = "idle", canStart = true, reason = "alone", placing = true, ships = {} }
+	expect("před startem: info myš a dotyk", {
+		MatchMessages.panel(draft, ctx()).info,
+		MatchMessages.panel(draft, ctx({ touch = true })).info,
+	}, { Texts.PLACE_PROMPT_MOUSE, Texts.PLACE_PROMPT })
+	expect("před startem: tlačítka", buttons(draft), {
+		"Otočit (3 naležato)",
+		"Náhodně",
+		"Hrát s počítačem",
+		"Odejít",
+	})
+	local full = { phase = "idle", canStart = true, reason = "alone", placing = true, ships = fleet }
+	expect("před startem: všechny lodě", { MatchMessages.panel(full, ctx({ touch = true })).info, buttons(full)[1], buttons(full)[3] }, {
+		Texts.SHIPS_READY_START,
+		"Otočit (neaktivní)",
+		"Začít znovu",
+	})
+	expect("před startem: zpráva po položení", {
+		MatchMessages.describe(full, { kind = "placed" }, true, false),
+		MatchMessages.describe(draft, { kind = "placed" }, true, true),
+	}, { Texts.SHIPS_READY_START_MOUSE, Texts.PLACE_PROMPT })
 	local busy = { phase = "idle", canStart = false, reason = "busy" }
 	expect("cizí partie: info", MatchMessages.panel(busy, ctx()).info, Texts.BUSY)
-	expect("cizí partie: žádné tlačítko", buttons(busy), {})
+	expect("cizí partie: žádné tlačítko", buttons(busy), { "Odejít" })
 	local together = { phase = "idle", canStart = true, reason = "together", waitingAgain = false }
 	expect("hrát spolu: info", MatchMessages.panel(together, ctx()).info, Texts.TOGETHER_HINT)
-	expect("hrát spolu: tlačítko", buttons(together), { "Hrát spolu" })
+	expect("hrát spolu: tlačítko", buttons(together), { "Hrát spolu", "Odejít" })
 	together.waitingAgain = true
 	expect("hrát spolu, už klepl", { MatchMessages.panel(together, ctx()).info, buttons(together) }, {
 		Texts.WAIT_AGAIN,
-		{ "Hrát spolu (neaktivní)" },
+		{ "Hrát spolu (neaktivní)", "Odejít" },
 	})
 
 	-- Rozmístění
@@ -53,8 +75,6 @@ return function(expect: (string, any, any) -> ())
 	expect("po Hotovo: tlačítka neaktivní", buttons(placing), {
 		"Otočit (neaktivní)",
 		"Náhodně (neaktivní)",
-		"Začít znovu (neaktivní)",
-		"Vzít loď zpátky (neaktivní)",
 		"Hotovo (neaktivní)",
 	})
 
@@ -77,8 +97,14 @@ return function(expect: (string, any, any) -> ())
 		local all = buttons(pl)
 		return { all[3], all[4] }
 	end
-	expect("bez lodí neaktivní", extra({}), { "Začít znovu (neaktivní)", "Vzít loď zpátky (neaktivní)" })
-	expect("s jednou lodí aktivní", extra({ fleet[1] }), { "Začít znovu", "Vzít loď zpátky" })
+	-- Bez lodí nejsou vidět, na třetím místě je rovnou Hotovo (skryta-neaktivni-tlacitka).
+	expect("bez lodí schované", extra({}), { "Hotovo (neaktivní)" })
+	expect("s jednou lodí vidět", extra({ fleet[1] }), { "Začít znovu", "Vzít loď zpátky" })
+	expect(
+		"po Hotovo schované",
+		buttons({ phase = "placing", ships = fleet, ready = true, foe = "player" }),
+		{ "Otočit (neaktivní)", "Náhodně (neaktivní)", "Hotovo (neaktivní)" }
+	)
 
 	-- Souboj ve dvou
 	local battle = { phase = "battle", foe = "player", yourTurn = false, shots = {}, foeShots = {} }
@@ -164,11 +190,11 @@ return function(expect: (string, any, any) -> ())
 	expect("nápis na konci: odznaky v pořadí alba", select(4, MatchMessages.banner(withFinds)), { "zrcadlo", "soused" })
 	expect("čekání na odvetu", { MatchMessages.panel(finished, ctx()).info, buttons(finished) }, {
 		Texts.WAIT_AGAIN,
-		{ "Hrát znovu (neaktivní)" },
+		{ "Hrát znovu (neaktivní)", "Odejít" },
 	})
 	finished.waitingAgain = false
 	finished.alone = true
-	expect("soupeř po konci odešel", buttons(finished), { "Hrát s počítačem" })
+	expect("soupeř po konci odešel", buttons(finished), { "Hrát s počítačem", "Odejít" })
 
 	-- Prohlížení vlastního moře (scénáře mojeMore)
 	local data = serde.decode("json", fs.readFile("tests/scenare.json"))

@@ -14,6 +14,7 @@ Nejasnosti se řeší přes `/openspec-explore`. Pořadí změn je v `docs/plan.
 
 ## Kde co je
 - `docs/zadani.md`: produktové zadání, zdroj pravdy pro vše, co ještě nemá specifikaci
+- `docs/invarianty.md`: pravidla matematiky, férovosti a učení, která musí platit vždy
 - `openspec/specs/`: chování, které už je hotové
 - `src/shared/`: pravidla bez Roblox API, `src/server/`, `src/client/`: zatím prázdné
 - `assets/models/`: modely, v Robloxu `ReplicatedStorage.Assets`
@@ -26,10 +27,11 @@ Nejasnosti se řeší přes `/openspec-explore`. Pořadí změn je v `docs/plan.
 - `openspec validate --all --strict`: kontrola specifikací
 
 ## Zásady
+- Invarianty jsou v `docs/invarianty.md`. Invariant se nemění kvůli jiné změně. Když s ním požadavek koliduje, zastav se a zeptej se. Test invariantu se neupravuje, aby prošel.
 - Server rozhoduje o všem. Klient dostane jen výsledek `GameLogic.view`, nikdy polohu nezasažených lodí soupeře.
 - Vstupy od klienta se na serveru vždy ověří, včetně typů a četnosti.
 - V `src/shared` se nepoužívá Roblox API ani `script`, jen `require("./Modul")`. Jinak přestanou fungovat testy.
 - Laditelná čísla patří jen do `Config.luau`.
-- Texty pro děti jsou krátké, česky a nikdy nehodnotí dítě („to není ono, zkus to znovu“, ne „špatně“).
+- Texty pro děti jsou krátké, česky a anglicky (`src/client/lang/cs.luau` a `en.luau` se stejnými klíči) a nikdy nehodnotí dítě („to není ono, zkus to znovu“, ne „špatně“). Server posílá jen kódy a čísla, texty skládá klient.
 - Žádný chat, nákupy za Robux, náhodné balíčky ani odměny za pouhé přihlášení.
 - `Workspace` má `$ignoreUnknownInstances`. Ručně postavené věci se nesmějí mazat.

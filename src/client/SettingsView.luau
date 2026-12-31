@@ -1,5 +1,5 @@
 --!strict
--- Tlačítko Nastavení (ozubené kolo z prvků rozhraní a popisek) a okno s volbami Efekty a Zobrazení.
+-- Tlačítko Nastavení (šedý čtverec s ozubeným kolem, bez nápisu) a okno s volbami Jazyk, Efekty a Zobrazení.
 -- Tlačítko se vkládá do místa, které připraví BoardFlat (u stolu) nebo AlbumView (mimo stůl).
 -- Okno nepropustí klepnutí do hry, klepnutí mimo okno ho zavře. Zvuk tu není, řídí ho nabídka Robloxu.
 local Players = game:GetService("Players")
@@ -14,17 +14,16 @@ local WINDOW_W = 380 -- největší šířka okna
 local MARGIN = 12 -- okraj okna od kraje obrazovky
 local PAD = 14 -- vnitřní okraj okna
 local HEADER_H = 44 -- nadpis a křížek (dotyková plocha aspoň 44)
-local ROW_H = 52 -- řádek volby (tlačítka aspoň 44)
+local ROW_H = 52 -- řádek volby
+local ROW_MIN = 40 -- nejnižší řádek, když se okno nevejde na výšku (telefon na šířku)
 local LIMIT_H = 40 -- řádek s odpočtem nebo upozorněním na tah
 local GAP = 12 -- mezi volbami je místo pro bílý rámeček vybrané
-local ICON_SIZE = 64 -- mimo stůl: velká ikona s popiskem pod ní
-local ICON_SIZE_PHONE = 52
-local ICON_CAPTION = 18
 local BLEED = 200 -- pozadí přesahuje do bezpečné oblasti (výřez telefonu)
 
 export type Callbacks = {
 	onEffects: (fewer: boolean) -> (),
 	onView: (standard: boolean) -> (), -- true: 3D stůl, false: Mřížka
+	onLanguage: (code: string) -> (), -- „cs“ nebo „en“
 	onOpen: (open: boolean) -> (),
 }
 
@@ -35,13 +34,14 @@ type Fields = {
 	button: TextButton,
 	backdrop: TextButton,
 	window: TextButton,
+	language: Choice,
 	effects: Choice,
 	view: Choice,
+	title: TextLabel,
 	limit: TextLabel,
 	fewer: boolean,
 	standard: boolean,
 	touch: boolean,
-	icon: boolean, -- mimo stůl: velká ikona s popiskem pod ní
 	limitText: string?,
 	callbacks: Callbacks,
 }
@@ -138,12 +138,17 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 20 -- nad panelem, nápisem konce partie i albem
 	gui.Enabled = true
+	gui.AutoLocalize = false -- texty překládá hra sama (Texts), ne Roblox
 
-	-- Tlačítko: u stolu kolo vlevo a popisek vpravo, mimo stůl velká ikona s popiskem pod ní
-	-- (setSlot s icon). Vkládá se do místa v BoardFlat nebo AlbumView.
-	local button = UiTheme.button(nil, "Nastaveni", Texts.SETTINGS, "helper", 22)
+	-- Tlačítko: šedý čtverec jen s ozubeným kolem (zavedená ikona, název je v nadpisu okna).
+	-- Vkládá se do místa v BoardFlat nebo AlbumView, obě ho dávají vpravo nahoru (HudLayout).
+	local button = UiTheme.button(nil, "Nastaveni", "", "idle", 22)
 	button.Size = UDim2.fromScale(1, 1)
-	gear(button)
+	local wheel = gear(button)
+	wheel.AnchorPoint = Vector2.new(0.5, 0.5)
+	wheel.Position = UDim2.fromScale(0.5, 0.5)
+	wheel.Size = UDim2.fromScale(0.62, 0.62)
+	UiTheme.caption(button).Visible = false
 
 	-- Pozadí přes celou obrazovku: pohltí klepnutí, aby nešla do hry, a zavře okno.
 	local backdrop = Instance.new("TextButton")
@@ -168,7 +173,7 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	corner(window, UDim.new(0, 18))
 	UiTheme.window(window)
 	-- Velký nadpis přes horní okraj okna.
-	UiTheme.title(window, Texts.SETTINGS)
+	local title = UiTheme.title(window, Texts.SETTINGS)
 
 	local close = textButton(window, "Zavrit", "×", "exit")
 	close.AnchorPoint = Vector2.new(1, 0)
@@ -182,6 +187,8 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	local closeLimit = closeCaption:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
 	closeLimit.MaxTextSize = 40
 
+	-- Názvy jazyků jsou v obou jazycích stejné, každý ve svém jazyce.
+	local language = choice(window, "Jazyk", Texts.SETTINGS_LANGUAGE, Texts.LANGUAGE_NAMES.cs, Texts.LANGUAGE_NAMES.en)
 	local effects = choice(window, "Efekty", Texts.SETTINGS_EFFECTS, Texts.EFFECTS_ALL, Texts.EFFECTS_FEWER)
 	local view = choice(window, "Zobrazeni", Texts.SETTINGS_VIEW, Texts.VIEW_GRID, Texts.VIEW_3D)
 
@@ -196,13 +203,14 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 		button = button,
 		backdrop = backdrop,
 		window = window,
+		language = language,
 		effects = effects,
 		view = view,
+		title = title,
 		limit = limit,
 		fewer = false,
 		standard = false,
 		touch = false,
-		icon = false,
 		limitText = nil,
 		callbacks = callbacks,
 	}
@@ -216,6 +224,16 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	end)
 	close.Activated:Connect(function()
 		settingsView:setOpen(false)
+	end)
+	language.a.Activated:Connect(function()
+		if Texts.language() ~= "cs" then
+			callbacks.onLanguage("cs")
+		end
+	end)
+	language.b.Activated:Connect(function()
+		if Texts.language() ~= "en" then
+			callbacks.onLanguage("en")
+		end
 	end)
 	effects.a.Activated:Connect(function()
 		if settingsView.fewer then
@@ -240,7 +258,6 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		settingsView:_layout()
 	end)
-	settingsView:_layoutButton()
 	settingsView:_render()
 	settingsView:_layout()
 	return settingsView
@@ -254,15 +271,19 @@ function SettingsView._layout(self: SettingsView)
 	end
 	local hasLimit = self.limitText ~= nil and self.limitText ~= ""
 	local w = math.min(WINDOW_W, abs.X - 2 * MARGIN)
-	local y = PAD + HEADER_H + GAP
-	self.effects.row.Position = UDim2.fromOffset(PAD, y)
-	self.effects.row.Size = UDim2.new(1, -2 * PAD, 0, ROW_H)
-	y += ROW_H + GAP
-	self.view.row.Visible = self.touch
+	local rows = { self.language, self.effects }
 	if self.touch then
-		self.view.row.Position = UDim2.fromOffset(PAD, y)
-		self.view.row.Size = UDim2.new(1, -2 * PAD, 0, ROW_H)
-		y += ROW_H + GAP
+		table.insert(rows, self.view)
+	end
+	self.view.row.Visible = self.touch
+	-- Řádky se sníží, když se okno nevejde (telefon na šířku), ale ne pod ROW_MIN.
+	local fixed = PAD + HEADER_H + GAP + #rows * GAP + (if hasLimit then LIMIT_H + GAP else 0) - GAP + PAD
+	local rowH = math.clamp(math.floor((abs.Y - 2 * MARGIN - fixed) / #rows), ROW_MIN, ROW_H)
+	local y = PAD + HEADER_H + GAP
+	for _, c in rows do
+		c.row.Position = UDim2.fromOffset(PAD, y)
+		c.row.Size = UDim2.new(1, -2 * PAD, 0, rowH)
+		y += rowH + GAP
 	end
 	self.limit.Visible = hasLimit
 	if hasLimit then
@@ -274,47 +295,31 @@ function SettingsView._layout(self: SettingsView)
 	self.window.Size = UDim2.fromOffset(w, h)
 end
 
--- Tlačítko u stolu: kolo vlevo, popisek vpravo. Mimo stůl: kolo uprostřed, popisek pod tlačítkem.
-function SettingsView._layoutButton(self: SettingsView)
-	local icon = self.button:FindFirstChild("Kolo") :: Frame
-	local caption = UiTheme.caption(self.button)
-	if self.icon then
-		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		icon.Position = UDim2.fromScale(0.5, 0.5)
-		icon.Size = UDim2.fromScale(0.62, 0.62)
-		caption.AnchorPoint = Vector2.new(0.5, 0)
-		caption.Position = UDim2.new(0.5, 0, 1, 0)
-		caption.Size = UDim2.new(1, 40, 0, ICON_CAPTION + 8)
-	else
-		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.Position = UDim2.new(0, 8, 0.5, 0)
-		icon.Size = UDim2.new(1, 0, 1, -14)
-		caption.AnchorPoint = Vector2.new(1, 0.5)
-		caption.Position = UDim2.new(1, -4, 0.5, 0)
-		caption.Size = UDim2.new(1, -46, 1, 0)
-	end
-end
-
--- Velikost ikony mimo stůl (na telefonu menší).
-function SettingsView.iconSize(phone: boolean): number
-	return if phone then ICON_SIZE_PHONE else ICON_SIZE
-end
-
 function SettingsView._render(self: SettingsView)
+	mark(self.language, Texts.language() == "en", "main")
 	mark(self.effects, self.fewer, "main")
 	mark(self.view, self.standard, "helper")
 	self.limit.Text = self.limitText or ""
 end
 
+-- Po změně jazyka: všechny popisky znovu.
+function SettingsView.relabel(self: SettingsView)
+	self.title.Text = Texts.SETTINGS
+	local function set(c: Choice, title: string, a: string, b: string)
+		(c.row:FindFirstChild("Popisek") :: TextLabel).Text = title
+		UiTheme.setText(c.a, a)
+		UiTheme.setText(c.b, b)
+	end
+	set(self.language, Texts.SETTINGS_LANGUAGE, Texts.LANGUAGE_NAMES.cs, Texts.LANGUAGE_NAMES.en)
+	set(self.effects, Texts.SETTINGS_EFFECTS, Texts.EFFECTS_ALL, Texts.EFFECTS_FEWER)
+	set(self.view, Texts.SETTINGS_VIEW, Texts.VIEW_GRID, Texts.VIEW_3D)
+	self:_render()
+end
+
 -- Kam vložit tlačítko (místo v BoardFlat nebo AlbumView). nil: tlačítko schovat.
--- icon: mimo stůl velká ikona s popiskem pod ní.
-function SettingsView.setSlot(self: SettingsView, slot: Instance?, icon: boolean?)
+function SettingsView.setSlot(self: SettingsView, slot: Instance?)
 	self.button.Parent = slot
 	self.button.Visible = slot ~= nil
-	if (icon == true) ~= self.icon then
-		self.icon = icon == true
-		self:_layoutButton()
-	end
 end
 
 function SettingsView.setValues(self: SettingsView, fewer: boolean, standard: boolean)

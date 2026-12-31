@@ -7,6 +7,7 @@ local GameLogic = require("../src/shared/GameLogic")
 local MathUtils = require("../src/shared/MathUtils")
 local Placement = require("../src/shared/Placement")
 local Rewards = require("../src/shared/Rewards")
+local Texts = require("../src/client/Texts")
 
 local data = serde.decode("json", fs.readFile("tests/scenare.json"))
 local passed, failed = 0, 0
@@ -61,7 +62,7 @@ for name, count in data.souhrn do
 	expect(`souhrn {name}`, sum[name], count)
 end
 for _, v in data.vysvetleni do
-	expect(`vysvětlení {v.cislo}`, MathUtils.whyMissing(v.cislo), v.text)
+	expect(`vysvětlení {v.cislo}`, Texts.whyMissing(MathUtils.missingReason(v.cislo)), v.text)
 end
 
 -- Rozmístění
@@ -343,6 +344,9 @@ require("./settings")(expect)
 require("./targets")(expect)
 require("./shottimeline")(expect)
 require("./theme")(expect)
+require("./lang")(expect)
+require("./hud")(expect)
+require("./invarianty")(expect)
 
 print(`{passed} v pořádku, {failed} chyb`)
 process.exit(if failed > 0 then 1 else 0)

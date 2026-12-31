@@ -2819,7 +2819,7 @@
 		]
 	},
 	"cedulka": {
-		"popis": "Cedulka a mola u stolu (TableSign). sedi: kdo sedí na Seat1 a Seat2, faze: none, placing, battle, finished, polozeno: délky položených lodí stran 1 a 2, mola: lodě na molu u Seat1 a Seat2, boti: za kterou stranu hraje počítač, jmena: jména jeho postav, postava: kde postava počítače opravdu sedí.",
+		"popis": "Cedulka a mola u stolu (TableSign). sedi: kdo sedí na Seat1 a Seat2, faze: none, placing, battle, finished, polozeno: délky položených lodí stran 1 a 2, mola: lodě na molu u Seat1 a Seat2, boti: za kterou stranu hraje počítač, jmena: klíče jmen jeho postav (ComputerCaptain.KEYS), postava: kde postava počítače opravdu sedí. text: česká cedulka podle kódu (Texts.SIGN[TableSign.code]).",
 		"stavy": [
 			{
 				"nazev": "Nikdo nesedí",
@@ -2898,6 +2898,45 @@
 				]
 			},
 			{
+				"nazev": "Jeden sedí a před startem položil trojku",
+				"sedi": [
+					true,
+					false
+				],
+				"faze": "none",
+				"pocitac": false,
+				"polozeno": [
+					[
+						3
+					],
+					[]
+				],
+				"boti": [
+					false,
+					false
+				],
+				"jmena": [
+					"",
+					""
+				],
+				"text": "Čeká hráč. Přisedni si!",
+				"mola": [
+					[
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					""
+				]
+			},
+			{
 				"nazev": "Jeden hraje s počítačem",
 				"sedi": [
 					true,
@@ -2919,7 +2958,7 @@
 				],
 				"jmena": [
 					"",
-					"Kapitán Kosatka"
+					"kosatka"
 				],
 				"text": "Hraje s počítačem",
 				"mola": [
@@ -2932,7 +2971,7 @@
 				],
 				"postava": [
 					"",
-					"Kapitán Kosatka"
+					"kosatka"
 				]
 			},
 			{
@@ -3416,7 +3455,8 @@
 				"lehky": false,
 				"prohlizi": true,
 				"tlacitka": [
-					"Hrát znovu"
+					"Hrát znovu",
+					"Odejít"
 				],
 				"info": null,
 				"vysledek": false
@@ -3592,10 +3632,11 @@
 		]
 	},
 	"nastaveni": {
-		"popis": "Nastavení hráče (Progress.settings, SettingsSync). Bez zvuku, ten řídí nabídka Robloxu. effects: all | fewer, view: grid | table. overeni: co poslal klient -> čisté nastavení nebo null (zahodit). klepnuti: [čas, volba, hodnota] -> odeslano: [čas, nastavení] při odesílání nejvýš jednou za 0,5 s.",
+		"popis": "Nastavení hráče (Progress.settings, SettingsSync). Bez zvuku, ten řídí nabídka Robloxu. effects: all | fewer, view: grid | table, language: auto | cs | en (starší uložení bez language dostane auto). overeni: co poslal klient -> čisté nastavení nebo null (zahodit). klepnuti: [čas, volba, hodnota] -> odeslano: [čas, nastavení] při odesílání nejvýš jednou za 0,5 s.",
 		"vychozi": {
 			"effects": "all",
-			"view": "grid"
+			"view": "grid",
+			"language": "auto"
 		},
 		"overeni": [
 			{
@@ -3606,7 +3647,8 @@
 				},
 				"vysledek": {
 					"effects": "fewer",
-					"view": "table"
+					"view": "table",
+					"language": "auto"
 				}
 			},
 			{
@@ -3617,7 +3659,8 @@
 				},
 				"vysledek": {
 					"effects": "all",
-					"view": "grid"
+					"view": "grid",
+					"language": "auto"
 				}
 			},
 			{
@@ -3686,7 +3729,8 @@
 				},
 				"nastaveni": {
 					"effects": "all",
-					"view": "grid"
+					"view": "grid",
+					"language": "auto"
 				},
 				"mince": 900
 			},
@@ -3700,7 +3744,8 @@
 				},
 				"nastaveni": {
 					"effects": "fewer",
-					"view": "table"
+					"view": "table",
+					"language": "auto"
 				},
 				"mince": 0
 			},
@@ -3715,7 +3760,8 @@
 				},
 				"nastaveni": {
 					"effects": "all",
-					"view": "grid"
+					"view": "grid",
+					"language": "auto"
 				},
 				"mince": 50
 			}
@@ -3737,7 +3783,8 @@
 				},
 				"nastaveni": {
 					"effects": "fewer",
-					"view": "grid"
+					"view": "grid",
+					"language": "auto"
 				}
 			},
 			{
@@ -3754,7 +3801,8 @@
 				},
 				"nastaveni": {
 					"effects": "fewer",
-					"view": "table"
+					"view": "table",
+					"language": "auto"
 				}
 			}
 		],
@@ -3773,7 +3821,8 @@
 						0,
 						{
 							"effects": "fewer",
-							"view": "grid"
+							"view": "grid",
+							"language": "auto"
 						}
 					]
 				]
@@ -3802,14 +3851,16 @@
 						0,
 						{
 							"effects": "fewer",
-							"view": "grid"
+							"view": "grid",
+							"language": "auto"
 						}
 					],
 					[
 						0.5,
 						{
 							"effects": "fewer",
-							"view": "grid"
+							"view": "grid",
+							"language": "auto"
 						}
 					]
 				]
@@ -3833,14 +3884,16 @@
 						0,
 						{
 							"effects": "fewer",
-							"view": "grid"
+							"view": "grid",
+							"language": "auto"
 						}
 					],
 					[
 						0.5,
 						{
 							"effects": "fewer",
-							"view": "table"
+							"view": "table",
+							"language": "auto"
 						}
 					]
 				]
@@ -3864,14 +3917,16 @@
 						0,
 						{
 							"effects": "all",
-							"view": "table"
+							"view": "table",
+							"language": "auto"
 						}
 					],
 					[
 						2,
 						{
 							"effects": "all",
-							"view": "grid"
+							"view": "grid",
+							"language": "auto"
 						}
 					]
 				]
@@ -3982,6 +4037,753 @@
 				"objevy": [],
 				"text": "+20 mincí · Nová karta: 24, běžná (4 místa)"
 			}
+		]
+	},
+	"jazyk": {
+		"popis": "Volba jazyka (Language, Progress.settings). detect: jazyk Robloxu a zařízení -> cs nebo en. resolve: ruční volba má přednost, auto podle detect. anglicky: anglické texty pro vybraná čísla (shot: kdo, číslo, zásahy, potopené; mimo: vysvětlení čísla mimo tabulku).",
+		"detect": [
+			{
+				"nazev": "Český Roblox",
+				"roblox": "cs-cz",
+				"system": "en-us",
+				"jazyk": "cs"
+			},
+			{
+				"nazev": "Slovenský Roblox",
+				"roblox": "sk-sk",
+				"system": "sk-sk",
+				"jazyk": "cs"
+			},
+			{
+				"nazev": "Anglický Roblox, české zařízení",
+				"roblox": "en-us",
+				"system": "cs-CZ",
+				"jazyk": "cs"
+			},
+			{
+				"nazev": "Německé zařízení",
+				"roblox": "de-de",
+				"system": "de-de",
+				"jazyk": "en"
+			},
+			{
+				"nazev": "Anglický Roblox",
+				"roblox": "en-us",
+				"system": "en-us",
+				"jazyk": "en"
+			},
+			{
+				"nazev": "Bez údajů",
+				"roblox": "",
+				"system": "",
+				"jazyk": "en"
+			}
+		],
+		"resolve": [
+			{
+				"nazev": "Ruční English přebije český Roblox",
+				"volba": "en",
+				"roblox": "cs-cz",
+				"system": "cs-cz",
+				"jazyk": "en"
+			},
+			{
+				"nazev": "Ruční čeština přebije anglický Roblox",
+				"volba": "cs",
+				"roblox": "en-us",
+				"system": "en-us",
+				"jazyk": "cs"
+			},
+			{
+				"nazev": "Auto podle Robloxu",
+				"volba": "auto",
+				"roblox": "sk-sk",
+				"system": "en-us",
+				"jazyk": "cs"
+			}
+		],
+		"overeni": [
+			{
+				"nazev": "Angličtina",
+				"data": {
+					"effects": "all",
+					"view": "grid",
+					"language": "en"
+				},
+				"vysledek": {
+					"effects": "all",
+					"view": "grid",
+					"language": "en"
+				}
+			},
+			{
+				"nazev": "Starší bez jazyka",
+				"data": {
+					"effects": "fewer",
+					"view": "table"
+				},
+				"vysledek": {
+					"effects": "fewer",
+					"view": "table",
+					"language": "auto"
+				}
+			},
+			{
+				"nazev": "Neznámý jazyk de",
+				"data": {
+					"effects": "all",
+					"view": "grid",
+					"language": "de"
+				},
+				"vysledek": null
+			},
+			{
+				"nazev": "Jazyk jiného typu",
+				"data": {
+					"effects": "all",
+					"view": "grid",
+					"language": 1
+				},
+				"vysledek": null
+			}
+		],
+		"ulozene": [
+			{
+				"nazev": "Uložená angličtina",
+				"data": {
+					"settings": {
+						"effects": "all",
+						"view": "grid",
+						"language": "en"
+					}
+				},
+				"nastaveni": {
+					"effects": "all",
+					"view": "grid",
+					"language": "en"
+				}
+			},
+			{
+				"nazev": "Starší uložení bez jazyka",
+				"data": {
+					"coins": 30,
+					"settings": {
+						"effects": "fewer",
+						"view": "grid"
+					}
+				},
+				"nastaveni": {
+					"effects": "fewer",
+					"view": "grid",
+					"language": "auto"
+				}
+			}
+		],
+		"anglicky": {
+			"shot": [
+				{
+					"nazev": "1 zásah",
+					"vy": true,
+					"cislo": 24,
+					"zasahy": 1,
+					"potopene": 0,
+					"text": "You fired number 24. 1 hit!"
+				},
+				{
+					"nazev": "2 zásahy",
+					"vy": true,
+					"cislo": 30,
+					"zasahy": 2,
+					"potopene": 0,
+					"text": "You fired number 30. 2 hits!"
+				},
+				{
+					"nazev": "Voda od soupeře",
+					"vy": false,
+					"cislo": 12,
+					"zasahy": 0,
+					"potopene": 0,
+					"soupen": "player",
+					"text": "Your opponent fired number 12. Just water."
+				},
+				{
+					"nazev": "Potopená loď",
+					"vy": true,
+					"cislo": 36,
+					"zasahy": 1,
+					"potopene": 1,
+					"text": "You fired number 36. 1 hit! Ship sunk!"
+				}
+			],
+			"mimo": [
+				{
+					"cislo": 13,
+					"text": "Number 13 isn't in the 10 × 10 table! It's a prime number, it's only 1 × 13."
+				},
+				{
+					"cislo": 22,
+					"text": "Number 22 isn't in the 10 × 10 table! 2 × 11 would work, but 11 is outside the table."
+				}
+			],
+			"mince": [
+				[
+					0,
+					"0 coins"
+				],
+				[
+					1,
+					"1 coin"
+				],
+				[
+					2,
+					"2 coins"
+				],
+				[
+					350,
+					"350 coins"
+				]
+			],
+			"cisla": [
+				[
+					5,
+					"5"
+				],
+				[
+					1240,
+					"1,240"
+				],
+				[
+					1234567,
+					"1,234,567"
+				]
+			]
+		}
+	},
+	"presun": {
+		"popis": "Přetažení položené lodě (Placement.move). lode: lodě před přesunem, z: chycené políčko [řádek, sloupec], na: políčko při puštění, svisle: směr přetahované lodě. vysledek: lodě po přesunu, kod: moved | same | blocked | bad.",
+		"pripady": [
+			{
+				"nazev": "Přesun po Náhodně",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					],
+					[
+						"9,9",
+						"10,9"
+					],
+					[
+						"5,9",
+						"5,10"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					6,
+					6
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"6,5",
+						"6,6",
+						"6,7"
+					],
+					[
+						"9,9",
+						"10,9"
+					],
+					[
+						"5,9",
+						"5,10"
+					]
+				],
+				"kod": "moved"
+			},
+			{
+				"nazev": "U kraje",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					2
+				],
+				"na": [
+					9,
+					10
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"9,8",
+						"9,9",
+						"9,10"
+					]
+				],
+				"kod": "moved"
+			},
+			{
+				"nazev": "Otočení při tažení",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					6,
+					6
+				],
+				"svisle": true,
+				"vysledek": [
+					[
+						"5,6",
+						"6,6",
+						"7,6"
+					]
+				],
+				"kod": "moved"
+			},
+			{
+				"nazev": "Úchop u horního kraje nastojato",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					4
+				],
+				"na": [
+					1,
+					1
+				],
+				"svisle": true,
+				"vysledek": [
+					[
+						"1,1",
+						"2,1",
+						"3,1"
+					]
+				],
+				"kod": "moved"
+			},
+			{
+				"nazev": "Zakázané místo",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					],
+					[
+						"8,1",
+						"8,2"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					7,
+					3
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					],
+					[
+						"8,1",
+						"8,2"
+					]
+				],
+				"kod": "blocked"
+			},
+			{
+				"nazev": "Kousek vedle sebe sama",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					3,
+					3
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"3,2",
+						"3,3",
+						"3,4"
+					]
+				],
+				"kod": "moved"
+			},
+			{
+				"nazev": "Stejné místo",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					2,
+					3
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"kod": "same"
+			},
+			{
+				"nazev": "Chycené políčko mimo loď",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					5,
+					5
+				],
+				"na": [
+					6,
+					6
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"kod": "bad"
+			},
+			{
+				"nazev": "Mimo mřížku 0",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					0,
+					3
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"kod": "bad"
+			},
+			{
+				"nazev": "Mimo mřížku 11",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					11,
+					3
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"kod": "bad"
+			},
+			{
+				"nazev": "Desetinné číslo",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					6.5,
+					3
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"kod": "bad"
+			},
+			{
+				"nazev": "Text místo čísla",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					"6",
+					3
+				],
+				"svisle": false,
+				"vysledek": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"kod": "bad"
+			},
+			{
+				"nazev": "Směr jako text",
+				"lode": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"z": [
+					2,
+					3
+				],
+				"na": [
+					6,
+					6
+				],
+				"svisle": "ano",
+				"vysledek": [
+					[
+						"2,2",
+						"2,3",
+						"2,4"
+					]
+				],
+				"kod": "bad"
+			}
+		]
+	},
+	"predStartem": {
+		"popis": "Lodě hned po usednutí (lode-hned-po-usednuti). starty: hráč sám u lehkého stolu položí před startem lodě (polohy [řádek, sloupec] klepnutí naležato) a klepne na Hrát s počítačem; faze: co začne, odpocet: zbývající sekundy rozmísťování (null v souboji), lode: kolik lodí pak leží. mezeraOdejit: nejmenší mezera v bodech mezi Odejít a hlavní akcí (Config.LEAVE_GAP).",
+		"starty": [
+			{
+				"nazev": "Všechny tři lodě",
+				"klepnuti": [
+					[
+						1,
+						1
+					],
+					[
+						5,
+						5
+					],
+					[
+						9,
+						5
+					]
+				],
+				"faze": "battle",
+				"odpocet": null,
+				"lode": 3
+			},
+			{
+				"nazev": "Jedna loď",
+				"klepnuti": [
+					[
+						1,
+						1
+					]
+				],
+				"faze": "placing",
+				"odpocet": 90,
+				"lode": 1
+			},
+			{
+				"nazev": "Bez lodí",
+				"klepnuti": [],
+				"faze": "placing",
+				"odpocet": 90,
+				"lode": 0
+			}
+		],
+		"mezeraOdejit": 12
+	},
+	"hud": {
+		"popis": "Rozložení Odejít a Nastavení (HudLayout). obrazovky: šířka, výška celé obrazovky, lišta Robloxu (top), telefon (rozložení pro telefon, jinak pro počítač), need: kolik panel na telefonu na výšku potřebuje pod mřížkou. pravidla: nejmenší strana tlačítka, nejmenší mezera mezi Odejít a Nastavením, dolní rohy jsou dolní třetina výšky a krajní čtvrtina šířky.",
+		"pravidla": {
+			"nejmensi": 44,
+			"mezera": 88,
+			"rohVyska": 0.3333,
+			"rohSirka": 0.25
+		},
+		"obrazovky": [
+			{
+				"nazev": "telefon na šířku",
+				"w": 667,
+				"h": 331,
+				"top": 0,
+				"telefon": true,
+				"need": 244
+			},
+			{
+				"nazev": "telefon na šířku s lištou",
+				"w": 667,
+				"h": 331,
+				"top": 36,
+				"telefon": true,
+				"need": 244
+			},
+			{
+				"nazev": "telefon na výšku",
+				"w": 331,
+				"h": 667,
+				"top": 44,
+				"telefon": true,
+				"need": 244
+			},
+			{
+				"nazev": "tablet na šířku",
+				"w": 1024,
+				"h": 768,
+				"top": 58,
+				"telefon": false
+			},
+			{
+				"nazev": "tablet na výšku",
+				"w": 768,
+				"h": 1024,
+				"top": 58,
+				"telefon": false
+			},
+			{
+				"nazev": "počítač",
+				"w": 1280,
+				"h": 720,
+				"top": 58,
+				"telefon": false
+			}
+		]
+	},
+	"invarianty": {
+		"popis": "Čísla pro tests/invarianty.luau (docs/invarianty.md). cisel: různých čísel v tabulce, policek: všech políček, nejvic: nejvíc políček s jedním číslem, mocniny: čísla s lichým počtem políček, polohy: počet poloh lodí délky 2 a 3 naležato i nastojato, vzacnost: vzácnost podle počtu políček, semínka: kolik náhodných flotil, zakazana: slova, která text pro děti nesmí obsahovat (malými písmeny).",
+		"cisel": 42,
+		"policek": 100,
+		"nejvic": 4,
+		"mocniny": [
+			1,
+			4,
+			9,
+			16,
+			25,
+			36,
+			49,
+			64,
+			81,
+			100
+		],
+		"polohy": {
+			"2": 180,
+			"3": 160
+		},
+		"vzacnost": {
+			"1": "legendarni",
+			"2": "epicka",
+			"3": "neobvykla",
+			"4": "bezna"
+		},
+		"seminka": 200,
+		"zakazana": [
+			"špatně",
+			"špatný",
+			"špatná",
+			"chyba",
+			"chybně",
+			"hloupý",
+			"hloupě",
+			"nešikovn",
+			"neumíš",
+			"wrong",
+			"bad",
+			"stupid",
+			"mistake",
+			"fail",
+			"dumb"
 		]
 	}
 }

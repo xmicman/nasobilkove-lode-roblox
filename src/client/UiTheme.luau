@@ -386,4 +386,53 @@ function UiTheme.backdrop(frame: GuiObject, transparency: number?)
 	frame.BorderSizePixel = 0
 end
 
+-- Tlačítko s ikonou dveří a šipky ven vlevo a nápisem vpravo (Odejít, zadání viditelne-odejit).
+-- Ikona je z prvků rozhraní (bílé, s tmavým obrysem jako písmo), přes výšku tlačítka.
+function UiTheme.exitIcon(b: GuiButton)
+	local white, dark = UiTheme.COLORS.text, UiTheme.COLORS.outline
+	local box = Instance.new("Frame")
+	box.Name = "Dvere"
+	box.BackgroundTransparency = 1
+	box.AnchorPoint = Vector2.new(0, 0.5)
+	box.Position = UDim2.new(0, 10, 0.5, -1)
+	box.Size = UDim2.new(1, 0, 0.6, 0)
+	box.Parent = b
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = 1
+	aspect.DominantAxis = Enum.DominantAxis.Height
+	aspect.Parent = box
+	local function bar(name: string, x: number, y: number, w: number, h: number, rotation: number?): Frame
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale(x, y)
+		f.Size = UDim2.fromScale(w, h)
+		f.Rotation = rotation or 0
+		f.BackgroundColor3 = white
+		f.BorderSizePixel = 0
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = dark
+		stroke.Thickness = 1.5
+		stroke.Parent = f
+		f.Parent = box
+		return f
+	end
+	-- Rám dveří (otevřený vpravo, kudy vede šipka) a šipka ven.
+	bar("Leva", 0.12, 0.5, 0.14, 1)
+	bar("Horni", 0.3, 0.07, 0.5, 0.14)
+	bar("Dolni", 0.3, 0.93, 0.5, 0.14)
+	bar("Sipka", 0.6, 0.5, 0.62, 0.16)
+	bar("HrotA", 0.82, 0.37, 0.36, 0.16, 45)
+	bar("HrotB", 0.82, 0.63, 0.36, 0.16, -45)
+	-- Nápis vpravo od ikony.
+	local caption = UiTheme.caption(b)
+	local function place()
+		local iconW = math.floor(b.AbsoluteSize.Y * 0.6) + 14
+		caption.Position = UDim2.fromOffset(iconW, 0)
+		caption.Size = UDim2.new(1, -iconW, 1, 0)
+	end
+	b:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	place()
+end
+
 return UiTheme
