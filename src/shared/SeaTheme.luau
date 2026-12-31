@@ -4,7 +4,7 @@
 -- Barvy jsou hex bez mřížky ("07405c"), klient je převede přes Color3.fromHex.
 
 export type Theme = {
-	id: string, -- "more" nebo "radar"
+	id: string, -- "more", "radar", nebo barva moře za mince ("bonbony", "koral", "perlet")
 	water: string, -- střed hladiny
 	waterEdge: string, -- okraj hladiny
 	line: string, -- linky mřížky
@@ -56,6 +56,43 @@ local MORE: Theme = table.freeze({
 	follow = "ffffff",
 })
 
+-- Barvy moře za mince: živé moře s jinou vodou, linkami a okrajem. Zásah, potopená loď,
+-- cíl a mezisoučty zůstávají jako u modrého moře, aby se stav všude četl stejně.
+local function variant(id: string, colors: { [string]: string }): Theme
+	local t = table.clone(MORE) :: any
+	t.id = id
+	for k, v in colors do
+		t[k] = v
+	end
+	return table.freeze(t) :: Theme
+end
+
+local BONBONY = variant("bonbony", {
+	water = "f29ad0",
+	waterEdge = "c95a9e",
+	edge = "5c1a4f",
+	textStroke = "5c1a4f",
+	miss = "4a1446",
+})
+
+local KORAL = variant("koral", {
+	water = "5fd6b8",
+	waterEdge = "2a9d86",
+	edge = "a63a26",
+	textStroke = "0b4a40",
+	miss = "0b4a40",
+})
+
+-- Perleť je světlá: tmavá čísla s bílým obrysem.
+local PERLET = variant("perlet", {
+	water = "b9c6d8",
+	waterEdge = "8796b0",
+	edge = "38425c",
+	text = "1e2a40",
+	textStroke = "ffffff",
+	miss = "3a4660",
+})
+
 local RADAR: Theme = table.freeze({
 	id = "radar",
 	water = "06303c",
@@ -85,6 +122,8 @@ local RADAR: Theme = table.freeze({
 local SeaTheme = {
 	more = MORE,
 	radar = RADAR,
+	-- Podoby živého moře podle barvy za mince (id z Config.SEA_COLORS).
+	colors = table.freeze({ modre = MORE, bonbony = BONBONY, koral = KORAL, perlet = PERLET }),
 	-- Klíče s barvou, které musí mít obě podoby (shipOutline je nepovinný).
 	COLOR_KEYS = table.freeze({
 		"water",
@@ -109,12 +148,13 @@ local SeaTheme = {
 	}),
 }
 
--- Podoba moře podle obtížnosti stolu: 1 a 2 živé moře, 3 radar, cokoliv jiného živé moře.
-function SeaTheme.forLevel(level: any): Theme
+-- Podoba moře podle obtížnosti stolu: 3 radar, jinak živé moře v barvě, kterou si hráč
+-- zvolil (color z Config.SEA_COLORS). Neznámá barva dá modré moře.
+function SeaTheme.forLevel(level: any, color: any): Theme
 	if level == 3 then
 		return RADAR
 	end
-	return MORE
+	return if type(color) == "string" and SeaTheme.colors[color] then SeaTheme.colors[color] else MORE
 end
 
 -- Relativní jas barvy podle WCAG 2.

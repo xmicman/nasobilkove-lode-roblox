@@ -106,6 +106,12 @@ function Client.act(self: Client, action: any, data: any?, pause: number?)
 	self.world.match.action(self.player, action, data)
 end
 
+-- Nákup ("buy") nebo volba ("choose") barvy moře jako z alba. Vrátí kód ze serveru (nil = zahozeno).
+function Client.color(self: Client, action: any, id: any, pause: number?): string?
+	self.world:advance(pause or 0.6)
+	return self.world.profile.color(self.player, action, id)
+end
+
 function Client.fire(self: Client, n: any, pause: number?)
 	self:act("fire", { number = n }, pause)
 end

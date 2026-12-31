@@ -21,6 +21,7 @@ type Fields = {
 	match: TableMatch.Core,
 	profile: ProfileCore.Core,
 	warnings: { string },
+	board: { [number]: { wins: number, coins: number } }, -- co by se zapsalo do žebříčku
 	seed: number,
 	nextId: number,
 }
@@ -46,6 +47,7 @@ function World.new(options: Options?): World
 		level = opts.level or 1,
 		seats = {},
 		warnings = {},
+		board = {},
 		seed = opts.seed or 7,
 		nextId = 0,
 	} :: any, World) :: World
@@ -82,6 +84,9 @@ function World.new(options: Options?): World
 		end,
 		send = function(player: any, summary: any)
 			player.client:onProgress(summary)
+		end,
+		onSaved = function(player: any, state: any)
+			self.board[player.id] = { wins = state.wins, coins = state.coins }
 		end,
 	})
 

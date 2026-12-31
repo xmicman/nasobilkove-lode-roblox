@@ -468,6 +468,115 @@ return function(expect: Expect)
 		expect(`{name}: dohráno s odměnou`, { done, p.payload.rewards.coins > 0, p.summary.coins > 0 }, { true, true, true })
 	end
 
+	-- Barvy moře
+	do
+		local name = "Barvy, nákup"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 250 }
+		local p = world:join("Seat1", 1)
+		expect(`{name}: na začátku`, { p.summary.coins, p.summary.colors, p.summary.color }, { 250, { "modre" }, "modre" })
+		expect(`{name}: do žebříčku hned po načtení`, world.board[1], { wins = 0, coins = 250 })
+		expect(`{name}: kód`, p:color("buy", "bonbony"), "ok")
+		expect(`{name}: souhrn`, { p.summary.coins, p.summary.earned, p.summary.colors, p.summary.color }, {
+			50,
+			250,
+			{ "modre", "bonbony" },
+			"bonbony",
+		})
+		local saved = world.store:saved("u1")
+		expect(`{name}: uloženo hned`, { saved.coins, saved.spent, saved.colors, saved.color }, { 250, 200, { "bonbony" }, "bonbony" })
+		expect(`{name}: žebříček dál 250`, world.board[1], { wins = 0, coins = 250 })
+		expect(`{name}: zpět k modré`, { p:color("choose", "modre"), p.summary.color }, { "ok", "modre" })
+		expect(`{name}: nekoupená`, { p:color("choose", "perlet"), p.summary.color }, { "not_owned", "modre" })
+		expect(`{name}: podruhé`, { p:color("buy", "bonbony"), p.summary.coins }, { "owned", 50 })
+	end
+	do
+		local name = "Barvy, málo mincí"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 150 }
+		local p = world:join("Seat1", 1)
+		expect(`{name}: odmítnuto`, { p:color("buy", "bonbony"), p.summary.coins, p.summary.colors }, { "too_poor", 150, { "modre" } })
+		expect(`{name}: nic neuloženo`, world.store:saved("u1").spent, nil)
+	end
+	do
+		local name = "Barvy, rychlé požadavky"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 5000 }
+		local p = world:join("Seat1", 1)
+		local codes = {}
+		for i = 1, 10 do
+			local id = ({ "bonbony", "koral", "perlet" })[(i - 1) % 3 + 1]
+			table.insert(codes, p:color("buy", id, 0.05) or "zahozeno")
+		end
+		expect(`{name}: zpracovaný jen první`, codes[1], "ok")
+		expect(`{name}: koupeno jednou`, { p.summary.colors, p.summary.coins }, { { "modre", "bonbony" }, 4800 })
+		local bad = 0
+		for _, req in { { "buy", 5 }, { 7, "koral" }, { "buy", { "koral" } }, { "give", "koral" }, { nil, nil } } do
+			if p:color(req[1], req[2]) == nil then
+				bad += 1
+			end
+		end
+		expect(`{name}: neplatné typy zahozeny`, { bad, p.summary.coins, p.summary.colors }, { 5, 4800, { "modre", "bonbony" } })
+		expect(`{name}: neznámá barva`, { p:color("buy", "zlato"), p.summary.coins }, { "unknown", 4800 })
+	end
+	do
+		local name = "Barvy, před načtením"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 900 }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 1)
+		expect(`{name}: odmítnuto`, { p:color("buy", "bonbony"), p.summary.coins }, { nil, 0 })
+		world:advance(Config.PROFILE_RETRY)
+		expect(`{name}: po načtení`, { p:color("buy", "bonbony"), p.summary.coins }, { "ok", 700 })
+	end
+	do
+		local name = "Barvy, odpojení po nákupu"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 700 }
+		local p = world:join("Seat1", 1)
+		p:color("buy", "koral")
+		world:quit(p)
+		local back = world:join("Seat1", 1)
+		expect(`{name}: po návratu`, { back.summary.coins, back.summary.earned, back.summary.color }, { 100, 700, "koral" })
+	end
+	do
+		local name = "Barvy, výpadek uložení"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 700 }
+		local p = world:join("Seat1", 1)
+		world.store.failUpdate = 2
+		p:color("buy", "koral")
+		world:quit(p)
+		expect(`{name}: zatím neuloženo`, world.store:saved("u1").spent, nil)
+		world:advance(Config.PROFILE_RETRY * 2 + 1)
+		local saved = world.store:saved("u1")
+		expect(`{name}: uloženo napotřetí`, { saved.coins, saved.spent, saved.colors, saved.color }, { 700, 600, { "koral" }, "koral" })
+		local back = world:join("Seat1", 1)
+		expect(`{name}: po návratu`, { back.summary.coins, back.summary.color }, { 100, "koral" })
+	end
+	do
+		local name = "Barvy, bez úložiště"
+		local world = World.new({ noStore = true })
+		local p = world:join("Seat1")
+		world.profile.shot(p.player, 24, { "3,8", "4,6", "6,4", "8,3" }, {}, 3)
+		world.profile.shot(p.player, 12, { "2,6", "3,4", "4,3", "6,2" }, {}, 3)
+		expect(`{name}: koupit jde`, { p:color("buy", "bonbony"), p.summary.coins }, { "ok", 40 })
+	end
+	do
+		local name = "Barvy, zisk po nákupu"
+		local world = World.new({ level = 2 })
+		world.store.data["u1"] = { coins = 1200 }
+		local p = world:join("Seat1", 1)
+		p:color("buy", "bonbony")
+		startVsComputer(world, p, 1)
+		local done = playOut(world, { p }, { hitNumbers(world:state().players[2].ships) })
+		local gained = p.payload.rewards.coins + (p.payload.rewards.daily or 0)
+		expect(`{name}: dohráno`, done, true)
+		expect(`{name}: k utrácení`, p.summary.coins, 1000 + gained)
+		expect(`{name}: získané celkem`, { p.summary.earned, world.board[1].coins }, { 1200 + gained, 1200 + gained })
+		expect(`{name}: výhra v žebříčku`, world.board[1].wins, 1)
+	end
+
 	-- Ochrana před klientem
 	do
 		local name = "Ochrana"

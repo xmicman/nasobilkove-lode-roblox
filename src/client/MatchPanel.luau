@@ -3,7 +3,10 @@
 -- tlačítka (Hrát s počítačem, rozmístění, klávesnice, Hrát znovu) v části akce.
 -- Jen vykresluje stav, který mu dá Main. O ničem nerozhoduje.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local Texts = require(script.Parent.Texts)
 
@@ -17,7 +20,7 @@ local GREEN = Color3.fromHex("3bb273")
 local WHITE = Color3.new(1, 1, 1)
 local RED_HEX = "#ff6b5a"
 
-local FONT_BIG = Enum.Font.FredokaOne
+local FONT_BIG = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
 local FONT_TEXT = Enum.Font.GothamBold
 
 -- Rozměry v bodech (vzhled, ne herní pravidla). Dotykové plochy mají aspoň 44 bodů.
@@ -125,7 +128,7 @@ local function makeButton(parent: Instance, name: string, text: string, fill: Co
 	b.BackgroundColor3 = fill
 	b:SetAttribute("Fill", fill)
 	b.BorderSizePixel = 0
-	b.Font = FONT_BIG
+	b.FontFace = FONT_BIG
 	b.Text = text
 	b.TextColor3 = color
 	b:SetAttribute("Ink", color)
@@ -211,14 +214,14 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 		left.Position = UDim2.new(0, 14, 0, 2)
 		left.Size = UDim2.new(1, -78, 1, -4)
 		left.TextXAlignment = Enum.TextXAlignment.Left
-		left.Font = FONT_BIG
+		left.FontFace = FONT_BIG
 		sizeLimit(left, 16, 8)
 		local right = makeLabel(frame, "Result")
 		right.AnchorPoint = Vector2.new(1, 0)
 		right.Position = UDim2.new(1, -8, 0, 2)
 		right.Size = UDim2.new(0, 56, 1, -4)
 		right.TextXAlignment = Enum.TextXAlignment.Right
-		right.Font = FONT_BIG
+		right.FontFace = FONT_BIG
 		right.TextColor3 = color
 		sizeLimit(right, 30, 10)
 		shotRows[i] = { frame = frame, strip = strip, left = left, right = right }
@@ -240,7 +243,7 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	local timer = makeLabel(placeBox, "Timer")
 	timer.BackgroundColor3 = DEEP
 	timer.BackgroundTransparency = 0.15
-	timer.Font = FONT_BIG
+	timer.FontFace = FONT_BIG
 	corner(timer, 12)
 	padding(timer, 8, 8)
 	sizeLimit(timer, 24, 10)
@@ -278,7 +281,7 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	local tapFire = makeButton(actions, "TapToFire", "", SUN, INK)
 	tapFire.Position = UDim2.new(0, 0, 0, 0)
 	local tapTitle = makeLabel(tapFire, "Title")
-	tapTitle.Font = FONT_BIG
+	tapTitle.FontFace = FONT_BIG
 	tapTitle.TextColor3 = INK
 	tapTitle.RichText = false
 	sizeLimit(tapTitle, 26, 10)

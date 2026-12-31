@@ -1,13 +1,17 @@
 --!strict
--- Album mimo stůl: tlačítko Album s počtem mincí vlevo nahoře a okno s 42 kartami, objevy,
--- denním úkolem, splněnými dny a výhrami. Jen ukazuje souhrn ze serveru (Remotes.Progress),
--- nic nemění. U stolu se neukazuje (řídí Main.client přes setVisible).
+-- Album mimo stůl: tlačítko Album s mincemi k utrácení vlevo nahoře a okno se dvěma záložkami.
+-- Album: 42 karet, objevy, denní úkol, splněné dny a výhry. Barvy moře: nabídka s náhledem,
+-- nákup s potvrzením a volba barvy. Ukazuje souhrn ze serveru (Remotes.Progress); nákup a volbu
+-- jen pošle (onColor), rozhodne server. U stolu se neukazuje (řídí Main.client přes setVisible).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
+local Config = require(Shared:WaitForChild("Config"))
+local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
+local ColorShop = require(script.Parent.ColorShop)
 local Texts = require(script.Parent.Texts)
 
 local DEEP = Color3.fromHex("07445a")
@@ -19,8 +23,8 @@ local LOCKED = Color3.fromHex("33505c")
 local GOLD = Color3.fromHex("ffd23f")
 local GOLD_DARK = Color3.fromHex("c9971c")
 local LOCKED_TEXT = Color3.fromHex("8fa7b1")
-local FONT_BIG = Enum.Font.FredokaOne
-local FONT_TEXT = Enum.Font.GothamBold
+local FONT_BIG = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
+local FONT_TEXT = Font.fromEnum(Enum.Font.GothamBold)
 
 -- Barva karty podle vzácnosti; vzácnost se ukáže jen u získané karty.
 local RARITY_COLORS: { [string]: Color3 } = {
@@ -36,8 +40,20 @@ local BUTTON_W, BUTTON_H = 120, 48
 local CLOSE_SIZE = 48
 local MAX_W, MAX_H = 820, 520
 local COLUMNS = 7
+local TAB_W = 150
+-- Náhled barvy: 3 × 3 políčka (voda, voda se dvěma kruhy, zásah, potopená loď).
+local PREVIEW = { "water", "miss", "water", "hit", "hit", "water", "water", "sunk", "miss" }
 
 type FindRow = { frame: Frame, name: TextLabel, text: TextLabel }
+type ColorCard = {
+	id: string,
+	frame: Frame,
+	name: TextLabel,
+	preview: Frame,
+	price: TextLabel,
+	button: TextButton,
+	note: TextLabel,
+}
 
 type Fields = {
 	gui: ScreenGui,
@@ -45,7 +61,15 @@ type Fields = {
 	coins: TextLabel,
 	coinsPill: Frame,
 	window: Frame,
-	header: TextLabel,
+	tabAlbum: TextButton,
+	tabColors: TextButton,
+	tab: string, -- "album", nebo "colors"
+	colorsBox: Frame,
+	colorCards: { ColorCard },
+	confirm: Frame,
+	confirmText: TextLabel,
+	pending: string?, -- barva, na kterou se hra ptá před nákupem
+	onColor: (action: string, id: string) -> (),
 	cardsBox: Frame,
 	cards: { [number]: TextLabel },
 	legend: Frame,
@@ -76,11 +100,11 @@ local function sizeLimit(parent: Instance, max: number, min: number?)
 	c.Parent = parent
 end
 
-local function label(parent: Instance, name: string, font: Enum.Font, color: Color3, max: number): TextLabel
+local function label(parent: Instance, name: string, font: Font, color: Color3, max: number): TextLabel
 	local l = Instance.new("TextLabel")
 	l.Name = name
 	l.BackgroundTransparency = 1
-	l.Font = font
+	l.FontFace = font
 	l.TextColor3 = color
 	l.TextScaled = true
 	l.TextWrapped = true
@@ -94,7 +118,7 @@ local function button(parent: Instance, name: string, text: string): TextButton
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.Text = text
-	b.Font = FONT_BIG
+	b.FontFace = FONT_BIG
 	b.TextScaled = true
 	b.BackgroundColor3 = SLAB
 	b.TextColor3 = INK
@@ -105,7 +129,7 @@ local function button(parent: Instance, name: string, text: string): TextButton
 	return b
 end
 
-function AlbumView.new(): AlbumView
+function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "NasobilkoveLodeAlbum"
 	gui.ResetOnSpawn = false
@@ -167,7 +191,9 @@ function AlbumView.new(): AlbumView
 	window.Parent = gui
 	corner(window, 18)
 
-	local header = label(window, "Nadpis", FONT_BIG, WHITE, 28)
+	-- Záložky Album a Barvy moře místo nadpisu.
+	local tabAlbum = button(window, "ZalozkaAlbum", Texts.ALBUM)
+	local tabColors = button(window, "ZalozkaBarvy", Texts.TAB_COLORS)
 	local close = button(window, "Zavrit", Texts.CLOSE)
 
 	local cardsBox = Instance.new("Frame")
@@ -179,7 +205,7 @@ function AlbumView.new(): AlbumView
 		local c = Instance.new("TextLabel")
 		c.Name = `Karta{n}`
 		c.Text = tostring(n)
-		c.Font = FONT_BIG
+		c.FontFace = FONT_BIG
 		c.TextScaled = true
 		c.BackgroundColor3 = LOCKED
 		c.TextColor3 = LOCKED_TEXT
@@ -201,6 +227,7 @@ function AlbumView.new(): AlbumView
 	local legendList = Instance.new("UIListLayout")
 	legendList.FillDirection = Enum.FillDirection.Horizontal
 	legendList.Padding = UDim.new(0, 6)
+	legendList.SortOrder = Enum.SortOrder.LayoutOrder
 	legendList.Parent = legend
 	for i, rarity in RARITY_ORDER do
 		local tag = Instance.new("TextLabel")
@@ -208,7 +235,7 @@ function AlbumView.new(): AlbumView
 		tag.LayoutOrder = i
 		tag.Size = UDim2.fromScale(0.24, 1)
 		tag.BackgroundColor3 = RARITY_COLORS[rarity]
-		tag.Font = FONT_TEXT
+		tag.FontFace = FONT_TEXT
 		tag.TextColor3 = INK
 		tag.TextScaled = true
 		tag.Text = Texts.RARITY[rarity]
@@ -250,6 +277,112 @@ function AlbumView.new(): AlbumView
 	stats.LayoutOrder = 11
 	stats.Size = UDim2.new(1, 0, 0.09, 0)
 
+	-- Barvy moře: karta s názvem, náhledem, cenou, tlačítkem a tím, kolik mincí chybí.
+	local colorsBox = Instance.new("Frame")
+	colorsBox.Name = "Barvy"
+	colorsBox.BackgroundTransparency = 1
+	colorsBox.Visible = false
+	colorsBox.Parent = window
+	local colorCards: { ColorCard } = {}
+	for i, card in ColorShop.cards(nil) do
+		local frame = Instance.new("Frame")
+		frame.Name = card.id
+		frame.LayoutOrder = i
+		frame.BackgroundColor3 = DEEP
+		frame.Parent = colorsBox
+		corner(frame, 12)
+		local name = label(frame, "Nazev", FONT_BIG, WHITE, 20)
+		name.TextXAlignment = Enum.TextXAlignment.Center
+		local preview = Instance.new("Frame")
+		preview.Name = "Nahled"
+		preview.BackgroundTransparency = 1
+		preview.Parent = frame
+		local theme: any = SeaTheme.colors[card.id] or SeaTheme.more
+		for j, kind in PREVIEW do
+			local cell = Instance.new("Frame")
+			cell.Name = `Policko{j}`
+			cell.BorderSizePixel = 0
+			cell.BackgroundColor3 = Color3.fromHex(theme[kind])
+			cell.Position = UDim2.fromScale(((j - 1) % 3) / 3, ((j - 1) // 3) / 3)
+			cell.Size = UDim2.new(1 / 3, -3, 1 / 3, -3)
+			cell.Parent = preview
+			corner(cell, 4)
+			local edge = Instance.new("UIStroke")
+			edge.Color = Color3.fromHex(theme.line)
+			edge.Transparency = theme.lineTransparency
+			edge.Parent = cell
+			if kind == "miss" then
+				-- Voda: dva kruhy jako na mřížce.
+				for k, scale in { 0.7, 0.35 } do
+					local ring = Instance.new("Frame")
+					ring.Name = `Kruh{k}`
+					ring.AnchorPoint = Vector2.new(0.5, 0.5)
+					ring.Position = UDim2.fromScale(0.5, 0.5)
+					ring.Size = UDim2.fromScale(scale, scale)
+					ring.BackgroundTransparency = 1
+					ring.Parent = cell
+					corner(ring, 100)
+					local line = Instance.new("UIStroke")
+					line.Color = Color3.fromHex(theme.missRing)
+					line.Thickness = 1.5
+					line.Parent = ring
+				end
+			end
+		end
+		local price = label(frame, "Cena", FONT_TEXT, GOLD, 18)
+		price.TextXAlignment = Enum.TextXAlignment.Center
+		local action = button(frame, "Tlacitko", card.buttonText)
+		local note = label(frame, "Chybi", FONT_TEXT, LOCKED_TEXT, 15)
+		note.TextXAlignment = Enum.TextXAlignment.Center
+		table.insert(colorCards, {
+			id = card.id,
+			frame = frame,
+			name = name,
+			preview = preview,
+			price = price,
+			button = action,
+			note = note,
+		})
+	end
+
+	-- Otázka před nákupem přes celé okno.
+	local confirm = Instance.new("Frame")
+	confirm.Name = "Potvrzeni"
+	confirm.Size = UDim2.fromScale(1, 1)
+	confirm.BackgroundColor3 = Color3.new(0, 0, 0)
+	confirm.BackgroundTransparency = 0.35
+	confirm.Visible = false
+	confirm.ZIndex = 10
+	confirm.Parent = window
+	corner(confirm, 18)
+	local dialog = Instance.new("Frame")
+	dialog.Name = "Otazka"
+	dialog.AnchorPoint = Vector2.new(0.5, 0.5)
+	dialog.Position = UDim2.fromScale(0.5, 0.5)
+	dialog.Size = UDim2.fromOffset(340, 170)
+	dialog.BackgroundColor3 = PANEL
+	dialog.ZIndex = 11
+	dialog.Parent = confirm
+	corner(dialog, 16)
+	local dialogStroke = Instance.new("UIStroke")
+	dialogStroke.Color = GOLD
+	dialogStroke.Thickness = 2
+	dialogStroke.Parent = dialog
+	local confirmText = label(dialog, "Text", FONT_BIG, WHITE, 24)
+	confirmText.TextXAlignment = Enum.TextXAlignment.Center
+	confirmText.Position = UDim2.fromOffset(14, 12)
+	confirmText.Size = UDim2.new(1, -28, 0, 80)
+	confirmText.ZIndex = 12
+	local yes = button(dialog, "Koupit", Texts.BUY)
+	yes.Position = UDim2.new(0, 14, 1, -62)
+	yes.Size = UDim2.new(0.5, -21, 0, 48)
+	yes.BackgroundColor3 = GOLD
+	yes.ZIndex = 12
+	local no = button(dialog, "Zpet", Texts.BACK)
+	no.Position = UDim2.new(0.5, 7, 1, -62)
+	no.Size = UDim2.new(0.5, -21, 0, 48)
+	no.ZIndex = 12
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	local self: Fields = {
@@ -258,7 +391,15 @@ function AlbumView.new(): AlbumView
 		coins = coins,
 		coinsPill = pill,
 		window = window,
-		header = header,
+		tabAlbum = tabAlbum,
+		tabColors = tabColors,
+		tab = "album",
+		colorsBox = colorsBox,
+		colorCards = colorCards,
+		confirm = confirm,
+		confirmText = confirmText,
+		pending = nil,
+		onColor = onColor,
 		cardsBox = cardsBox,
 		cards = cards,
 		legend = legend,
@@ -283,6 +424,30 @@ function AlbumView.new(): AlbumView
 			view:setOpen(false)
 		end)
 	)
+	local function connect(signal: RBXScriptSignal, fn: () -> ())
+		table.insert(view.connections, signal:Connect(fn))
+	end
+	connect(tabAlbum.Activated, function()
+		view:_setTab("album")
+	end)
+	connect(tabColors.Activated, function()
+		view:_setTab("colors")
+	end)
+	for _, card in colorCards do
+		connect(card.button.Activated, function()
+			view:_tapColor(card.id)
+		end)
+	end
+	connect(yes.Activated, function()
+		local id = view.pending
+		view:_setPending(nil)
+		if id then
+			view.onColor("buy", id)
+		end
+	end)
+	connect(no.Activated, function()
+		view:_setPending(nil)
+	end)
 	local camera = Workspace.CurrentCamera
 	table.insert(
 		view.connections,
@@ -291,6 +456,7 @@ function AlbumView.new(): AlbumView
 		end)
 	)
 	view:_layout(close)
+	view:_setTab("album")
 	view:_render()
 	return view
 end
@@ -304,8 +470,12 @@ function AlbumView._layout(self: AlbumView, close: TextButton)
 	self.window.Size = UDim2.fromOffset(w, h)
 	local pad = 10
 	local headerH = math.max(CLOSE_SIZE, 44)
-	self.header.Position = UDim2.fromOffset(pad + 4, pad)
-	self.header.Size = UDim2.fromOffset(w - CLOSE_SIZE * 2.6 - pad * 3, headerH)
+	-- Záložky vedle sebe, na úzkém okně se zúží.
+	local tabW = math.min(TAB_W, math.floor((w - CLOSE_SIZE * 2.4 - pad * 4) / 2))
+	self.tabAlbum.Position = UDim2.fromOffset(pad, pad)
+	self.tabAlbum.Size = UDim2.fromOffset(tabW, headerH)
+	self.tabColors.Position = UDim2.fromOffset(pad * 2 + tabW, pad)
+	self.tabColors.Size = UDim2.fromOffset(tabW, headerH)
 	close.Size = UDim2.fromOffset(CLOSE_SIZE * 2.4, CLOSE_SIZE)
 	close.Position = UDim2.fromOffset(w - CLOSE_SIZE * 2.4 - pad, pad)
 
@@ -341,6 +511,84 @@ function AlbumView._layout(self: AlbumView, close: TextButton)
 	self.legend.Size = UDim2.fromOffset(cardsW, legendH)
 	self.side.Position = UDim2.fromOffset(sideX, sideY)
 	self.side.Size = UDim2.fromOffset(sideW, sideH)
+
+	-- Barvy: na šířku 4 vedle sebe, na výšku 2 × 2.
+	local boxW, boxH = w - pad * 2, h - top - pad
+	self.colorsBox.Position = UDim2.fromOffset(pad, top)
+	self.colorsBox.Size = UDim2.fromOffset(boxW, boxH)
+	local perRow = if wide then 4 else 2
+	local rowsN = math.ceil(#self.colorCards / perRow)
+	local cardW = math.floor((boxW - gap * 2 * (perRow - 1)) / perRow)
+	local cardH = math.floor((boxH - gap * 2 * (rowsN - 1)) / rowsN)
+	local inner = 8
+	local buttonH = 44
+	local nameH, priceH, noteH = 26, 22, 20
+	local previewSize = math.max(30, math.min(cardW - inner * 2, cardH - inner * 6 - nameH - priceH - buttonH - noteH))
+	-- Obsah karty svisle na střed, ať pod tlačítkem nezůstane prázdné místo.
+	local contentH = inner * 4 + nameH + previewSize + priceH + buttonH + 2 + noteH
+	local startY = math.max(inner, math.floor((cardH - contentH) / 2) + inner)
+	for i, card in self.colorCards do
+		local col = (i - 1) % perRow
+		local row = (i - 1) // perRow
+		card.frame.Position = UDim2.fromOffset(col * (cardW + gap * 2), row * (cardH + gap * 2))
+		card.frame.Size = UDim2.fromOffset(cardW, cardH)
+		local y = startY
+		card.name.Position = UDim2.fromOffset(inner, y)
+		card.name.Size = UDim2.fromOffset(cardW - inner * 2, nameH)
+		y += nameH + inner
+		card.preview.Position = UDim2.fromOffset(math.floor((cardW - previewSize) / 2), y)
+		card.preview.Size = UDim2.fromOffset(previewSize, previewSize)
+		y += previewSize + inner
+		card.price.Position = UDim2.fromOffset(inner, y)
+		card.price.Size = UDim2.fromOffset(cardW - inner * 2, priceH)
+		y += priceH + inner
+		card.button.Position = UDim2.fromOffset(inner, y)
+		card.button.Size = UDim2.fromOffset(cardW - inner * 2, buttonH)
+		y += buttonH + 2
+		card.note.Position = UDim2.fromOffset(inner, y)
+		card.note.Size = UDim2.fromOffset(cardW - inner * 2, noteH)
+	end
+end
+
+-- Přepne záložku. Otázka na nákup se zavře.
+function AlbumView._setTab(self: AlbumView, tab: string)
+	self.tab = tab
+	self:_setPending(nil)
+	local album = tab == "album"
+	self.cardsBox.Visible = album
+	self.legend.Visible = album
+	self.side.Visible = album
+	self.colorsBox.Visible = not album
+	for _, pair in { { self.tabAlbum, album }, { self.tabColors, not album } } :: { any } do
+		local b: TextButton, active: boolean = pair[1], pair[2]
+		b.BackgroundColor3 = if active then SLAB else DEEP
+		b.TextColor3 = if active then INK else WHITE
+	end
+end
+
+function AlbumView._setPending(self: AlbumView, id: string?)
+	self.pending = id
+	self.confirm.Visible = id ~= nil
+	if id then
+		for _, card in ColorShop.cards(self.summary) do
+			if card.id == id then
+				self.confirmText.Text = ColorShop.confirmText(card)
+			end
+		end
+	end
+end
+
+-- Klepnutí na tlačítko barvy: Koupit se nejdřív zeptá, Použít rovnou pošle volbu.
+function AlbumView._tapColor(self: AlbumView, id: string)
+	for _, card in ColorShop.cards(self.summary) do
+		if card.id == id and card.enabled then
+			if card.action == "buy" then
+				self:_setPending(id)
+			elseif card.action == "use" then
+				self.onColor("choose", id)
+			end
+		end
+	end
 end
 
 function AlbumView._render(self: AlbumView)
@@ -349,7 +597,26 @@ function AlbumView._render(self: AlbumView)
 	self.coins.Text = tostring(coins)
 	-- Pilulka roste s počtem číslic.
 	self.coinsPill.Size = UDim2.fromOffset(48 + math.max(self.coins.TextBounds.X, 14 * #tostring(coins)) + 16, BUTTON_H)
-	self.header.Text = `{Texts.ALBUM} · {Texts.coins(coins)}`
+	for i, card in ColorShop.cards(s) do
+		local view = self.colorCards[i]
+		view.name.Text = card.name
+		view.price.Text = card.priceText
+		view.button.Text = card.buttonText
+		view.button.Active = card.enabled
+		view.button.AutoButtonColor = card.enabled
+		view.button.BackgroundColor3 = if card.action == "using" then GOLD elseif card.enabled then SLAB else LOCKED
+		view.button.TextColor3 = if card.enabled or card.action == "using" then INK else LOCKED_TEXT
+		view.note.Text = card.note
+	end
+	-- Po nákupu (nebo když mince už nestačí) otázka zmizí.
+	local pending = self.pending
+	if pending then
+		for _, card in ColorShop.cards(s) do
+			if card.id == pending and not (card.action == "buy" and card.enabled) then
+				self:_setPending(nil)
+			end
+		end
+	end
 	local owned: { [number]: boolean } = {}
 	for _, n in (if s then s.cards else {}) do
 		owned[n] = true
@@ -401,11 +668,15 @@ function AlbumView.setVisible(self: AlbumView, visible: boolean)
 	self.gui.Enabled = visible
 	if not visible then
 		self.window.Visible = false
+		self:_setPending(nil)
 	end
 end
 
 function AlbumView.setOpen(self: AlbumView, open: boolean)
 	self.window.Visible = open and self.shown
+	if not self.window.Visible then
+		self:_setPending(nil)
+	end
 end
 
 return AlbumView

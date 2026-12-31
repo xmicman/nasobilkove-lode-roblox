@@ -4,6 +4,7 @@
 -- Míření a rozepsané číslo zůstávají jen tady, server dostane až vystřelené číslo.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -22,11 +23,23 @@ local BoardFlat = require(script.Parent.BoardFlat)
 local CameraController = require(script.Parent.CameraController)
 local EndBanner = require(script.Parent.EndBanner)
 local EnvironmentController = require(script.Parent.EnvironmentController)
+local IdleSea = require(script.Parent.IdleSea)
 local MatchMessages = require(script.Parent.MatchMessages)
 local MatchPanel = require(script.Parent.MatchPanel)
 local ShotFx = require(script.Parent.ShotFx)
 local SoundFx = require(script.Parent.SoundFx)
 local Texts = require(script.Parent.Texts)
+
+-- Žádný chat. TextChatService je vypnutý v projektu, tohle je pojistka.
+-- CoreGui nemusí být hned připravený, proto pár pokusů.
+task.spawn(function()
+	for _ = 1, 10 do
+		if pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Chat, false) then
+			return
+		end
+		task.wait(1)
+	end
+end)
 
 local SIZE: number = Config.GRID_SIZE
 local player = Players.LocalPlayer
@@ -53,12 +66,24 @@ local sounds = SoundFx.new()
 -- Den a noc a pohyb okolí. Mimo stůl je vždy den.
 local environment = EnvironmentController.new()
 -- Album a mince mimo stůl. Postup posílá server jen tomuto hráči.
-local album = AlbumView.new()
+-- Nákup a volbu barvy moře jen pošle, rozhodne server a pošle nový souhrn.
+local progressRequest = remotes:WaitForChild("ProgressRequest") :: RemoteEvent
+local album = AlbumView.new(function(action: string, id: string)
+	progressRequest:FireServer(action, id)
+end)
+-- Prázdné moře na stolech, u kterých hráč nesedí.
+local idleSea = IdleSea.new()
+-- Zvolená barva moře ze souhrnu postupu. U stolu se nemění (album je skryté).
+local seaColor: string? = nil
 local progressEvent = remotes:WaitForChild("Progress") :: RemoteEvent
 progressEvent.OnClientEvent:Connect(function(summary: any)
 	album:setSummary(summary)
+	if type(summary) == "table" and type(summary.color) == "string" then
+		seaColor = summary.color
+		idleSea:setColor(summary.color)
+	end
 end)
-;(remotes:WaitForChild("ProgressRequest") :: RemoteEvent):FireServer()
+progressRequest:FireServer()
 
 stateEvent.OnClientEvent:Connect(function(payload: any)
 	latest = payload
@@ -314,8 +339,8 @@ local function start(tableId: string, side: number)
 		board3d:setFresh(mineFresh, foeFresh)
 		flat:setFresh(mineFresh, foeFresh)
 
-		-- Podoba moře podle stolu a vraky soupeřových lodí ze shot.sunk.
-		local theme = SeaTheme.forLevel(payload and payload.tableLevel)
+		-- Podoba moře podle stolu a zvolené barvy a vraky soupeřových lodí ze shot.sunk.
+		local theme = SeaTheme.forLevel(payload and payload.tableLevel, seaColor)
 		board3d:setTheme(theme)
 		flat:setTheme(theme)
 		local wrecks: { { string } } = {}
@@ -816,6 +841,8 @@ local function update()
 			break
 		end
 	end
+	local tableId = player:GetAttribute("TableId")
+	idleSea:setSeated(if typeof(tableId) == "string" then tableId else nil)
 	-- Album jen mimo stůl; usednutí ho zavře.
 	album:setVisible(session == nil and typeof(player:GetAttribute("TableId")) ~= "string")
 	busy = false

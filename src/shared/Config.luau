@@ -13,6 +13,22 @@ return table.freeze({
 	PROFILE_STORE = "Progress_v1",
 	PROFILE_SAVE_SECONDS = 60, -- nejpozději po kolika sekundách od změny se ukládá
 	PROFILE_RETRY = 10, -- za kolik sekund zkusit znovu nepovedené načtení nebo uložení
+	-- Barvy moře za mince, v pořadí nabídky. Modré moře má každý od začátku.
+	SEA_COLORS = {
+		{ id = "modre", price = 0 },
+		{ id = "bonbony", price = 200 },
+		{ id = "koral", price = 600 },
+		{ id = "perlet", price = 1500 },
+	},
+	PURCHASE_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma nákupy jednoho hráče
+	-- Žebříček (OrderedDataStore). Změna názvu začne žebříček od nuly.
+	LEADERBOARD_WINS = "Wins_v1",
+	LEADERBOARD_COINS = "Coins_v1",
+	LEADERBOARD_SIZE = 10,
+	LEADERBOARD_REFRESH = 60, -- po kolika sekundách se tabule obnoví
+	-- Tabule v zátoce: x, z ve studech od středu stolu. Stojí na písku stranou od obou židlí,
+	-- takže ji od stolu nikdo nevidí, a je otočená ke stolu.
+	LEADERBOARD_SPOT = { -17, 6 },
 	-- Denní úkol: pořadí řad násobilky, den = počet dnů od 1. 1. 1970 v UTC.
 	DAILY_ROWS = { 2, 5, 3, 4, 6, 9, 7, 8 },
 	-- Stůl ve světě. Délky ve studech vůči středu stolu na podlaze (pivot modelu GameTable).
@@ -81,17 +97,26 @@ return table.freeze({
 	DIAGONAL_FLASH = 0.3, -- záblesk políčka na úhlopříčce při dopadu
 	CONFETTI_SECONDS = 3, -- jak dlouho po výhře padají konfety
 	FOG_CLEAR = 1.2, -- za jak dlouho se mlha na začátku souboje rozestoupí
+	-- Písmo nadpisů a tlačítek: rodina z obsahu Robloxu a řez (Enum.FontWeight). Musí mít česká písmena.
+	FONT_TITLE = { family = "rbxasset://fonts/families/Nunito.json", weight = "Heavy" },
 	-- Zvuky (SoundFx na klientovi). Prázdné id = zvuk se přeskočí, dokud se nenahraje vlastní.
 	-- speed je PlaybackSpeed: nižší zní hlouběji (super-bomba se zástupnými zvuky).
+	-- Textury částic nahrané na Roblox (kopie textur ze Studia), aby fungovaly i ve webové verzi.
+	PARTICLES = {
+		fire = "rbxassetid://108220801830795", -- plameny na zasaženém políčku
+		smoke = "rbxassetid://74674468817806", -- kouř potápějící se lodi
+		sparks = "rbxassetid://99036916687503", -- jiskry výbuchu
+	},
+	PARTICLE_PULSE = 0.1, -- plameny a kouř se vypouštějí po dávkách v tomto odstupu (webová verze neumí trvalé)
 	SOUND_MAX_SAME = 2, -- kolik stejných zvuků smí hrát najednou
 	SOUND_VOLUME = 0.6,
 	SOUNDS = {
 		launch = { id = "", speed = 1 }, -- odpal rakety
 		launch_big = { id = "", speed = 1 }, -- odpal super-bomby
-		splash = { id = "rbxasset://sounds/impact_water.mp3", speed = 1 }, -- dopad rakety do vody
-		splash_big = { id = "rbxasset://sounds/impact_water.mp3", speed = 0.8 }, -- dopad super-bomby do vody
-		boom = { id = "rbxasset://sounds/impact_explosion_03.mp3", speed = 1 }, -- zásah raketou
-		boom_big = { id = "rbxasset://sounds/impact_explosion_03.mp3", speed = 0.8 }, -- zásah super-bombou
+		splash = { id = "rbxassetid://105647052984959", speed = 1 }, -- dopad rakety do vody
+		splash_big = { id = "rbxassetid://105647052984959", speed = 0.8 }, -- dopad super-bomby do vody
+		boom = { id = "rbxassetid://114113877520325", speed = 1 }, -- zásah raketou
+		boom_big = { id = "rbxassetid://114113877520325", speed = 0.8 }, -- zásah super-bombou
 		sink = { id = "", speed = 1 }, -- potopení lodi
 		fanfare = { id = "", speed = 1 }, -- nápis „Super-bomba!“
 		tap = { id = "", speed = 1 }, -- klepnutí na políčko

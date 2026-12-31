@@ -78,7 +78,7 @@ function EndBanner.new(): EndBanner
 	local title = Instance.new("TextLabel")
 	title.Name = "Vysledek"
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.FredokaOne
+	title.FontFace = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
 	title.TextScaled = true
 	title.Position = UDim2.fromScale(0.05, 0.06)
 	title.Size = UDim2.fromScale(0.9, 0.58)

@@ -1,5 +1,6 @@
 --!strict
 -- Testy barev moře. Spouští je tests/run.luau.
+local Config = require("../src/shared/Config")
 local SeaTheme = require("../src/shared/SeaTheme")
 
 -- Dvojice text a jeho výplň nebo obrys, které musí být čitelné (kontrast aspoň 4,5).
@@ -13,7 +14,15 @@ local READABLE = {
 }
 
 return function(expect: (string, any, any) -> ())
-	for _, theme in { SeaTheme.more, SeaTheme.radar } :: { any } do
+	local all: { any } = { SeaTheme.more, SeaTheme.radar }
+	for _, c in Config.SEA_COLORS do
+		local theme = SeaTheme.colors[c.id]
+		expect(`barva {c.id} má podobu moře`, theme ~= nil, true)
+		if theme and theme ~= SeaTheme.more then
+			table.insert(all, theme)
+		end
+	end
+	for _, theme in all do
 		local missing = {}
 		for _, k in SeaTheme.COLOR_KEYS do
 			if not SeaTheme.isColor(theme[k]) then
@@ -33,6 +42,22 @@ return function(expect: (string, any, any) -> ())
 			expect(`{theme.id}: kontrast {pair[1]} na {pair[2]} ({string.format("%.1f", c)})`, c >= 4.5, true)
 		end
 	end
+	-- Barvy za mince: stavy výstřelů proti vodě aspoň tak čitelné jako na modrém moři.
+	for _, c in Config.SEA_COLORS do
+		local theme: any = SeaTheme.colors[c.id]
+		if theme and theme ~= SeaTheme.more then
+			for _, k in { "miss", "hit", "sunk" } do
+				local base = SeaTheme.contrast(SeaTheme.more.water, (SeaTheme.more :: any)[k])
+				local got = SeaTheme.contrast(theme.water, theme[k])
+				expect(`{c.id}: {k} proti vodě ({string.format("%.2f", got)} ≥ {string.format("%.2f", base)})`, got >= base, true)
+			end
+			expect(`{c.id}: bez obrysu lodí`, theme.shipOutline, nil)
+			expect(`{c.id} na lehkém stole`, SeaTheme.forLevel(1, c.id).id, c.id)
+			expect(`{c.id} na těžkém stole je radar`, SeaTheme.forLevel(3, c.id).id, "radar")
+		end
+	end
+	expect("neznámá barva je modré moře", SeaTheme.forLevel(2, "zlato").id, "more")
+	expect("modré moře", SeaTheme.forLevel(2, "modre").id, "more")
 	expect("radar má obrys lodí", SeaTheme.isColor(SeaTheme.radar.shipOutline), true)
 	expect("živé moře je bez obrysu", SeaTheme.more.shipOutline, nil)
 	expect("lehký stůl", SeaTheme.forLevel(1).id, "more")

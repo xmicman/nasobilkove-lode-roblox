@@ -35,7 +35,7 @@ local GREEN = Color3.fromHex("3bb273")
 local CONFIRM_WIDTH = 340 -- otázka na odchod: největší šířka
 local CONFIRM_HEIGHT = 170
 
-local FONT_BIG = Enum.Font.FredokaOne
+local FONT_BIG = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
 local FONT_NUM = Enum.Font.GothamBlack
 local FONT_TEXT = Enum.Font.GothamBold
 
@@ -153,7 +153,7 @@ local function edgeLabel(parent: Frame, name: string, text: string, gridRow: num
 	label.Position = UDim2.fromScale((gridCol + 0.5) / 11, (gridRow + 0.5) / 11)
 	label.Size = UDim2.fromScale(0.75 / 11, 0.75 / 11)
 	label.BackgroundTransparency = 1
-	label.Font = FONT_BIG
+	label.FontFace = FONT_BIG
 	label.Text = text
 	label.TextColor3 = INK
 	label.TextScaled = true
@@ -525,7 +525,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		b.Name = "Equation" .. i
 		b.AutoButtonColor = false
 		b.BorderSizePixel = 0
-		b.Font = FONT_BIG
+		b.FontFace = FONT_BIG
 		b.TextScaled = true
 		b.Text = ""
 		b.Visible = false
@@ -573,7 +573,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	leave.BackgroundColor3 = SLAB
 	leave.BorderSizePixel = 0
 	leave.AutoButtonColor = true
-	leave.Font = FONT_BIG
+	leave.FontFace = FONT_BIG
 	leave.TextColor3 = INK
 	leave.TextScaled = true
 	leave.Text = Texts.LEAVE
@@ -594,7 +594,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	viewButton.BackgroundColor3 = SLAB
 	viewButton.BorderSizePixel = 0
 	viewButton.AutoButtonColor = true
-	viewButton.Font = FONT_BIG
+	viewButton.FontFace = FONT_BIG
 	viewButton.TextColor3 = INK
 	viewButton.TextScaled = true
 	viewButton.Text = Texts.VIEW_3D
@@ -706,7 +706,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		b.Size = UDim2.new(0.5, -24, 0, 60)
 		b.BackgroundColor3 = color
 		b.BorderSizePixel = 0
-		b.Font = FONT_BIG
+		b.FontFace = FONT_BIG
 		b.TextColor3 = textColor
 		b.TextScaled = true
 		b.Text = text

@@ -241,10 +241,30 @@ for _, c in data.postup.slouceni do
 	if c.denniPocet then
 		expect(`{c.nazev}: čísla dne`, #merged.dailyShots, c.denniPocet)
 	end
+	if c.utraceno then
+		expect(`{c.nazev}: barvy`, { merged.spent, merged.colors, merged.color or "modre" }, { c.utraceno, c.barvy, c.zvolena })
+	end
+end
+for _, c in data.postup.barvy do
+	local p = stateFrom(c.stav)
+	for i, a in c.akce do
+		local code = if a[1] == "buy" then Progress.buy(p, a[2]) else Progress.choose(p, a[2])
+		expect(`{c.nazev}: krok {i}`, code, a[3])
+	end
+	local summary = Progress.summary(p, 0)
+	expect(`{c.nazev}: souhrn`, { summary.coins, summary.earned, summary.colors, summary.color }, {
+		c.kUtraceni,
+		c.ziskano,
+		c.barvy,
+		c.zvolena,
+	})
 end
 for _, c in data.postup.poskozene do
 	local p = Progress.sanitize(c.data)
 	expect(`{c.nazev}`, { p.coins, p.cards, p.finds }, { c.mince, c.karty, c.objevy })
+	if c.utraceno then
+		expect(`{c.nazev}: barvy`, { p.spent, p.colors, p.color or "modre" }, { c.utraceno, c.barvy, c.zvolena })
+	end
 end
 -- Zisk se zapíše do změn od posledního uložení a uložený stav se jen doplní.
 do
@@ -307,6 +327,9 @@ require("./simulace")(expect)
 require("./texts")(expect)
 require("./matchview")(expect)
 require("./seatheme")(expect)
+require("./leaderboard")(expect)
+require("./colorshop")(expect)
+require("./zdroje")(expect)
 require("./targets")(expect)
 require("./shottimeline")(expect)
 

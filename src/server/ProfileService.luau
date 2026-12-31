@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Progress = require(Shared:WaitForChild("Progress"))
 local ProfileCore = require(Shared:WaitForChild("ProfileCore"))
+local LeaderboardService = require(script.Parent.LeaderboardService)
 
 local ProfileService = {}
 
@@ -98,6 +99,10 @@ function ProfileService.start()
 		end,
 		send = function(player: Player, summary: Progress.Summary)
 			progressEvent:FireClient(player, summary)
+			LeaderboardService.stats(player, summary.wins, summary.earned)
+		end,
+		onSaved = function(player: Player, state: Progress.State)
+			LeaderboardService.saved(player.UserId, state.wins, state.coins)
 		end,
 	})
 	core = c
@@ -105,8 +110,13 @@ function ProfileService.start()
 		warn(`[ProfileService] Úložiště postupu není k dispozici, hraje se bez ukládání: {startWarning}`)
 	end
 
-	request.OnServerEvent:Connect(function(player: Player)
-		c.request(player)
+	-- Bez dat: klient si žádá svůj stav. Jinak nákup nebo volba barvy, vše se ověří v ProfileCore.
+	request.OnServerEvent:Connect(function(player: Player, action: any, id: any)
+		if action == nil then
+			c.request(player)
+		else
+			c.color(player, action, id)
+		end
 	end)
 	Players.PlayerAdded:Connect(c.added)
 	Players.PlayerRemoving:Connect(c.removing)

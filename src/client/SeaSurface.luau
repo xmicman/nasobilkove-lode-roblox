@@ -20,7 +20,7 @@ local CELLS = SPAN / STEP -- strana hladiny v políčkách (12)
 local FRAME = (CELLS - SIZE - 1) / 2 -- rám kolem mřížky 11 × 11 v políčkách
 local THICK = 0.004 -- tloušťka dílu hladiny, horní plocha zůstane pod dnem lodí (MARKER_LIFT)
 
-local FONT_EDGE = Enum.Font.FredokaOne
+local FONT_EDGE = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
 local FONT_NUM = Enum.Font.GothamBlack
 local WHITE = "ffffff"
 
@@ -220,7 +220,7 @@ function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CF
 		label.Position, label.Size = at(row, col)
 		label.BackgroundTransparency = 1
 		label.BorderSizePixel = 0
-		label.Font = FONT_EDGE
+		label.FontFace = FONT_EDGE
 		label.Text = text
 		label.TextScaled = true
 		label.ZIndex = 6

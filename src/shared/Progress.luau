@@ -1,5 +1,5 @@
 --!strict
--- Postup hráče: mince, výhry, karty, objevy a denní úkol. Čisté funkce bez hodin a Roblox API,
+-- Postup hráče: mince, výhry, karty, objevy, denní úkol a barvy moře. Čisté funkce bez hodin a Roblox API,
 -- den dostávají zvenku (os.time() // 86400). Ukládání a posílání řeší server (ProfileService).
 local Config = require("./Config")
 local MathUtils = require("./MathUtils")
@@ -9,7 +9,10 @@ local Progress = {}
 
 export type State = {
 	version: number,
-	coins: number,
+	coins: number, -- mince získané celkem (žebříček); k utrácení je coins - spent
+	spent: number, -- mince utracené celkem
+	colors: { string }, -- koupené barvy moře (bez modré, ta je zdarma)
+	color: string?, -- zvolená barva; nil = modrá (v deltě: hráč nic nezvolil)
 	wins: number,
 	cards: { number }, -- čísla s kartou, seřazená
 	finds: { string }, -- objevy
@@ -30,7 +33,10 @@ export type Gain = {
 
 -- Souhrn pro klienta: jen to, co potřebuje album.
 export type Summary = {
-	coins: number,
+	coins: number, -- k utrácení
+	earned: number, -- získané celkem
+	colors: { string }, -- koupené barvy včetně modré, v pořadí nabídky
+	color: string, -- zvolená barva
 	wins: number,
 	cards: { number },
 	finds: { string },
@@ -48,6 +54,9 @@ function Progress.new(): State
 	return {
 		version = 1,
 		coins = 0,
+		spent = 0,
+		colors = {},
+		color = nil,
 		wins = 0,
 		cards = {},
 		finds = {},
@@ -162,6 +171,15 @@ end
 function Progress.merge(saved: State, delta: State): State
 	local out = Progress.sanitize(saved)
 	out.coins = math.min(out.coins + delta.coins, MAX_COINS)
+	out.spent = math.min(out.spent + delta.spent, MAX_COINS)
+	for _, id in delta.colors do
+		if not table.find(out.colors, id) then
+			table.insert(out.colors, id)
+		end
+	end
+	if delta.color then
+		out.color = delta.color
+	end
 	out.wins += delta.wins
 	out.completedDays += delta.completedDays
 	for _, n in delta.cards do
@@ -203,6 +221,69 @@ local function count(v: any): number
 	return math.clamp(math.floor(v), 0, MAX_COINS)
 end
 
+-- ---------- Barvy moře ----------
+
+-- Cena barvy, nebo nil pro neznámou barvu (i jiný typ než řetězec).
+function Progress.price(id: any): number?
+	if type(id) ~= "string" then
+		return nil
+	end
+	for _, c in Config.SEA_COLORS do
+		if c.id == id then
+			return c.price
+		end
+	end
+	return nil
+end
+
+-- Mince k utrácení.
+function Progress.balance(p: State): number
+	return math.max(0, p.coins - p.spent)
+end
+
+function Progress.owns(p: State, id: any): boolean
+	local price = Progress.price(id)
+	return price ~= nil and (price == 0 or table.find(p.colors, id) ~= nil)
+end
+
+-- Koupí barvu id a hned ji zvolí. Vrátí "ok", "unknown", "owned", nebo "too_poor".
+function Progress.buy(p: State, id: any): string
+	local price = Progress.price(id)
+	if not price then
+		return "unknown"
+	elseif Progress.owns(p, id) then
+		return "owned"
+	elseif Progress.balance(p) < price then
+		return "too_poor"
+	end
+	p.spent += price
+	table.insert(p.colors, id)
+	p.color = id
+	return "ok"
+end
+
+-- Zvolí koupenou barvu. Vrátí "ok", "unknown", nebo "not_owned".
+function Progress.choose(p: State, id: any): string
+	if not Progress.price(id) then
+		return "unknown"
+	elseif not Progress.owns(p, id) then
+		return "not_owned"
+	end
+	p.color = if id == "modre" then nil else id
+	return "ok"
+end
+
+-- Zapíše povedený nákup nebo volbu do změn od posledního uložení (bez kontrol, ty už proběhly).
+function Progress.trackColor(delta: State, id: string, bought: boolean)
+	if bought then
+		delta.spent += Progress.price(id) or 0
+		if not table.find(delta.colors, id) then
+			table.insert(delta.colors, id)
+		end
+	end
+	delta.color = id
+end
+
 -- Z načtených dat (cokoli) udělá platný stav. Neznámé věci zahodí.
 function Progress.sanitize(raw: any): State
 	local p = Progress.new()
@@ -210,6 +291,17 @@ function Progress.sanitize(raw: any): State
 		return p
 	end
 	p.coins = count(raw.coins)
+	p.spent = count(raw.spent)
+	if type(raw.colors) == "table" then
+		for _, id in raw.colors do
+			if Progress.price(id) and id ~= "modre" and not table.find(p.colors, id) then
+				table.insert(p.colors, id)
+			end
+		end
+	end
+	if Progress.owns(p, raw.color) and raw.color ~= "modre" then
+		p.color = raw.color
+	end
 	p.wins = count(raw.wins)
 	p.completedDays = count(raw.completedDays)
 	p.day = count(raw.day)
@@ -241,8 +333,17 @@ end
 -- Co uvidí klient v albu, pro den day.
 function Progress.summary(p: State, day: number): Summary
 	local today = p.day == day
+	local colors = {}
+	for _, c in Config.SEA_COLORS do
+		if Progress.owns(p, c.id) then
+			table.insert(colors, c.id)
+		end
+	end
 	return {
-		coins = p.coins,
+		coins = Progress.balance(p),
+		earned = p.coins,
+		colors = colors,
+		color = p.color or "modre",
 		wins = p.wins,
 		cards = table.clone(p.cards),
 		finds = table.clone(p.finds),

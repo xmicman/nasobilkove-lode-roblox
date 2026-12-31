@@ -34,8 +34,8 @@ local DECK_LABEL_SIZE = 0.62 -- strana štítku nad palubou jako díl políčka
 local DECK_PIXELS = 100 -- body SurfaceGui na stud u štítku nad palubou
 
 -- Plameny na zasaženém políčku a kouř potápějící se lodi (vestavěné textury Robloxu).
-local FIRE_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
-local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local FIRE_TEXTURE: string = Config.PARTICLES.fire
+local SMOKE_TEXTURE: string = Config.PARTICLES.smoke
 
 -- Barvy posledních výstřelů jako ve výpisu: hráč žlutě, soupeř fialově.
 local MINE_COLOR = Color3.fromHex("ffd23f")
@@ -247,6 +247,25 @@ local function wreckPose(ship: Ship): CFrame
 	return ship.base * CFrame.new(0, -Config.WRECK_SINK, 0) * CFrame.Angles(math.rad(Config.WRECK_TILT), 0, 0)
 end
 
+-- Plameny a kouř po dávkách: Emit funguje i ve webové verzi Robloxu, trvalé vypouštění (Rate) ne.
+-- rate je počet částic za sekundu. Smyčka skončí, když se emitor vypne nebo zmizí.
+local PULSE: number = Config.PARTICLE_PULSE
+local function pulse(emitter: ParticleEmitter, rate: number)
+	emitter.Rate = 0
+	task.spawn(function()
+		local owed = 0
+		while emitter.Parent and emitter.Enabled do
+			owed += rate * PULSE
+			local count = math.floor(owed)
+			if count > 0 then
+				emitter:Emit(count)
+				owed -= count
+			end
+			task.wait(PULSE)
+		end
+	end)
+end
+
 -- Kouř nad bodem: krátce hustý, pak sám zmizí.
 local function smoke(self: Board3D, at: Vector3, seconds: number)
 	local holder = Instance.new("Part")
@@ -264,9 +283,9 @@ local function smoke(self: Board3D, at: Vector3, seconds: number)
 	emitter.Speed = NumberRange.new(0.6, 1.2)
 	emitter.SpreadAngle = Vector2.new(15, 15)
 	emitter.EmissionDirection = Enum.NormalId.Top
-	emitter.Rate = 18
 	emitter.Parent = holder
 	holder.Parent = self.folder
+	pulse(emitter, 18)
 	task.delay(seconds, function()
 		emitter.Enabled = false
 	end)
@@ -487,9 +506,9 @@ local function syncFlames(self: Board3D, board: number, cells: { [string]: numbe
 			fire.Speed = NumberRange.new(0.4, 0.8)
 			fire.SpreadAngle = Vector2.new(12, 12)
 			fire.EmissionDirection = Enum.NormalId.Top
-			fire.Rate = 22
 			fire.Parent = part
 			part.Parent = self.folder
+			pulse(fire, 22)
 			self.flames[key] = part
 		end
 	end

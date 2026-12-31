@@ -1,0 +1,294 @@
+--!strict
+-- Žebříček: tabule v zátoce (výhry a mince získané celkem ze všech serverů, OrderedDataStore)
+-- a seznam hráčů na serveru (leaderstats). Řádky skládá Shared/Leaderboard.
+-- Když úložiště nejde, tabule ukáže poslední známé pořadí a hra běží dál.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserService = game:GetService("UserService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Leaderboard = require(Shared:WaitForChild("Leaderboard"))
+
+local LeaderboardService = {}
+
+local BOARD_NAME = "Zebricek"
+local BOARD_SIZE = Vector3.new(12, 8, 0.4)
+local PANEL = Color3.fromHex("0b2f3f")
+local WOOD = Color3.fromHex("8a5a35")
+local TEXT = Color3.fromHex("ffffff")
+local GOLD = Color3.fromHex("ffd23f")
+
+local started = false
+local warned = false
+local winsStore: OrderedDataStore? = nil
+local coinsStore: OrderedDataStore? = nil
+-- Co už je v žebříčku zapsané, ať se nezapisuje znovu totéž.
+local written: { [number]: { wins: number, coins: number } } = {}
+local names: { [number]: string } = {}
+local columns: { wins: { string }?, coins: { string }? } = { wins = nil, coins = nil }
+local labels: { wins: TextLabel?, coins: TextLabel?, status: TextLabel? } = { wins = nil, coins = nil, status = nil }
+
+-- Jedno upozornění pro vývojáře, hráči nic nevidí.
+local function warnOnce(err: any)
+	if not warned then
+		warned = true
+		warn(`[LeaderboardService] Žebříček se teď nedá načíst nebo zapsat, zkusí se to znovu: {err}`)
+	end
+end
+
+-- ---------- Seznam hráčů na serveru ----------
+
+local function statValue(player: Player, name: string): IntValue
+	local folder = player:FindFirstChild("leaderstats")
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name = "leaderstats"
+		f.Parent = player
+		folder = f
+	end
+	local value = (folder :: Instance):FindFirstChild(name)
+	if value and value:IsA("IntValue") then
+		return value
+	end
+	local v = Instance.new("IntValue")
+	v.Name = name
+	v.Parent = folder
+	return v
+end
+
+-- Výhry a mince získané celkem v seznamu hráčů vpravo nahoře.
+function LeaderboardService.stats(player: Player, wins: number, earned: number)
+	if player.Parent ~= Players then
+		return
+	end
+	-- Pořadí sloupců podle vzniku: nejdřív výhry.
+	statValue(player, Leaderboard.WINS).Value = wins
+	statValue(player, Leaderboard.COINS).Value = earned
+end
+
+-- ---------- Zápis ----------
+
+-- Po uložení postupu: zapíše výhry a mince získané celkem, jen když se změnily.
+function LeaderboardService.saved(userId: number, wins: number, coins: number)
+	local key = Leaderboard.keyOf(userId)
+	local ws, cs = winsStore, coinsStore
+	if not key or not ws or not cs then
+		return
+	end
+	local last = written[userId]
+	if last and last.wins == wins and last.coins == coins then
+		return
+	end
+	task.spawn(function()
+		local ok, err = pcall(function()
+			if not last or last.wins ~= wins then
+				ws:SetAsync(key, wins)
+			end
+			if not last or last.coins ~= coins then
+				cs:SetAsync(key, coins)
+			end
+		end)
+		if ok then
+			written[userId] = { wins = wins, coins = coins }
+		else
+			warnOnce(err)
+		end
+	end)
+end
+
+-- ---------- Tabule ----------
+
+local function label(parent: Instance, name: string, position: UDim2, size: UDim2, text: string, color: Color3): TextLabel
+	local l = parent:FindFirstChild(name)
+	if l and l:IsA("TextLabel") then
+		return l
+	end
+	local t = Instance.new("TextLabel")
+	t.Name = name
+	t.BackgroundTransparency = 1
+	t.Position = position
+	t.Size = size
+	t.FontFace = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
+	t.Text = text
+	t.TextColor3 = color
+	t.TextScaled = true
+	t.TextWrapped = true
+	t.Parent = parent
+	return t
+end
+
+-- Obsah tabule v SurfaceGui: nadpis, dva sloupce s nadpisy a řádky.
+local function fillGui(gui: SurfaceGui)
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 0
+	label(gui, "Nadpis", UDim2.fromScale(0.05, 0.03), UDim2.fromScale(0.9, 0.14), Leaderboard.TITLE, GOLD)
+	label(gui, "VyhryNadpis", UDim2.fromScale(0.04, 0.19), UDim2.fromScale(0.44, 0.09), Leaderboard.WINS, GOLD)
+	label(gui, "MinceNadpis", UDim2.fromScale(0.52, 0.19), UDim2.fromScale(0.44, 0.09), Leaderboard.COINS, GOLD)
+	-- Dokud se žebříček nenačte, jedna věta přes celou tabuli místo sloupců.
+	local status = label(gui, "Stav", UDim2.fromScale(0.05, 0.45), UDim2.fromScale(0.9, 0.12), Leaderboard.LOADING, TEXT)
+	labels.status = status
+	local function column(name: string, x: number): TextLabel
+		local l = label(gui, name, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.44, 0.66), "", TEXT)
+		l.TextScaled = false
+		l.TextSize = 24
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.TextYAlignment = Enum.TextYAlignment.Top
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		return l
+	end
+	labels.wins = column("Vyhry", 0.04)
+	labels.coins = column("Mince", 0.52)
+end
+
+-- Postaví tabuli na písku u stolu, otočenou ke stolu. Ručně postavenou jen použije.
+local function buildBoard()
+	local existing = Workspace:FindFirstChild(BOARD_NAME)
+	if existing then
+		local gui = existing:FindFirstChildWhichIsA("SurfaceGui", true)
+		if gui then
+			fillGui(gui)
+		else
+			warn("[LeaderboardService] Ve Workspace.Zebricek chybí SurfaceGui, tabule zůstane prázdná.")
+		end
+		return
+	end
+	local tableModel = Workspace:FindFirstChild("GameTable")
+	if not tableModel or not tableModel:IsA("Model") then
+		return
+	end
+	local center = tableModel:GetPivot().Position
+	local spot = Vector3.new(center.X + Config.LEADERBOARD_SPOT[1], center.Y, center.Z + Config.LEADERBOARD_SPOT[2])
+	-- Deska čelem ke stolu, spodní hrana 1,2 studu nad podlahou stolu.
+	local middleY = spot.Y + 1.2 + BOARD_SIZE.Y / 2
+	local frame = CFrame.lookAt(Vector3.new(spot.X, middleY, spot.Z), Vector3.new(center.X, middleY, center.Z))
+
+	local model = Instance.new("Model")
+	model.Name = BOARD_NAME
+	local board = Instance.new("Part")
+	board.Name = "Deska"
+	board.Anchored = true
+	board.Size = BOARD_SIZE
+	board.CFrame = frame
+	board.Color = PANEL
+	board.Material = Enum.Material.SmoothPlastic
+	board.TopSurface = Enum.SurfaceType.Smooth
+	board.BottomSurface = Enum.SurfaceType.Smooth
+	board.CastShadow = false
+	board.Parent = model
+	-- Dvě nohy za deskou, od písku (o 0,5 níž než podlaha stolu) do půlky desky.
+	local groundY = spot.Y - 0.5
+	for _, side in { -1, 1 } do
+		local base = frame.Position + frame.RightVector * side * (BOARD_SIZE.X / 2 - 0.5) - frame.LookVector * 0.45
+		local post = Instance.new("Part")
+		post.Name = "Noha"
+		post.Anchored = true
+		post.Size = Vector3.new(0.5, middleY - groundY, 0.5)
+		post.CFrame = CFrame.new(base.X, (middleY + groundY) / 2, base.Z) * frame.Rotation
+		post.Color = WOOD
+		post.Material = Enum.Material.Wood
+		post.Parent = model
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.Parent = board
+	fillGui(gui)
+	model.Parent = Workspace
+end
+
+local function render()
+	local loaded = columns.wins ~= nil and columns.coins ~= nil
+	local w, c, st = labels.wins, labels.coins, labels.status
+	if w then
+		w.Text = if loaded then Leaderboard.column(columns.wins) else ""
+	end
+	if c then
+		c.Text = if loaded then Leaderboard.column(columns.coins) else ""
+	end
+	if st then
+		st.Visible = not loaded
+	end
+end
+
+-- ---------- Čtení ----------
+
+local function readTop(store: OrderedDataStore): { Leaderboard.Entry }
+	local pages = store:GetSortedAsync(false, Config.LEADERBOARD_SIZE)
+	local out = {}
+	for _, item in pages:GetCurrentPage() do
+		table.insert(out, { key = item.key, value = item.value })
+	end
+	return out
+end
+
+-- Zobrazovaná jména pro čísla účtů, která ještě nezná.
+local function loadNames(entries: { Leaderboard.Entry })
+	local missing = {}
+	for _, e in entries do
+		local id = Leaderboard.idOf(e.key)
+		if id and not names[id] and not table.find(missing, id) then
+			table.insert(missing, id)
+		end
+	end
+	if #missing == 0 then
+		return
+	end
+	local ok, infos = pcall(function()
+		return UserService:GetUserInfosByUserIdsAsync(missing)
+	end)
+	if ok and type(infos) == "table" then
+		for _, info in infos do
+			if type(info.Id) == "number" and type(info.DisplayName) == "string" then
+				names[info.Id] = info.DisplayName
+			end
+		end
+	end
+end
+
+local function refresh()
+	local ws, cs = winsStore, coinsStore
+	if not ws or not cs then
+		return
+	end
+	local ok, err = pcall(function()
+		local wins = readTop(ws)
+		local coins = readTop(cs)
+		loadNames(wins)
+		loadNames(coins)
+		columns.wins = Leaderboard.rows(wins, names)
+		columns.coins = Leaderboard.rows(coins, names)
+	end)
+	if not ok then
+		warnOnce(err)
+	end
+	render()
+end
+
+function LeaderboardService.start()
+	if started then
+		return
+	end
+	started = true
+	buildBoard()
+	render()
+	local ok, err = pcall(function()
+		winsStore = DataStoreService:GetOrderedDataStore(Config.LEADERBOARD_WINS)
+		coinsStore = DataStoreService:GetOrderedDataStore(Config.LEADERBOARD_COINS)
+	end)
+	if not ok then
+		warnOnce(err)
+		return
+	end
+	task.spawn(function()
+		while true do
+			refresh()
+			task.wait(Config.LEADERBOARD_REFRESH)
+		end
+	end)
+end
+
+return LeaderboardService

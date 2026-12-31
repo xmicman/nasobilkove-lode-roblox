@@ -16,7 +16,7 @@ local CameraController = require(script.Parent.CameraController)
 local Texts = require(script.Parent.Texts)
 
 local STEP: number = Config.CELL_STEP
-local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local SPARK_TEXTURE: string = Config.PARTICLES.sparks
 local WATER = Color3.fromHex("bfefff")
 local DEBRIS_COLORS = { Color3.fromHex("3a3f47"), Color3.fromHex("ff8a1e"), Color3.fromHex("6b4a2b") }
 
@@ -245,7 +245,7 @@ local function superBombLabel(self: ShotFx, at: Vector3)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.FontFace = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
 	label.Text = Texts.SUPER_BOMB
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromHex("ffd23f")

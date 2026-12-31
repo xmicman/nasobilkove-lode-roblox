@@ -27,6 +27,8 @@ export type Env = {
 	warn: (message: string) -> (),
 	connected: (player: Player) -> boolean,
 	send: (player: Player, summary: Progress.Summary) -> (),
+	-- Po načtení a po každém povedeném uložení (žebříček): stav, který je v úložišti.
+	onSaved: ((player: Player, state: Progress.State) -> ())?,
 }
 
 type Entry = {
@@ -37,6 +39,8 @@ type Entry = {
 	saveAgain: boolean, -- během ukládání přišla další změna nebo žádost
 	scheduled: boolean,
 	lastRequest: number,
+	lastPurchase: number,
+	player: Player, -- komu postup patří (i po odchodu, kvůli zápisu do žebříčku)
 }
 
 local SAVE_ATTEMPTS = 30
@@ -48,6 +52,7 @@ export type Core = {
 	win: (player: Player, tableLevel: number) -> Progress.Gain,
 	saveSoon: (player: Player) -> (),
 	request: (player: Player) -> (),
+	color: (player: Player, action: any, id: any) -> string?,
 	saveAll: () -> (),
 	inFlight: () -> number,
 	state: (player: Player) -> Progress.State?, -- pro testy
@@ -80,6 +85,9 @@ function ProfileCore.new(env: Env): Core
 			and #d.finds == 0
 			and d.completedDays == 0
 			and #d.dailyShots == 0
+			and d.spent == 0
+			and #d.colors == 0
+			and d.color == nil
 	end
 
 	-- Uloží změny. Jde i před načtením: update je s uloženým stavem jen spojí.
@@ -107,6 +115,9 @@ function ProfileCore.new(env: Env): Core
 		end)
 		entry.saving = false
 		inFlight -= 1
+		if ok and env.onSaved then
+			env.onSaved(entry.player, entry.state)
+		end
 		if not ok then
 			warnOnce(err)
 			-- Nic se neztratí: neuložené změny se spojí s tím, co přibylo mezitím.
@@ -168,6 +179,10 @@ function ProfileCore.new(env: Env): Core
 		entry.state = Progress.merge(Progress.sanitize(data), entry.delta)
 		entry.loaded = true
 		push(player)
+		-- Hráč s postupem z dřívějška se do žebříčku dostane hned, ne až po další změně.
+		if env.onSaved then
+			env.onSaved(player, entry.state)
+		end
 	end
 
 	local core = {} :: Core
@@ -184,7 +199,13 @@ function ProfileCore.new(env: Env): Core
 			saveAgain = false,
 			scheduled = false,
 			lastRequest = -math.huge,
+			lastPurchase = -math.huge,
+			player = player,
 		}
+		if not env.store then
+			-- Bez úložiště není co načítat: stav v paměti je celý postup.
+			entries[player].loaded = true
+		end
 		push(player)
 		env.spawn(function()
 			load(player)
@@ -244,6 +265,40 @@ function ProfileCore.new(env: Env): Core
 		end
 		entry.lastRequest = now
 		push(player)
+	end
+
+	-- Nákup ("buy") nebo volba ("choose") barvy moře. Vrátí kód z Progress, nebo nil,
+	-- když se požadavek zahodil bez posouzení (četnost, typy, postup ještě není načtený).
+	function core.color(player: Player, action: any, id: any): string?
+		local entry = entries[player]
+		if not entry or (action ~= "buy" and action ~= "choose") or type(id) ~= "string" then
+			return nil
+		end
+		local now = env.now()
+		if now - entry.lastRequest < Config.ACTION_COOLDOWN then
+			return nil
+		end
+		if action == "buy" and now - entry.lastPurchase < Config.PURCHASE_COOLDOWN then
+			return nil
+		end
+		entry.lastRequest = now
+		-- Před načtením není známý zůstatek ani koupené barvy.
+		if not entry.loaded then
+			return nil
+		end
+		local code
+		if action == "buy" then
+			entry.lastPurchase = now
+			code = Progress.buy(entry.state, id)
+		else
+			code = Progress.choose(entry.state, id)
+		end
+		if code == "ok" then
+			Progress.trackColor(entry.delta, id, action == "buy")
+			push(player)
+			core.saveSoon(player)
+		end
+		return code
 	end
 
 	-- Vypínání serveru: uložit všechny.

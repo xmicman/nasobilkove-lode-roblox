@@ -80,6 +80,20 @@ local Texts = {
 	ALBUM = "Album",
 	CLOSE = "Zavřít",
 	ALBUM_CARDS = "Karty",
+	-- Barvy moře
+	TAB_COLORS = "Barvy moře",
+	COLOR_NAMES = {
+		modre = "Modré moře",
+		bonbony = "Bonbony",
+		koral = "Korálový útes",
+		perlet = "Perleť",
+	} :: { [string]: string },
+	FREE = "Zdarma",
+	OWNED = "Koupeno",
+	BUY = "Koupit",
+	USE = "Použít",
+	USING = "Používáš",
+	BACK = "Zpět",
 	ALBUM_FINDS = "Objevy",
 	UNKNOWN_FIND = "?",
 	DAILY_DONE = "Dnešní úkol je splněný.",
@@ -223,6 +237,16 @@ function Texts.coins(n: number): string
 		return `{n} mince`
 	end
 	return `{n} mincí`
+end
+
+-- „Ještě 50 mincí.“ (kolik chybí na barvu, bez hodnocení)
+function Texts.missing(n: number): string
+	return `Ještě {Texts.coins(n)}.`
+end
+
+-- „Koupit Bonbony za 200 mincí?“
+function Texts.confirmBuy(name: string, price: number): string
+	return `Koupit {name} za {Texts.coins(price)}?`
 end
 
 function Texts.daily(row: number, count: number, needed: number, done: boolean): string

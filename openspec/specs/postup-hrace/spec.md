@@ -77,7 +77,7 @@ Po konci partie SHALL velký nápis kromě výsledku ukázat na jednom krátkém
 - **THEN** pod výsledkem vidí jen „+60 mincí“
 
 ### Requirement: Album mimo stůl
-Hráč, který nesedí u stolu, SHALL mít vlevo nahoře tlačítko Album a vedle něj počet svých mincí. Album MUST ukázat:
+Hráč, který nesedí u stolu, SHALL mít vlevo nahoře tlačítko Album a vedle něj mince, které má k utrácení. Album má dvě záložky, Album a Barvy moře. Záložka Album MUST ukázat:
 - všech 42 karet: získané s vzácností, nezískané jen jako šedé číslo bez vzácnosti;
 - šest objevů: získané s názvem a vysvětlením, nezískané jako otazník;
 - dnešní úkol s postupem;
@@ -101,8 +101,16 @@ Dokud hráč sedí u stolu, tlačítko Album ani okno alba se MUST NOT ukazovat.
 - **WHEN** hráč na telefonu na šířku 667 × 375 otevře album
 - **THEN** všech 42 karet je vidět bez posouvání stránky a okno jde zavřít tlačítkem aspoň 44 bodů velkým
 
+#### Scenario: Mince po nákupu
+- **WHEN** hráč s 250 mincemi koupí Bonbony
+- **THEN** vedle tlačítka Album hned vidí 50
+
+#### Scenario: Záložka barev na telefonu
+- **WHEN** hráč na telefonu na šířku 667 × 375 otevře záložku Barvy moře
+- **THEN** vidí všechny čtyři barvy s náhledem a tlačítky aspoň 44 bodů velkými bez posouvání stránky
+
 ### Requirement: Uložení postupu
-Server SHALL uložit mince, výhry, karty, objevy, dnešní úkol a počet splněných dnů tak, aby přežily odpojení i nový server. Ukládá se po konci partie, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
+Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, objevy, dnešní úkol, počet splněných dnů, koupené barvy a zvolenou barvu tak, aby přežily odpojení i nový server. Ukládá se po konci partie, po nákupu, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
 
 #### Scenario: Odpojení uprostřed partie
 - **WHEN** hráč v partii získal 30 mincí a kartu 24 a pak se odpojí
@@ -111,6 +119,14 @@ Server SHALL uložit mince, výhry, karty, objevy, dnešní úkol a počet spln�
 #### Scenario: Nový server
 - **WHEN** hráč má 500 mincí a připojí se na jiný server téže hry
 - **THEN** vidí 500 mincí a stejné album
+
+#### Scenario: Odpojení po nákupu
+- **WHEN** hráč s 700 mincemi koupí Korálový útes a hned se odpojí
+- **THEN** po novém připojení má 100 mincí a Korálový útes koupený a zvolený
+
+#### Scenario: Uložený stav z dřívějška
+- **WHEN** se připojí hráč, který má z doby před barvami uloženo 900 mincí
+- **THEN** má 900 mincí k utrácení, 900 získaných celkem a Modré moře
 
 ### Requirement: Výpadek ukládání
 Když uložený stav nejde načíst nebo uložit, hra SHALL běžet dál beze změny a hráči MUST NOT nic hlásit. Odměny se drží v paměti serveru a načtení i uložení se zkouší znovu. Uložený stav MUST NOT přepsat prázdným nebo starším stavem. Co hráč získal během výpadku, se po úspěšném načtení přičte.
@@ -124,7 +140,7 @@ Když uložený stav nejde načíst nebo uložit, hra SHALL běžet dál beze zm
 - **THEN** partie i odměny v souhrnu fungují a ve výstupu je jen upozornění pro vývojáře
 
 ### Requirement: Klient vidí jen svůj postup
-Server SHALL posílat každému klientovi jen jeho vlastní mince, výhry, karty, objevy a denní úkol. Postup jiných hráčů a nic z uloženého stavu soupeře MUST NOT dostat. Klient nemůže mince ani karty změnit, jen si vyžádat svůj stav.
+Server SHALL posílat každému klientovi jen jeho vlastní mince, výhry, karty, objevy, denní úkol a barvy. Postup jiných hráčů a nic z uloženého stavu soupeře MUST NOT dostat, kromě jmen, výher a získaných mincí v žebříčku. Klient nemůže mince ani karty změnit, jen si vyžádat svůj stav, koupit barvu a zvolit barvu.
 
 #### Scenario: Partie dvou hráčů
 - **WHEN** hráč na `Seat1` dostane souhrn na konci partie
@@ -133,3 +149,7 @@ Server SHALL posílat každému klientovi jen jeho vlastní mince, výhry, karty
 #### Scenario: Podvržený požadavek
 - **WHEN** klient pošle serveru požadavek s počtem mincí
 - **THEN** server ho zahodí a mince se nezmění
+
+#### Scenario: Příliš časté nákupy
+- **WHEN** klient pošle 10 požadavků na nákup během 0,5 sekundy
+- **THEN** server zpracuje nejvýš ten první a barvu prodá nejvýš jednou

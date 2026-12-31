@@ -17,10 +17,18 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 9 | `hra-ve-dvou` | partie dvou hráčů, odchod soupeře, odveta, limit na tah | hotovo |
 | 10 | `ukladani-a-odmeny` | mince, album, objevy, denní úkol přežijí odpojení | hotovo |
 | 11 | `automaticke-testy` | simulace celé partie v Lune (Studio MCP později) | hotovo |
-| 12 | `barvy-a-zebricek` | barvy moře za mince, žebříček výher a mincí | |
+| 12 | `barvy-a-zebricek` | barvy moře za mince, žebříček výher a mincí | hotovo |
+| 12a | `opravy-z-webu` | bez chatu, česká písmena, efekty na webu, moře na prázdném stole | hotovo |
 | 13 | `lobby` | víc stolů v zátoce, stany, molo | |
 | 14 | `publikovani` | hra na Robloxu, odznaky, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.
 
-Další na řadě je `barvy-a-zebricek`. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.
+Poznámky pro `publikovani`:
+- Po publikování restartovat servery. Starší server by při uložení smazal koupené barvy.
+- V Creator Hubu vypnout komunikaci (chat je vypnutý i ve hře).
+- Dotazník obsahu neměnit: „Mild“ a „Violence (Repeated/Mild)“ odpovídají hře, pro Evropu vychází PEGI 3.
+- „Ages 16+“ nevyplývá z dotazníku. Hráče pod 16 let Roblox pustí až po splnění podmínek: ověření totožnosti, dvoufázové ověření, poplatek nebo předplatné a 100 aktivních hráčů 16+ za 60 dní.
+- Globální žebříček v seznamu hráčů: zaregistrovat `Wins_v1` nebo `Coins_v1` v Creator Hubu (Active leaderboard).
+
+Další na řadě je `lobby`. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.

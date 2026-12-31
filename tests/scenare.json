@@ -233,11 +233,26 @@
     "slouceni": [
       {"nazev": "Výpadek načtení", "ulozeno": {"coins": 500, "cards": [49]}, "zmeny": {"coins": 40, "cards": [24]}, "mince": 540, "karty": [24, 49]},
       {"nazev": "Denní úkol dokončený spojením", "ulozeno": {"day": "2026-12-30", "dailyShots": [15, 40], "completedDays": 2}, "zmeny": {"day": "2026-12-30", "dailyShots": [50]}, "mince": 100, "denniHotovo": true, "splnenychDnu": 3},
-      {"nazev": "Starší den změn nepřepíše uložený", "ulozeno": {"day": "2026-12-30", "dailyShots": [15]}, "zmeny": {"day": "2026-12-29", "dailyShots": [2, 4]}, "mince": 0, "denniPocet": 1}
+      {"nazev": "Starší den změn nepřepíše uložený", "ulozeno": {"day": "2026-12-30", "dailyShots": [15]}, "zmeny": {"day": "2026-12-29", "dailyShots": [2, 4]}, "mince": 0, "denniPocet": 1},
+      {"nazev": "Nákup se spojí s uloženým", "ulozeno": {"coins": 900, "spent": 200, "colors": ["bonbony"]}, "zmeny": {"coins": 40, "spent": 600, "colors": ["koral"], "color": "koral"}, "mince": 940, "utraceno": 800, "barvy": ["bonbony", "koral"], "zvolena": "koral"},
+      {"nazev": "Bez volby zůstane uložená barva", "ulozeno": {"coins": 900, "spent": 600, "colors": ["koral"], "color": "koral"}, "zmeny": {"coins": 30}, "mince": 930, "utraceno": 600, "barvy": ["koral"], "zvolena": "koral"}
     ],
     "poskozene": [
       {"nazev": "Nesmysl místo dat", "data": "xyz", "mince": 0, "karty": [], "objevy": []},
-      {"nazev": "Špatné hodnoty", "data": {"coins": -5, "cards": [24, 13, 24, "x", 2.5], "finds": ["zrcadlo", "hack"]}, "mince": 0, "karty": [24], "objevy": ["zrcadlo"]}
+      {"nazev": "Špatné hodnoty", "data": {"coins": -5, "cards": [24, 13, 24, "x", 2.5], "finds": ["zrcadlo", "hack"]}, "mince": 0, "karty": [24], "objevy": ["zrcadlo"]},
+      {"nazev": "Stav z doby před barvami", "data": {"coins": 900}, "mince": 900, "karty": [], "objevy": [], "utraceno": 0, "barvy": [], "zvolena": "modre"},
+      {"nazev": "Podvržené barvy", "data": {"coins": 100, "spent": -50, "colors": ["zlato", "perlet", "perlet", 7, "modre"], "color": "zlato"}, "mince": 100, "karty": [], "objevy": [], "utraceno": 0, "barvy": ["perlet"], "zvolena": "modre"},
+      {"nazev": "Zvolená nekoupená barva", "data": {"coins": 100, "colors": [], "color": "koral"}, "mince": 100, "karty": [], "objevy": [], "utraceno": 0, "barvy": [], "zvolena": "modre"}
+    ],
+    "barvy": [
+      {"nazev": "Nákup Bonbonů", "stav": {"coins": 250}, "akce": [["buy", "bonbony", "ok"]], "kUtraceni": 50, "ziskano": 250, "barvy": ["modre", "bonbony"], "zvolena": "bonbony"},
+      {"nazev": "Málo mincí", "stav": {"coins": 150}, "akce": [["buy", "bonbony", "too_poor"]], "kUtraceni": 150, "ziskano": 150, "barvy": ["modre"], "zvolena": "modre"},
+      {"nazev": "Podruhé", "stav": {"coins": 700, "spent": 200, "colors": ["bonbony"]}, "akce": [["buy", "bonbony", "owned"]], "kUtraceni": 500, "ziskano": 700, "barvy": ["modre", "bonbony"], "zvolena": "modre"},
+      {"nazev": "Neznámá barva", "stav": {"coins": 5000}, "akce": [["buy", "zlato", "unknown"], ["buy", 5, "unknown"], ["choose", "zlato", "unknown"]], "kUtraceni": 5000, "ziskano": 5000, "barvy": ["modre"], "zvolena": "modre"},
+      {"nazev": "Volba nekoupené", "stav": {"coins": 5000}, "akce": [["choose", "perlet", "not_owned"]], "kUtraceni": 5000, "ziskano": 5000, "barvy": ["modre"], "zvolena": "modre"},
+      {"nazev": "Zpět k modré", "stav": {"coins": 250}, "akce": [["buy", "bonbony", "ok"], ["choose", "modre", "ok"]], "kUtraceni": 50, "ziskano": 250, "barvy": ["modre", "bonbony"], "zvolena": "modre"},
+      {"nazev": "Korálový útes", "stav": {"coins": 700}, "akce": [["buy", "koral", "ok"]], "kUtraceni": 100, "ziskano": 700, "barvy": ["modre", "koral"], "zvolena": "koral"},
+      {"nazev": "Chybí 50 na Perleť", "stav": {"coins": 1450}, "akce": [["buy", "perlet", "too_poor"]], "kUtraceni": 1450, "ziskano": 1450, "barvy": ["modre"], "zvolena": "modre"}
     ]
   }
 }
