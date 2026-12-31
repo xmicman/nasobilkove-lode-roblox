@@ -490,6 +490,31 @@ function TableMatch.new(env: Env): Core
 			sendTo(player, viewFor(match, side, { kind = "placed" }))
 		end,
 
+		-- Začít znovu: všechny lodě zpátky z moře, odpočet běží dál.
+		clear = function(player: any, _data: any)
+			local match, side = placingMatch(player)
+			if not match then
+				return
+			end
+			match.state.players[side].ships = {}
+			sendTo(player, viewFor(match, side, { kind = "placed" }))
+		end,
+
+		-- Vzít loď zpátky: zvedne naposledy položenou loď (lodě jsou v pořadí položení).
+		undo = function(player: any, _data: any)
+			local match, side = placingMatch(player)
+			if not match then
+				return
+			end
+			local ships = table.clone(match.state.players[side].ships)
+			if #ships == 0 then
+				return
+			end
+			table.remove(ships)
+			match.state.players[side].ships = ships
+			sendTo(player, viewFor(match, side, { kind = "placed" }))
+		end,
+
 		ready = function(player: any, _data: any)
 			local match, side = placingMatch(player)
 			if not match then

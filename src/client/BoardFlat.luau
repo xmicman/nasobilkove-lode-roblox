@@ -28,6 +28,7 @@ local WHITE = Color3.new(1, 1, 1)
 -- Barvy moře jsou v SeaTheme, stejné jako na 3D stole. Vlastní loď je na 3D stole model,
 -- tady vyplněný čtverec v barvě lodí.
 local SHIP = Color3.fromHex("5b2a86")
+local PREVIEW_TRANSPARENCY = 0.45 -- náhled lodě před položením
 -- Poslední výstřely jako ve výpisu: hráč žlutě, soupeř fialově.
 local PURPLE = Color3.fromHex("b48cff")
 -- Zůstat v otázce na odchod je výraznější než Odejít.
@@ -74,6 +75,7 @@ type Cell = {
 	labelSize: UITextSizeConstraint,
 	glow: Frame, -- lehký stůl: zesvětlení vody podle dosahu čísla
 	follow: UIStroke, -- lehký stůl: obrys, kde může loď pokračovat
+	preview: Frame, -- průhledná loď před položením (náhled)
 	signature: string, -- poslední vzhled, mění se jen rozdíly
 }
 
@@ -442,6 +444,18 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 			follow.Parent = followFrame
 			followFrame.Parent = button
 
+			-- Náhled lodě: průhledný dílek nad políčkem, kam by klepnutí položilo loď.
+			local preview = Instance.new("Frame")
+			preview.Name = "Preview"
+			preview.AnchorPoint = Vector2.new(0.5, 0.5)
+			preview.Position = UDim2.fromScale(0.5, 0.5)
+			preview.Size = UDim2.fromScale(TILE_SCALE, TILE_SCALE)
+			preview.BorderSizePixel = 0
+			preview.Visible = false
+			preview.ZIndex = 6
+			corner(preview, UDim.new(0.22, 0))
+			preview.Parent = button
+
 			local shade = Instance.new("Frame")
 			shade.Name = "Shade"
 			shade.Size = UDim2.fromScale(1, 1)
@@ -469,6 +483,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 				labelSize = labelSize,
 				glow = glow,
 				follow = follow,
+				preview = preview,
 				signature = "",
 			}
 		end
@@ -1116,6 +1131,43 @@ function BoardFlat.renderOwn(
 			look(self, cell, state, view.text)
 		end
 	end
+end
+
+-- Náhled lodě na vlastním moři: políčka a jestli tam loď smí (jinak červeně). nil skryje.
+function BoardFlat.setPreview(self: BoardFlat, cells: { string }?, ok: boolean)
+	local on: { [string]: boolean } = {}
+	for _, cell in cells or {} do
+		on[cell] = true
+	end
+	local color = if ok then SHIP else Color3.fromHex(self.theme.hit)
+	for row, line in self.cells do
+		for col, cell in line do
+			local shown = on[`{row},{col}`] == true
+			cell.preview.Visible = shown
+			if shown then
+				cell.preview.BackgroundColor3 = color
+				cell.preview.BackgroundTransparency = PREVIEW_TRANSPARENCY
+			end
+		end
+	end
+end
+
+-- Políčko vlastního moře pod bodem obrazovky (InputObject.Position), nebo nil.
+-- Počítá z rozměrů mřížky, protože Activated políčka se při posunu prstu nespustí.
+function BoardFlat.pickOwn(self: BoardFlat, position: Vector2): (number?, number?)
+	if self.mode ~= "own" or not self.board.Visible then
+		return nil, nil
+	end
+	local origin, size = self.grid.AbsolutePosition, self.grid.AbsoluteSize
+	if size.X <= 0 or size.Y <= 0 then
+		return nil, nil
+	end
+	local col = math.floor((position.X - origin.X) / (size.X / 11))
+	local row = math.floor((position.Y - origin.Y) / (size.Y / 11))
+	if row < 1 or row > 10 or col < 1 or col > 10 then
+		return nil, nil
+	end
+	return row, col
 end
 
 function BoardFlat.destroy(self: BoardFlat)

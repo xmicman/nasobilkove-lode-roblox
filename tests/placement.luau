@@ -54,4 +54,32 @@ return function(expect: (string, any, any) -> ())
 	expect("soused [4,8] u [4,7]", Hints.neighbour(4, 7, { "4,8" }), { n = 32, d = -4 })
 	expect("soused [5,7] u [4,7]", Hints.neighbour(4, 7, { "5,7" }), { n = 35, d = -7 })
 	expect("bez souseda", Hints.neighbour(4, 7, { "6,6" }), nil)
+
+	-- Náhled ukazuje přesně to, co položí klepnutí (všech 100 políček, oba směry, různé stavy).
+	local states = {
+		{},
+		{ { "5,5", "5,6", "5,7" } },
+		{ { "1,1", "1,2", "1,3" }, { "5,5", "5,6" } },
+		{ { "1,1", "1,2", "1,3" }, { "3,1", "3,2" }, { "5,1", "5,2" } },
+	}
+	local mismatch = {}
+	for si, ships in states do
+		for row = 1, 10 do
+			for col = 1, 10 do
+				for _, vertical in { false, true } do
+					local preview = Placement.preview(ships, row, col, vertical)
+					local after, code = Placement.tap(ships, row, col, vertical)
+					local same = if preview == nil
+						then code == "lifted" or code == "full"
+						elseif preview.ok then code == "placed" and table.concat(after[#after], ";") == table.concat(preview.cells, ";")
+						else code == "blocked"
+					if not same then
+						table.insert(mismatch, `{si}:[{row},{col}] {vertical}`)
+					end
+				end
+			end
+		end
+	end
+	expect("náhled odpovídá položení", mismatch, {})
+	expect("náhled mimo mřížku", Placement.preview({}, 0, 3, false), nil)
 end

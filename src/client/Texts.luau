@@ -42,9 +42,10 @@ local Texts = {
 	PLACED = "Loď je na místě. Polož další.",
 	ALL_PLACED = "Všechny lodě jsou schované. Klepni na Hotovo.",
 	LIFTED = "Loď je zvednutá. Polož ji jinam.",
-	HORIZONTAL = "Vodorovně",
-	VERTICAL = "Svisle",
+	ROTATE = "Otočit", -- tlačítko směru příští lodě, na tlačítku je hlavně obrázek lodě
 	RANDOM = "Náhodně",
+	RESTART_PLACING = "Začít znovu", -- všechny lodě zpátky z moře
+	UNDO_SHIP = "Vzít loď zpátky", -- zvedne naposledy položenou loď
 	READY = "Hotovo",
 	WAITING = "Lodě jsou schované. Za chvilku začneme.",
 

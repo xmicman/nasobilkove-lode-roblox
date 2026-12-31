@@ -43,6 +43,7 @@ export type Panel = {
 	info: string,
 	allPlaced: boolean,
 	placingDone: boolean,
+	shipLength: number?, -- loď, kterou položí příští klepnutí (nil = všechny leží)
 	yourTurn: boolean,
 	fireTitle: string,
 	fireNote: string,
@@ -51,7 +52,8 @@ export type Panel = {
 	viewingOwn: boolean, -- hráč prohlíží vlastní moře (tlačítko Zpět na střelbu)
 }
 
-export type Button = { name: string, text: string, enabled: boolean }
+-- ship: obrázek lodě na tlačítku Otočit (délka a směr na obrazovce).
+export type Button = { name: string, text: string, enabled: boolean, ship: { length: number, vertical: boolean }? }
 
 local function lastOf(list: any): any
 	return if type(list) == "table" then list[#list] else nil
@@ -235,6 +237,7 @@ function MatchMessages.panel(payload: any, ctx: Ctx): Panel
 		info = table.concat(MatchMessages.infoLines(payload, ctx), "\n"),
 		allPlaced = p == "placing" and Placement.nextLength(payload.ships or {}) == nil,
 		placingDone = p == "placing" and payload.ready == true,
+		shipLength = if p == "placing" then Placement.nextLength(payload.ships or {}) else nil,
 		yourTurn = canAct,
 		-- Lehký stůl: jedno tlačítko. Když hráč nemůže střílet, říká proč (letí střela, hraje soupeř).
 		-- Jinak „Vystřelit 24“ a pod tím dosah, bez míření výzva vybrat políčko.
@@ -253,6 +256,13 @@ function MatchMessages.panel(payload: any, ctx: Ctx): Panel
 	}
 end
 
+-- Popis tlačítka pro testy a simulaci: „Hotovo (neaktivní)“, „Otočit (3 nastojato)“.
+-- Slova o směru hráč nikdy nevidí, na tlačítku je obrázek lodě.
+function MatchMessages.buttonLabel(b: Button): string
+	local ship = if b.ship then ` ({b.ship.length} {if b.ship.vertical then "nastojato" else "naležato"})` else ""
+	return `{b.text}{ship}{if b.enabled then "" else " (neaktivní)"}`
+end
+
 -- Viditelná tlačítka akcí podle fáze, jak je ukáže MatchPanel (pro testy a simulaci).
 function MatchMessages.buttons(payload: any, ctx: Ctx, view: Panel, vertical: boolean?): { Button }
 	local p = if payload then payload.phase else nil
@@ -262,10 +272,14 @@ function MatchMessages.buttons(payload: any, ctx: Ctx, view: Panel, vertical: bo
 	elseif p == "placing" then
 		table.insert(out, {
 			name = "direction",
-			text = if vertical then Texts.VERTICAL else Texts.HORIZONTAL,
-			enabled = not view.placingDone,
+			text = Texts.ROTATE,
+			enabled = view.shipLength ~= nil and not view.placingDone,
+			ship = if view.shipLength then { length = view.shipLength, vertical = vertical == true } else nil,
 		})
 		table.insert(out, { name = "random", text = Texts.RANDOM, enabled = not view.placingDone })
+		local anyShip = payload ~= nil and type(payload.ships) == "table" and #payload.ships > 0
+		table.insert(out, { name = "clear", text = Texts.RESTART_PLACING, enabled = anyShip and not view.placingDone })
+		table.insert(out, { name = "undo", text = Texts.UNDO_SHIP, enabled = anyShip and not view.placingDone })
 		table.insert(out, { name = "ready", text = Texts.READY, enabled = view.allPlaced and not view.placingDone })
 	elseif p == "battle" and view.viewingOwn then
 		table.insert(out, { name = "own", text = Texts.BACK_TO_FIRE, enabled = true })

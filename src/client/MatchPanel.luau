@@ -8,6 +8,7 @@ local TextService = game:GetService("TextService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
+local ShipIcon = require(script.Parent.ShipIcon)
 local Texts = require(script.Parent.Texts)
 
 -- Barvy z prototypu (reference/prototyp.html, :root), stejné jako v BoardFlat.
@@ -35,6 +36,8 @@ export type Callbacks = {
 	onStart: () -> (),
 	onDirection: () -> (),
 	onRandom: () -> (),
+	onClear: () -> (), -- Začít znovu
+	onUndo: () -> (), -- Vzít loď zpátky
 	onReady: () -> (),
 	onDigit: (digit: string) -> (),
 	onDelete: () -> (),
@@ -55,6 +58,9 @@ export type View = {
 	againEnabled: boolean,
 	info: string, -- zpráva a nápověda, víc řádků
 	vertical: boolean,
+	shipsPlaced: number?, -- kolik lodí leží (Začít znovu a Vzít loď zpátky)
+	shipLength: number?, -- loď na tlačítku Otočit (nil = všechny leží)
+	rotateAnimate: boolean?, -- hráč právě klepl na Otočit a efekty nejsou omezené
 	allPlaced: boolean,
 	placingDone: boolean, -- hráč klepl na Hotovo a čeká na soupeře
 	secondsLeft: number?,
@@ -83,7 +89,10 @@ type Fields = {
 	start: TextButton,
 	placeBox: Frame,
 	direction: TextButton,
+	shipIcon: ShipIcon.ShipIcon,
 	random: TextButton,
+	clear: TextButton,
+	undo: TextButton,
 	ready: TextButton,
 	timer: TextLabel,
 	keypad: Frame,
@@ -241,8 +250,12 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	placeBox.BackgroundTransparency = 1
 	placeBox.Size = UDim2.fromScale(1, 1)
 	placeBox.Parent = actions
-	local direction = makeButton(placeBox, "Direction", Texts.HORIZONTAL, SLAB, INK)
+	-- Otočit: místo slova obrázek lodě, která je na řadě (ShipIcon), název jen když se vejde.
+	local direction = makeButton(placeBox, "Direction", "", SLAB, INK)
+	local shipIcon = ShipIcon.new(direction)
 	local random = makeButton(placeBox, "Random", Texts.RANDOM, SLAB, INK)
+	local clear = makeButton(placeBox, "Clear", Texts.RESTART_PLACING, SLAB, INK)
+	local undo = makeButton(placeBox, "Undo", Texts.UNDO_SHIP, SLAB, INK)
 	local ready = makeButton(placeBox, "Ready", Texts.READY, GREEN, WHITE)
 	local timer = makeLabel(placeBox, "Timer")
 	timer.BackgroundColor3 = DEEP
@@ -253,6 +266,8 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	sizeLimit(timer, 24, 10)
 	on(direction, callbacks.onDirection)
 	on(random, callbacks.onRandom)
+	on(clear, callbacks.onClear)
+	on(undo, callbacks.onUndo)
 	on(ready, callbacks.onReady)
 
 	-- Klávesnice 7 sloupců na 2 řádky: 1–5 a 6–0, vpravo Smazat a Vystřelit přes dva sloupce.
@@ -317,7 +332,10 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 		start = start,
 		placeBox = placeBox,
 		direction = direction,
+		shipIcon = shipIcon,
 		random = random,
+		clear = clear,
+		undo = undo,
 		ready = ready,
 		timer = timer,
 		keypad = keypad,
@@ -350,12 +368,18 @@ function MatchPanel._layoutActions(self: MatchPanel)
 	end
 	self.fire.Position = UDim2.new(5 / 7, GAP / 2, 0, keyH + GAP)
 	self.fire.Size = UDim2.new(2 / 7, -GAP, 0, keyH)
-	local half = UDim2.new(0.5, -GAP / 2, 0, keyH)
-	self.direction.Size, self.random.Size, self.ready.Size, self.timer.Size = half, half, half, half
-	self.direction.Position = UDim2.new(0, 0, 0, 0)
-	self.random.Position = UDim2.new(0.5, GAP / 2, 0, 0)
-	self.ready.Position = UDim2.new(0, 0, 0, keyH + GAP)
-	self.timer.Position = UDim2.new(0.5, GAP / 2, 0, keyH + GAP)
+	-- Rozmístění: dva řádky po třech (Otočit, Náhodně, Začít znovu / Vzít loď zpátky, Hotovo, odpočet).
+	local third = UDim2.new(1 / 3, -GAP * 2 / 3, 0, keyH)
+	local grid = {
+		{ self.direction, self.random, self.clear },
+		{ self.undo, self.ready, self.timer },
+	}
+	for r, line in grid do
+		for c, item in line do
+			item.Size = third
+			item.Position = UDim2.new((c - 1) / 3, GAP * (c - 1) / 3, 0, (r - 1) * (keyH + GAP))
+		end
+	end
 	self.tapFire.Size = UDim2.new(1, 0, 0, self:_tapHeight())
 	self.ownSea.Size = UDim2.new(1, 0, 0, keyH)
 end
@@ -483,10 +507,15 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	end
 
 	if showPlace then
-		self.direction.Text = if view.vertical then Texts.VERTICAL else Texts.HORIZONTAL
+		local canRotate = view.shipLength ~= nil and not view.placingDone
+		self.shipIcon:set(view.shipLength, view.vertical, view.rotateAnimate == true)
+		self.shipIcon:setEnabled(canRotate)
 		setEnabled(self.ready, view.allPlaced and not view.placingDone)
-		setEnabled(self.direction, not view.placingDone)
+		setEnabled(self.direction, canRotate)
 		setEnabled(self.random, not view.placingDone)
+		local anyShip = (view.shipsPlaced or 0) > 0 and not view.placingDone
+		setEnabled(self.clear, anyShip)
+		setEnabled(self.undo, anyShip)
 		self.timer.Text = if view.secondsLeft then Texts.secondsLeft(view.secondsLeft) else ""
 	end
 	if showKeys then

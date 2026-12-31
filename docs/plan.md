@@ -25,6 +25,8 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13c | `odznaky` | odznak za každý objev, jen ve hře (v albu) | hotovo |
 | 13d | `kratsi-zprava-o-vystrelu` | zpráva po výstřelu bez rozkladu se dvěma rovnítky | hotovo |
 | 13e | `nastaveni` | jedno tlačítko Nastavení místo přepínačů (bez zvuku), volby se ukládají | hotovo |
+| 13f | `otoceni-lode` | tlačítko Otočit s obrázkem lodě a průhledný náhled lodě před položením | hotovo |
+| 13g | `znovu-rozmistit` | tlačítka Začít znovu a Vzít loď zpátky při rozmísťování | hotovo |
 | 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.

@@ -5,6 +5,7 @@ local serde = require("@lune/serde")
 local Config = require("../src/shared/Config")
 local GameLogic = require("../src/shared/GameLogic")
 local MathUtils = require("../src/shared/MathUtils")
+local Placement = require("../src/shared/Placement")
 local Rewards = require("../src/shared/Rewards")
 
 local data = serde.decode("json", fs.readFile("tests/scenare.json"))
@@ -66,6 +67,12 @@ end
 -- Rozmístění
 for _, u in data.umisteni do
 	expect(u.nazev, GameLogic.shipCells(u.policko[1], u.policko[2], u.delka, u.svisle), keys(u.lod))
+end
+for _, n in data.nahled do
+	local preview = Placement.preview(fleet(n.lode), n.policko[1], n.policko[2], n.svisle)
+	local got = if preview then { lod = preview.cells, smi = preview.ok } else nil
+	local want = if n.lod then { lod = keys(n.lod), smi = n.smi } else nil
+	expect(n.nazev, got, want)
 end
 for _, d in data.dotyk do
 	expect(d.nazev, GameLogic.fits(fleet(d.lode), keys(d.nova)), d.smi)

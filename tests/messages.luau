@@ -17,7 +17,7 @@ return function(expect: (string, any, any) -> ())
 		local cc = c or ctx()
 		local out = {}
 		for _, b in MatchMessages.buttons(payload, cc, MatchMessages.panel(payload, cc)) do
-			table.insert(out, `{b.text}{if b.enabled then "" else " (neaktivní)"}`)
+			table.insert(out, MatchMessages.buttonLabel(b))
 		end
 		return out
 	end
@@ -41,14 +41,44 @@ return function(expect: (string, any, any) -> ())
 
 	-- Rozmístění
 	local placing = { phase = "placing", ships = fleet, ready = false, foe = "player" }
-	expect("vše rozmístěno: Hotovo aktivní", buttons(placing), { "Vodorovně", "Náhodně", "Hotovo" })
+	expect("vše rozmístěno: Hotovo aktivní, Otočit neaktivní", buttons(placing), {
+		"Otočit (neaktivní)",
+		"Náhodně",
+		"Začít znovu",
+		"Vzít loď zpátky",
+		"Hotovo",
+	})
 	placing.ready = true
 	expect("po Hotovo: čekání", MatchMessages.panel(placing, ctx({ message = Texts.ALL_PLACED })).info, Texts.WAITING)
 	expect("po Hotovo: tlačítka neaktivní", buttons(placing), {
-		"Vodorovně (neaktivní)",
+		"Otočit (neaktivní)",
 		"Náhodně (neaktivní)",
+		"Začít znovu (neaktivní)",
+		"Vzít loď zpátky (neaktivní)",
 		"Hotovo (neaktivní)",
 	})
+
+	-- Otočit: obrázek ukazuje loď, kterou položí příští klepnutí (zadání otoceni-lode)
+	local function rotate(ships: any, vertical: boolean, ready: boolean?): string
+		local pl = { phase = "placing", ships = ships, ready = ready == true, foe = "player" }
+		local c = ctx()
+		return MatchMessages.buttonLabel(MatchMessages.buttons(pl, c, MatchMessages.panel(pl, c), vertical)[1])
+	end
+	expect("otočit: začátek", rotate({}, false), "Otočit (3 naležato)")
+	expect("otočit: po klepnutí", rotate({}, true), "Otočit (3 nastojato)")
+	expect("otočit: další loď stejným směrem", rotate({ fleet[1] }, true), "Otočit (2 nastojato)")
+	expect("otočit: zvednutá dvojka", rotate({ fleet[1], fleet[2] }, false), "Otočit (2 naležato)")
+	expect("otočit: zvednutá trojka", rotate({ fleet[2], fleet[3] }, false), "Otočit (3 naležato)")
+	expect("otočit: zvednutá trojka i dvojka, na řadě trojka", rotate({ fleet[3] }, false), "Otočit (3 naležato)")
+	expect("otočit: vše položeno", rotate(fleet, true), "Otočit (neaktivní)")
+	-- Začít znovu a Vzít loď zpátky: jen když leží aspoň jedna loď (zadání znovu-rozmistit)
+	local function extra(ships: any): { string }
+		local pl = { phase = "placing", ships = ships, ready = false, foe = "player" }
+		local all = buttons(pl)
+		return { all[3], all[4] }
+	end
+	expect("bez lodí neaktivní", extra({}), { "Začít znovu (neaktivní)", "Vzít loď zpátky (neaktivní)" })
+	expect("s jednou lodí aktivní", extra({ fleet[1] }), { "Začít znovu", "Vzít loď zpátky" })
 
 	-- Souboj ve dvou
 	local battle = { phase = "battle", foe = "player", yourTurn = false, shots = {}, foeShots = {} }

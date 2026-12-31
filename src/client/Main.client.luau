@@ -232,6 +232,11 @@ local function start(tableId: string, side: number)
 	local payload: any = nil
 	local typed = ""
 	local vertical = false
+	local rotateAnimate = false -- příští vykreslení otočí loď na tlačítku plynule
+	-- Náhled lodě: políčko vlastního moře pod myší nebo prstem a stisk, který ji po puštění položí.
+	local pointerRow: number?, pointerCol: number? = nil, nil
+	local holding: InputObject? = nil -- dotyk nebo levé tlačítko myši stisknuté nad vlastním mořem
+	local previewKey = ""
 	-- Na vlastním tahu prohlíží vlastní moře (Moje moře). Jen dívání, server o něm neví.
 	local viewingOwn = false
 	local viewStart = 0 -- os.clock() klepnutí na Moje moře
@@ -362,6 +367,26 @@ local function start(tableId: string, side: number)
 		} :: any)
 	end
 
+	-- Průhledná loď tam, kam by ji položilo puštění (Placement.preview, stejný výpočet jako server).
+	local function updatePreview()
+		if not flat then
+			return
+		end
+		local preview = nil
+		if pointerRow and pointerCol and phase() == "placing" and not payload.ready and not settingsView:isOpen() then
+			preview = Placement.preview(payload.ships or {}, pointerRow, pointerCol, vertical)
+		end
+		local key = if preview then `{table.concat(preview.cells, ";")}|{preview.ok}` else ""
+		if key == previewKey then
+			return
+		end
+		previewKey = key
+		local cells = if preview then preview.cells else nil
+		local ok = if preview then preview.ok else true
+		flat:setPreview(cells, ok)
+		board3d:setPreview(cells, ok)
+	end
+
 	local function render()
 		if not alive then
 			return
@@ -486,6 +511,9 @@ local function start(tableId: string, side: number)
 			againEnabled = view.againEnabled,
 			info = view.info,
 			vertical = vertical,
+			shipLength = view.shipLength,
+			shipsPlaced = if payload and type(payload.ships) == "table" then #payload.ships else 0,
+			rotateAnimate = rotateAnimate,
 			allPlaced = view.allPlaced,
 			placingDone = view.placingDone,
 			secondsLeft = secondsLeft(),
@@ -502,6 +530,7 @@ local function start(tableId: string, side: number)
 			mine = mine,
 			foe = foe,
 		})
+		rotateAnimate = false
 
 		-- Kamera až po rozvržení panelu: vlastní moře při rozmísťování a když střílí soupeř,
 		-- jinak moře soupeře, vždy ve volné části obrazovky.
@@ -533,6 +562,7 @@ local function start(tableId: string, side: number)
 			-- Po prohře zůstane vlastní moře s poslední potopenou lodí, po výhře moře soupeře.
 			else p == "placing" or (p == "battle" and not myTurn()) or (p == "finished" and payload.won == false)
 		CameraController.sit(model, side, if ownView then "own" else "enemy", free)
+		updatePreview()
 	end
 
 	-- Zpráva k události ze serveru.
@@ -785,12 +815,26 @@ local function start(tableId: string, side: number)
 			end
 		end,
 		onDirection = function()
+			if phase() ~= "placing" or payload.ready or Placement.nextLength(payload.ships or {}) == nil then
+				return
+			end
 			vertical = not vertical
+			rotateAnimate = not fewerEffects
 			render()
 		end,
 		onRandom = function()
 			if phase() == "placing" then
 				send("random")
+			end
+		end,
+		onClear = function()
+			if phase() == "placing" and not payload.ready and #(payload.ships or {}) > 0 then
+				send("clear")
+			end
+		end,
+		onUndo = function()
+			if phase() == "placing" and not payload.ready and #(payload.ships or {}) > 0 then
+				send("undo")
 			end
 		end,
 		onReady = function()
@@ -857,15 +901,77 @@ local function start(tableId: string, side: number)
 				return
 			end
 			local row, col, desk = board3d:pick(Vector2.new(input.Position.X, input.Position.Y))
-			if not row or not col then
+			if row and col and desk == "enemy" then
+				aimAt(row, col)
+			end
+		end)
+	)
+	-- Rozmísťování na vlastním moři: stisk ukáže náhled, posun ho přesune, puštění loď položí.
+	-- Plochá mřížka má políčka jako tlačítka, jejich vstup je vždy „processed“, proto se tu nekontroluje.
+	local function ownCellAt(position: Vector3): (number?, number?)
+		local point = Vector2.new(position.X, position.Y)
+		if phone and not standardView then
+			return flat:pickOwn(point)
+		end
+		local row, col, desk = board3d:pick(point)
+		if desk == "own" then
+			return row, col
+		end
+		return nil, nil
+	end
+	local function pointerAt(position: Vector3)
+		pointerRow, pointerCol = ownCellAt(position)
+		updatePreview()
+	end
+	table.insert(
+		connections,
+		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+			local kind = input.UserInputType
+			if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
 				return
 			end
-			if desk == "own" then
-				if phase() == "placing" then
-					placeAt(row, col)
-				end
-			elseif desk == "enemy" then
-				aimAt(row, col)
+			if settingsView:isOpen() or phase() ~= "placing" or payload.ready then
+				return
+			end
+			-- Na 3D stole patří zpracovaný vstup tlačítkům přes stůl, ne moři.
+			if processed and not (phone and not standardView) then
+				return
+			end
+			local row, col = ownCellAt(input.Position)
+			if row and col then
+				holding = input
+				pointerAt(input.Position)
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		UserInputService.InputChanged:Connect(function(input: InputObject)
+			local kind = input.UserInputType
+			if kind == Enum.UserInputType.MouseMovement then
+				pointerAt(input.Position)
+			elseif kind == Enum.UserInputType.Touch and input == holding then
+				pointerAt(input.Position)
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		UserInputService.InputEnded:Connect(function(input: InputObject)
+			local held = holding
+			if not held or input ~= held and not (input.UserInputType == Enum.UserInputType.MouseButton1 and held.UserInputType == Enum.UserInputType.MouseButton1) then
+				return
+			end
+			holding = nil
+			local row, col = ownCellAt(input.Position)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				-- Dotyk nemá najetí: po puštění náhled zmizí.
+				pointerRow, pointerCol = nil, nil
+				updatePreview()
+			end
+			-- Puštění mimo vlastní moře nic nepoloží.
+			if row and col and not settingsView:isOpen() then
+				placeAt(row, col)
 			end
 		end)
 	)

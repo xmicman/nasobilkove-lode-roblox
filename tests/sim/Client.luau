@@ -12,6 +12,7 @@ type Fields = {
 	world: any,
 	player: any,
 	payload: any,
+	vertical: boolean, -- směr příští lodě na tlačítku Otočit
 	message: string?,
 	summary: any,
 	received: number, -- kolik stavů od serveru přišlo
@@ -26,6 +27,7 @@ function Client.new(world: any, player: any): Client
 		world = world,
 		player = player,
 		payload = nil,
+		vertical = false,
 		message = nil,
 		summary = nil,
 		received = 0,
@@ -93,10 +95,16 @@ end
 function Client.buttons(self: Client): { string }
 	local ctx = self:_ctx()
 	local out = {}
-	for _, b in MatchMessages.buttons(self.payload, ctx, MatchMessages.panel(self.payload, ctx)) do
-		table.insert(out, `{b.text}{if b.enabled then "" else " (neaktivní)"}`)
+	for _, b in MatchMessages.buttons(self.payload, ctx, MatchMessages.panel(self.payload, ctx), self.vertical) do
+		table.insert(out, MatchMessages.buttonLabel(b))
 	end
 	return out
+end
+
+-- Klepnutí na Otočit: jen klient, server se dozví směr až s položením lodě.
+function Client.rotate(self: Client): boolean
+	self.vertical = not self.vertical
+	return self.vertical
 end
 
 -- Velký nápis na konci: nadpis, výstřely, odměny.

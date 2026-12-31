@@ -147,4 +147,22 @@ return function(expect: (string, any, any) -> ())
 		end
 	end
 	expect("žádný text se dvěma rovnítky", found, {})
+
+	-- Slova o směru lodě hráč nevidí, tlačítko Otočit ukazuje obrázek (zadání otoceni-lode).
+	local direction: { string } = {}
+	local function scanDirection(value: any, path: string)
+		if type(value) == "string" then
+			local lower = string.lower(value)
+			if string.find(lower, "vodorovn") or string.find(lower, "svisl") then
+				table.insert(direction, path)
+			end
+		elseif type(value) == "table" then
+			for key, inner in value do
+				scanDirection(inner, `{path}.{key}`)
+			end
+		end
+	end
+	scanDirection(Texts, "Texts")
+	expect("žádný text o vodorovném nebo svislém směru", direction, {})
+	expect("název tlačítka Otočit", Texts.ROTATE, "Otočit")
 end

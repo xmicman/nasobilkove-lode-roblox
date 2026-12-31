@@ -49,6 +49,28 @@ function Placement.tap(ships: { { string } }, row: any, col: any, vertical: any)
 	return result, "placed"
 end
 
+-- Náhled lodě pod myší nebo prstem: políčka, kam by klepnutí položilo další loď, a jestli tam smí.
+-- Stejný výpočet jako Placement.tap. nil: na políčku leží loď (klepnutí ji zvedne), všechny lodě
+-- leží, nebo políčko není v mřížce.
+export type Preview = { cells: { string }, ok: boolean }
+function Placement.preview(ships: { { string } }, row: number, col: number, vertical: boolean): Preview?
+	if row % 1 ~= 0 or col % 1 ~= 0 or not MathUtils.onGrid(row, col) then
+		return nil
+	end
+	local cell = MathUtils.key(row, col)
+	for _, ship in ships do
+		if table.find(ship, cell) then
+			return nil
+		end
+	end
+	local length = Placement.nextLength(ships)
+	if not length then
+		return nil
+	end
+	local cells = GameLogic.shipCells(row, col, length, vertical)
+	return { cells = cells, ok = GameLogic.fits(ships, cells) }
+end
+
 -- Políčka, kam už další loď nesmí (sousedí s lodí i rohem). Když jsou položené všechny, nic.
 function Placement.blocked(ships: { { string } }): { [string]: boolean }
 	local out: { [string]: boolean } = {}

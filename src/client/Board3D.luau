@@ -27,6 +27,7 @@ local LEFT: number = Config.BOARD_LEFT
 local TOP: { number } = Config.BOARD_TOP
 local PLATE_TOP: number = Config.PLATE_TOP
 local MARKER_LIFT: number = Config.MARKER_LIFT -- o kolik je dno lodi nad deskou
+local PREVIEW_TRANSPARENCY = 0.55 -- průhledná loď před položením
 local PICK_LIFT: number = Config.PICK_LIFT * STEP -- výška roviny pro klepnutí nad deskou
 local DECK: number = Config.SHIP_DECK * STEP -- výška paluby lodi nad jejím dnem
 local DECK_LABEL_Y: number = PLATE_TOP + MARKER_LIFT + DECK + 0.01 -- hodnota nad palubou
@@ -56,6 +57,9 @@ type Ship = {
 	outline: Highlight?,
 }
 
+-- Průhledná loď před položením: model a jeho původní barvy (na zakázaném místě zčervená).
+type Preview = { model: Model, colors: { [BasePart]: Color3 } }
+
 type Fields = {
 	pivot: CFrame,
 	side: number,
@@ -78,6 +82,7 @@ type Fields = {
 	animate: boolean, -- během efektu výstřelu se nový vrak potápí pomalu
 	fog: Folder?, -- mlha nad mořem soupeře při rozmísťování
 	fogState: FogState,
+	preview: { [number]: Preview }, -- průhledné lodě pro náhled před položením, klíč délka
 	alive: boolean,
 }
 
@@ -192,6 +197,7 @@ function Board3D.new(tableModel: Model, side: number, theme: SeaTheme.Theme?): B
 		animate = false,
 		fog = nil,
 		fogState = "off",
+		preview = {},
 		alive = true,
 	}
 
@@ -776,6 +782,61 @@ function Board3D.setFresh(self: Board3D, mine: { [string]: boolean }, foe: { [st
 	self.ownSea:setFresh(foe, FOE_COLOR)
 end
 
+-- Náhled lodě na vlastním moři: průhledná loď na políčkách (logických), na zakázaném místě
+-- červená. nil nebo prázdný seznam náhled skryje.
+function Board3D.setPreview(self: Board3D, cells: { string }?, ok: boolean)
+	local n = if cells then #cells else 0
+	for length, entry in self.preview do
+		if length ~= n then
+			entry.model.Parent = nil
+		end
+	end
+	if not cells or n == 0 or not self.alive then
+		return
+	end
+	local sum = Vector3.zero
+	local firstRow: number? = nil
+	local horizontal = true
+	for _, cell in cells do
+		local row, col = parseCell(cell)
+		if row and col then
+			firstRow = firstRow or row
+			if row ~= firstRow then
+				horizontal = false
+			end
+			local pr, pc = physical(self.side, row, col)
+			sum += spot(self.own, pr, pc, PLATE_TOP + MARKER_LIFT)
+		end
+	end
+	local entry = self.preview[n]
+	if not entry then
+		local model = self.templates[if n >= 3 then "ship3" else "ship2"]:Clone()
+		local colors: { [BasePart]: Color3 } = {}
+		for _, part in partsOf(model) do
+			colors[part] = part.Color
+			part.LocalTransparencyModifier = PREVIEW_TRANSPARENCY
+			part.CastShadow = false
+			part.CanQuery = false
+		end
+		for _, item in model:GetDescendants() do
+			if item:IsA("SurfaceGui") or item:IsA("Highlight") or item:IsA("ParticleEmitter") then
+				item:Destroy()
+			end
+		end
+		model.Name = "Nahled" .. n
+		entry = { model = model, colors = colors }
+		self.preview[n] = entry
+	end
+	local e = entry :: Preview
+	local angle = (if horizontal then 0 else math.pi / 2) + (if self.side == 2 then math.pi else 0)
+	e.model:PivotTo(self.pivot * CFrame.new(sum / n) * CFrame.Angles(0, angle, 0))
+	local red = Color3.fromHex(self.theme.hit)
+	for part, color in e.colors do
+		part.Color = if ok then color else red
+	end
+	e.model.Parent = self.folder
+end
+
 function Board3D.destroy(self: Board3D)
 	if not self.alive then
 		return
@@ -788,6 +849,10 @@ function Board3D.destroy(self: Board3D)
 	for _, model in self.templates do
 		model:Destroy()
 	end
+	for _, entry in self.preview do
+		entry.model:Destroy()
+	end
+	table.clear(self.preview)
 	table.clear(self.templates)
 	table.clear(self.deckLabels)
 	table.clear(self.ships)

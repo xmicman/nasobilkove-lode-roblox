@@ -25,6 +25,7 @@ return table.freeze({
 	-- není, hlasitost si hráč řídí v nabídce Robloxu.
 	-- effects: "all" (vše) | "fewer" (méně), view: "grid" (Mřížka) | "table" (3D stůl, jen dotykové).
 	SETTINGS_DEFAULT = { effects = "all", view = "grid" },
+	ROTATE_SECONDS = 0.25, -- jak dlouho se otáčí loď na tlačítku Otočit (s méně efekty hned)
 	SETTINGS_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma změnami nastavení odeslanými serveru
 	-- Žebříček (OrderedDataStore). Změna názvu začne žebříček od nuly.
 	LEADERBOARD_WINS = "Wins_v1",
