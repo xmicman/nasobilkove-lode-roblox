@@ -22,6 +22,7 @@ local BoardFlat = require(script.Parent.BoardFlat)
 local CameraController = require(script.Parent.CameraController)
 local EndBanner = require(script.Parent.EndBanner)
 local EnvironmentController = require(script.Parent.EnvironmentController)
+local MatchMessages = require(script.Parent.MatchMessages)
 local MatchPanel = require(script.Parent.MatchPanel)
 local ShotFx = require(script.Parent.ShotFx)
 local SoundFx = require(script.Parent.SoundFx)
@@ -157,15 +158,7 @@ local function start(tableId: string, side: number)
 	end
 
 	local function myTurn(): boolean
-		return payload ~= nil and payload.phase == "battle" and payload.yourTurn == true and payload.youReplaced ~= true
-	end
-
-	-- Soupeř: "computer", nebo "player". Když za druhého hráče dohrává počítač, texty mluví o počítači.
-	local function foeKind(): string?
-		if payload and payload.foeReplaced then
-			return "computer"
-		end
-		return if payload then payload.foe else nil
+		return MatchMessages.myTurn(payload)
 	end
 
 	-- Hráč smí mířit čísly a střílet: je na tahu a žádná střela neletí.
@@ -257,40 +250,6 @@ local function start(tableId: string, side: number)
 		return lines
 	end
 
-	-- Výzva, když není co jiného říct.
-	local function prompt(): string
-		local e = effect
-		-- Lehký stůl: co se děje a co dělat, říká během souboje tlačítko výstřelu. Info se neopakuje.
-		if aim.tapToFire and (e or phase() == "battle") then
-			return ""
-		end
-		if e then
-			return if e.by == "you" then Texts.SHOT_FLYING else Texts.foeFlying(foeKind())
-		end
-		local p = phase()
-		local touch = UserInputService.TouchEnabled
-		if p == "idle" then
-			if payload.reason == "busy" then
-				return Texts.BUSY
-			elseif payload.reason == "together" then
-				return if payload.waitingAgain then Texts.WAIT_AGAIN else Texts.TOGETHER_HINT
-			end
-			return Texts.START_HINT
-		elseif p == "placing" then
-			return if touch then Texts.PLACE_PROMPT else Texts.PLACE_PROMPT_MOUSE
-		elseif p == "battle" then
-			if payload.youReplaced then
-				return Texts.REPLACED
-			elseif not payload.yourTurn then
-				return Texts.foeTurn(foeKind())
-			end
-			return Texts.YOUR_TURN
-		elseif p == "finished" then
-			return ""
-		end
-		return if touch then Texts.AIM_PROMPT else Texts.AIM_PROMPT_MOUSE
-	end
-
 	local function render()
 		if not alive then
 			return
@@ -372,35 +331,18 @@ local function start(tableId: string, side: number)
 		flat:render(aim, result)
 		flat:renderOwn(BoardModel.cellSet(ships), blocked, foeMarks)
 
-		local lines = {}
-		-- Dlouho na tahu (jen ve dvou): laskavé upozornění nad vším ostatním.
-		if canAct() and payload.turnWarning then
-			table.insert(lines, Texts.TURN_WARNING)
-		end
-		if message then
-			table.insert(lines, message)
-		end
-		-- Za odešlého soupeře hraje počítač: připomínka po celý souboj (zpráva o odchodu se hned přepíše).
-		if p == "battle" and payload.foeReplaced and message ~= Texts.FOE_LEFT then
-			table.insert(lines, Texts.FOE_REPLACED)
-		end
-		if p == "finished" and payload.waitingAgain then
-			table.insert(lines, Texts.WAIT_AGAIN)
-		end
-		-- Lodě jsou hotové, soupeř ještě rozmisťuje: jen čekání, žádná výzva k Hotovo.
-		local placingDone = p == "placing" and payload.ready == true
-		if placingDone then
-			lines = { Texts.WAITING }
-		end
-		for _, line in hintLines() do
-			table.insert(lines, line)
-		end
-		if #lines == 0 then
-			table.insert(lines, prompt())
-		end
-
 		-- Lehký stůl: číslo zamířeného políčka pro tlačítko výstřelu.
 		local aimed = if aim.row and aim.col then aim.row * aim.col else nil
+		-- Texty a tlačítka počítá MatchMessages (stejný kód používá simulace partie v testech).
+		local view = MatchMessages.panel(payload, {
+			tapToFire = aim.tapToFire,
+			touch = UserInputService.TouchEnabled,
+			effectBy = if effect then effect.by else nil,
+			message = message,
+			hints = hintLines(),
+			aimed = aimed,
+			fired = aim.fired,
+		})
 		local mine, foe = nil, nil
 		if p == "battle" or p == "finished" then
 			-- Výpis ukáže výstřel až po dopadu, do té doby ten předchozí.
@@ -410,34 +352,22 @@ local function start(tableId: string, side: number)
 		end
 		panel:render({
 			phase = shownPhase,
-			canStart = payload ~= nil and payload.canStart == true,
-			-- Ve dvou se hraje spolu, kdo už klepl, čeká. Po odchodu soupeře se nabídne počítač.
-			startText = if payload and payload.reason == "together" then Texts.TOGETHER else Texts.START,
-			startEnabled = not (payload and payload.waitingAgain),
-			againText = if payload and payload.together then Texts.TOGETHER
-				elseif payload and payload.alone and payload.foe == "player" then Texts.START
-				else Texts.AGAIN,
-			againEnabled = not (payload and payload.waitingAgain),
-			info = table.concat(lines, "\n"),
+			canStart = view.canStart,
+			startText = view.startText,
+			startEnabled = view.startEnabled,
+			againText = view.againText,
+			againEnabled = view.againEnabled,
+			info = view.info,
 			vertical = vertical,
-			allPlaced = p == "placing" and Placement.nextLength(ships) == nil,
-			placingDone = placingDone,
+			allPlaced = view.allPlaced,
+			placingDone = view.placingDone,
 			secondsLeft = secondsLeft(),
-			yourTurn = canAct(),
+			yourTurn = view.yourTurn,
 			typed = typed,
 			tapToFire = aim.tapToFire,
-			-- Lehký stůl: jedno tlačítko. Když hráč nemůže střílet, říká proč (letí střela, hraje počítač).
-			-- Jinak „Vystřelit 24“ a pod tím dosah, bez míření výzva vybrat políčko.
-			fireTitle = if effect
-				then (if effect.by == "you" then Texts.SHOT_FLYING else Texts.foeFlying(foeKind()))
-				elseif payload and payload.youReplaced then Texts.REPLACED
-				elseif not canAct() then Texts.foeTurn(foeKind())
-				elseif aimed then Texts.fireNumber(aimed)
-				else Texts.PICK_CELL,
-			fireNote = if not aimed or not canAct() then ""
-				elseif aim.fired[aimed] then Texts.USED
-				else Texts.reach(#MathUtils.cellsFor(aimed)),
-			canFire = canAct() and aimed ~= nil and not aim.fired[aimed],
+			fireTitle = view.fireTitle,
+			fireNote = view.fireNote,
+			canFire = view.canFire,
 			-- Na telefonu na šířku při míření není na výpis místo.
 			showShots = not (phone and aim.row ~= nil and landscape()),
 			mine = mine,
@@ -450,14 +380,8 @@ local function start(tableId: string, side: number)
 		-- Velký nápis s výsledkem, až je konec partie vidět (po dopadu posledního výstřelu).
 		if p == "finished" and effect == nil then
 			if not banner.visible then
-				local won = payload.won == true
-				banner:show(
-					won,
-					if won then Texts.WON else Texts.lost(foeKind()),
-					Texts.shotCount(#allShots, #allFoeShots, foeKind()),
-					Texts.rewards(payload.rewards),
-					sawBattle and not fewerEffects
-				)
+				local title, detail, rewards = MatchMessages.banner(payload)
+				banner:show(payload.won == true, title, detail, rewards, sawBattle and not fewerEffects)
 			end
 		else
 			banner:hide()
@@ -482,44 +406,7 @@ local function start(tableId: string, side: number)
 
 	-- Zpráva k události ze serveru.
 	local function describe(event: any): string?
-		local kind = event.kind
-		if kind == "start" then
-			if event.first ~= "you" then
-				return Texts.foeStarts(foeKind())
-			end
-			return if aim.tapToFire then Texts.YOU_START_TAP else Texts.YOU_START
-		elseif kind == "shot" then
-			local list = if event.by == "you" then payload.shots else payload.foeShots
-			local shot = lastOf(list)
-			if not shot then
-				return nil
-			end
-			local text =
-				Texts.shot(event.by == "you", shot.number, SIZE, #shot.hit, #shot.sunk, shot.superBomb == true, foeKind())
-			-- Výsledek partie ukazuje velký nápis (EndBanner), zpráva říká jen, co výstřel udělal.
-			if payload.phase ~= "finished" and event.by == "foe" and payload.yourTurn then
-				text ..= " " .. Texts.NOW_YOU
-			end
-			return text
-		elseif kind == "placed" then
-			local ships = payload.ships or {}
-			if Placement.nextLength(ships) == nil then
-				return Texts.ALL_PLACED
-			end
-			return nil
-		elseif kind == "error" then
-			if event.code == "not_in_table" and type(event.number) == "number" then
-				return MathUtils.whyMissing(event.number)
-			end
-			return Texts.error(event.code, event.number, foeKind())
-		elseif kind == "forfeit" then
-			return if event.by == "you" then Texts.FORFEIT_YOU else Texts.FORFEIT_FOE
-		elseif kind == "foe_left" then
-			return Texts.FOE_LEFT
-		elseif kind == "replaced" then
-			return Texts.REPLACED
-		end
-		return nil
+		return MatchMessages.describe(payload, event, aim.tapToFire)
 	end
 
 	-- Konec efektu: střely zmizí, ukáže se zpráva s výsledkem. Volá se i při přeskočení.

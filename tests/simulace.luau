@@ -1,0 +1,513 @@
+--!strict
+-- Simulace celých partií: skutečné TableMatch, ProfileCore a MatchMessages, virtuální čas,
+-- úložiště v paměti. Každá kontrola má název „průchod: krok“. Spouští ji tests/run.luau.
+local Config = require("../src/shared/Config")
+local MathUtils = require("../src/shared/MathUtils")
+local Rewards = require("../src/shared/Rewards")
+local Texts = require("../src/client/Texts")
+local Clock = require("./sim/Clock")
+local Store = require("./sim/Store")
+local World = require("./sim/World")
+
+type Expect = (string, any, any) -> ()
+
+-- ---------- Pomůcky ----------
+
+-- Čísla, která zasáhnou všechna políčka lodí (v pořadí lodí).
+local function hitNumbers(ships: { { string } }): { number }
+	local out = {}
+	for _, ship in ships do
+		for _, cell in ship do
+			local r, c = MathUtils.pair(cell)
+			if not table.find(out, r * c) then
+				table.insert(out, r * c)
+			end
+		end
+	end
+	return out
+end
+
+-- Čísla, která žádnou loď nezasáhnou.
+local function missNumbers(ships: { { string } }): { number }
+	local taken = {}
+	for _, ship in ships do
+		for _, cell in ship do
+			taken[cell] = true
+		end
+	end
+	local out = {}
+	for _, n in MathUtils.tableNumbers() do
+		local ok = true
+		for _, cell in MathUtils.cellsFor(n) do
+			if taken[cell] then
+				ok = false
+			end
+		end
+		if ok then
+			table.insert(out, n)
+		end
+	end
+	return out
+end
+
+local function contains(text: string, part: string): boolean
+	return string.find(text, part, 1, true) ~= nil
+end
+
+-- Usedne, klepne Hrát s počítačem, Náhodně a Hotovo.
+local function startVsComputer(world: any, client: any, side: number)
+	world:sit(client, side)
+	client:act("start")
+	client:act("random")
+	client:act("ready")
+end
+
+-- Oba usednou, dají Náhodně a Hotovo. Vrátí, kdo začíná (1, nebo 2).
+local function startTogether(world: any, a: any, b: any): number
+	world:sit(a, 1)
+	world:sit(b, 2)
+	a:act("random")
+	b:act("random")
+	a:act("ready")
+	b:act("ready")
+	return world:state().turn
+end
+
+-- Hraje, dokud partie neskončí. plans[strana] = čísla, která ta strana střílí;
+-- strana bez plánu je počítač, nebo čeká. Vrátí počet kroků (pojistka proti zacyklení).
+local function playOut(world: any, clients: { [number]: any }, plans: { [number]: { number } }): boolean
+	local next = { 1, 1 }
+	for _ = 1, 2000 do
+		local state = world:state()
+		if not state or state.phase == "finished" then
+			return state ~= nil
+		end
+		local side = state.turn
+		local client, plan = clients[side], plans[side]
+		if client and plan and client:myTurn() then
+			local n = plan[next[side]]
+			if not n then
+				return false
+			end
+			next[side] += 1
+			client:fire(n)
+		else
+			world:advance(1)
+		end
+	end
+	return false
+end
+
+-- Mince, které výstřely hráče vynesly (zásahy, denní úkol) a výhra, spočítané nezávisle na Progress.
+local function expectedCoins(shots: { any }, won: boolean, level: number, day: number): number
+	local hits = 0
+	local daily = {}
+	local row = Rewards.dailyRow(day)
+	for _, shot in shots do
+		hits += #shot.hit
+		if Rewards.countsForDaily(shot.number, row) and not table.find(daily, shot.number) then
+			table.insert(daily, shot.number)
+		end
+	end
+	local coins = Rewards.coins(hits, won, level)
+	if #daily >= Config.DAILY_SHOTS then
+		coins += Config.DAILY_COINS
+	end
+	return coins
+end
+
+-- ---------- Průchody ----------
+
+return function(expect: Expect)
+	-- Hodiny a úložiště samotné
+	do
+		local clock = Clock.new()
+		local order = {}
+		clock:delay(2, function()
+			table.insert(order, "b")
+		end)
+		clock:delay(1, function()
+			table.insert(order, "a")
+			clock:delay(0.5, function()
+				table.insert(order, "a2")
+			end)
+		end)
+		clock:advance(1.9)
+		expect("Hodiny: pořadí úloh", order, { "a", "a2" })
+		clock:advance(0.1)
+		expect("Hodiny: úloha přesně v čase", { order, clock:pending() }, { { "a", "a2", "b" }, 0 })
+		local store = Store.new()
+		store.failUpdate = 1
+		local ok = pcall(function()
+			store:update("k", function()
+				return 1
+			end)
+		end)
+		store:update("k", function(old)
+			return (old or 0) + 2
+		end)
+		expect("Úložiště: výpadek a pak uložení", { ok, store:saved("k") }, { false, 2 })
+	end
+
+	-- Výhra hráče proti počítači (střední stůl)
+	do
+		local name = "S počítačem, výhra hráče"
+		local world = World.new({ level = 2 })
+		local p = world:join("Seat1")
+		world:sit(p, 1)
+		expect(`{name}: info po usednutí`, p:info(), Texts.START_HINT)
+		expect(`{name}: tlačítko po usednutí`, p:buttons(), { "Hrát s počítačem" })
+		p:act("start")
+		expect(`{name}: rozmisťování`, { p:phase(), p:buttons() }, { "placing", { "Vodorovně", "Náhodně", "Hotovo (neaktivní)" } })
+		p:act("random")
+		expect(`{name}: po Náhodně je Hotovo aktivní`, p:buttons()[3], "Hotovo")
+		p:act("ready")
+		expect(`{name}: souboj začal`, p:phase(), "battle")
+		local foe = world:state().players[2]
+		local done = playOut(world, { p }, { hitNumbers(foe.ships) })
+		local state = world:state()
+		expect(`{name}: dohráno`, done, true)
+		expect(`{name}: vyhrál hráč`, { state.winner, p.payload.won }, { 1, true })
+		expect(`{name}: lodě počítače až na konci`, p.payload.foeShips ~= nil, true)
+		expect(`{name}: nápis`, p:banner()[1], Texts.WON)
+		expect(`{name}: tlačítko`, p:buttons(), { "Hrát znovu" })
+		local coins = expectedCoins(state.players[1].shots, true, 2, world.clock:today())
+		expect(`{name}: odměna v partii`, p.payload.rewards.coins + (p.payload.rewards.daily or 0), coins)
+		expect(`{name}: postup`, p.summary.coins, coins)
+		expect(`{name}: uloženo hned po konci`, world.store:saved("u1").coins, coins)
+		-- Hrát znovu sám: hned nová partie s počítačem.
+		p:act("again")
+		expect(`{name}: znovu`, { p:phase(), p.payload.foe }, { "placing", "computer" })
+	end
+
+	-- Výhra počítače
+	do
+		local name = "S počítačem, výhra počítače"
+		local world = World.new({ level = 1 })
+		local p = world:join("Seat1")
+		startVsComputer(world, p, 1)
+		local foe = world:state().players[2]
+		local done = playOut(world, { p }, { missNumbers(foe.ships) })
+		expect(`{name}: dohráno`, done, true)
+		expect(`{name}: prohra`, { p:phase(), p.payload.won }, { "finished", false })
+		expect(`{name}: nápis`, p:banner()[1], "Tentokrát vyhrál počítač.")
+		expect(
+			`{name}: počty výstřelů`,
+			p:banner()[2],
+			`Výstřelů: ty {#p.payload.shots}, počítač {#p.payload.foeShots}.`
+		)
+		expect(`{name}: bez zásahu bez mincí`, p.payload.rewards.coins, 0)
+	end
+
+	-- Čekání na rozmístění: po 90 s server lodě doplní
+	do
+		local name = "S počítačem, bez rozmístění"
+		local world = World.new()
+		local p = world:join("Seat1")
+		world:sit(p, 1)
+		p:act("start")
+		world:advance(Config.PLACING_SECONDS - 1)
+		expect(`{name}: po 89 s ještě rozmisťuje`, p:phase(), "placing")
+		world:advance(1.1)
+		expect(`{name}: po 90 s souboj`, { p:phase(), #world:state().players[1].ships }, { "battle", 3 })
+	end
+
+	-- Ve dvou až do výhry
+	do
+		local name = "Ve dvou, Hotovo jen Seat1"
+		local world = World.new({ level = 2 })
+		local a, b = world:join("Seat1"), world:join("Seat2")
+		world:sit(a, 1)
+		expect(`{name}: sám u stolu`, a:buttons(), { "Hrát s počítačem" })
+		world:sit(b, 2)
+		expect(`{name}: partie začne sama`, { a:phase(), b:phase(), a.payload.foe }, { "placing", "placing", "player" })
+		a:act("random")
+		a:act("ready")
+		expect(`{name}: info hráče Seat1`, a:info(), Texts.WAITING)
+		expect(`{name}: tlačítka Seat1`, a:buttons(), { "Vodorovně (neaktivní)", "Náhodně (neaktivní)", "Hotovo (neaktivní)" })
+		expect(`{name}: Seat2 rozmisťuje dál`, b:buttons(), { "Vodorovně", "Náhodně", "Hotovo (neaktivní)" })
+		b:act("random")
+		b:act("ready")
+		expect(`{name}: souboj`, { a:phase(), b:phase() }, { "battle", "battle" })
+
+		name = "Ve dvou, výhra"
+		local first = world:state().turn
+		local starter = if first == 1 then a else b
+		local other = if first == 1 then b else a
+		expect(`{name}: kdo začíná`, { starter.message, other.message }, { Texts.YOU_START, "Začíná soupeř." })
+		expect(`{name}: druhý čeká`, other:buttons(), { "Vystřelit (neaktivní)" })
+		local st = world:state()
+		local done = playOut(world, { a, b }, { hitNumbers(st.players[2].ships), missNumbers(st.players[1].ships) })
+		expect(`{name}: dohráno`, done, true)
+		expect(`{name}: Seat1 vyhrál`, { a:phase(), a.payload.won }, { "finished", true })
+		expect(`{name}: Seat2 prohrál`, { b:phase(), b.payload.won }, { "finished", false })
+		expect(`{name}: lodě soupeře až teď`, { a.payload.foeShips ~= nil, b.payload.foeShips ~= nil }, { true, true })
+		expect(`{name}: nápis Seat2`, b:banner()[1], "Tentokrát vyhrál soupeř.")
+		local hits = 0
+		for _, shot in a.payload.shots do
+			hits += #shot.hit
+		end
+		expect(`{name}: Seat1 má 7 zásahů`, hits, 7)
+
+		-- Odměny: každý jen své.
+		name = "Ve dvou, odměny"
+		local day = world.clock:today()
+		local coinsA = expectedCoins(st.players[1].shots, true, 2, day)
+		local coinsB = expectedCoins(st.players[2].shots, false, 2, day)
+		local function total(r: any): number
+			return r.coins + (r.daily or 0)
+		end
+		expect(`{name}: Seat1`, { total(a.payload.rewards), a.summary.coins }, { coinsA, coinsA })
+		expect(`{name}: Seat2`, { total(b.payload.rewards), b.summary.coins }, { coinsB, coinsB })
+		expect(`{name}: karty Seat2 jen ze zásahů`, #b.summary.cards, 0)
+
+		-- Odveta: Seat1 klepne, čeká; pak Seat2.
+		name = "Ve dvou, odveta"
+		a:act("again")
+		expect(`{name}: Seat1 čeká`, { a:buttons(), contains(a:info(), Texts.WAIT_AGAIN) }, { { "Hrát znovu (neaktivní)" }, true })
+		expect(`{name}: Seat2 může`, b:buttons(), { "Hrát znovu" })
+		b:act("again")
+		expect(`{name}: nová partie ve dvou`, { a:phase(), b:phase(), a.payload.foe }, { "placing", "placing", "player" })
+		expect(`{name}: nový stav`, #world:state().players[1].shots, 0)
+	end
+
+	-- Přisednutí k partii s počítačem a Hrát spolu
+	do
+		local name = "Přisednutí"
+		local world = World.new()
+		local a, b = world:join("Seat1"), world:join("Seat2")
+		startVsComputer(world, a, 1)
+		world:sit(b, 2)
+		expect(`{name}: cizí partie`, { b:info(), b:buttons() }, { Texts.BUSY, {} })
+		expect(`{name}: partie běží dál`, { a:phase(), a.payload.foe }, { "battle", "computer" })
+		local done = playOut(world, { a }, { hitNumbers(world:state().players[2].ships) })
+		expect(`{name}: dohráno`, done, true)
+		expect(`{name}: Seat2 smí hrát spolu`, { b:info(), b:buttons() }, { Texts.TOGETHER_HINT, { "Hrát spolu" } })
+		expect(`{name}: Seat1 nabídka`, a:buttons(), { "Hrát spolu" })
+		b:act("start")
+		expect(`{name}: Seat2 čeká`, { b:info(), b:buttons() }, { Texts.WAIT_AGAIN, { "Hrát spolu (neaktivní)" } })
+		a:act("again")
+		expect(`{name}: partie ve dvou`, { a:phase(), b:phase(), b.payload.foe }, { "placing", "placing", "player" })
+	end
+
+	-- Odchod soupeře při rozmísťování
+	do
+		local name = "Odchod při rozmísťování"
+		local world = World.new()
+		local a, b = world:join("Seat1"), world:join("Seat2")
+		world:sit(a, 1)
+		world:sit(b, 2)
+		b:act("leave")
+		expect(`{name}: Seat2 nesedí`, b.payload, nil)
+		expect(`{name}: partie zrušena`, world:state(), nil)
+		expect(`{name}: Seat1 sám`, { a:phase(), a:buttons() }, { "idle", { "Hrát s počítačem" } })
+	end
+
+	-- Odchod soupeře v souboji
+	do
+		local name = "Odchod v souboji"
+		local world = World.new({ level = 2 })
+		local a, b = world:join("Seat1"), world:join("Seat2")
+		startTogether(world, a, b)
+		-- Seat2 má být na tahu: případně Seat1 vystřelí jednou mimo.
+		if world:state().turn == 1 then
+			a:fire(missNumbers(world:state().players[2].ships)[1])
+		end
+		expect(`{name}: na tahu Seat2`, world:state().turn, 2)
+		b:act("leave", nil, 0.1)
+		local left = a.events[#a.events]
+		expect(`{name}: událost`, left and left.kind, "foe_left")
+		expect(`{name}: info hned`, a:info(), Texts.FOE_LEFT)
+		local shots = #world:state().players[2].shots
+		world:advance(Config.BOT_DELAY - 0.1)
+		expect(`{name}: počítač ještě nestřílí`, #world:state().players[2].shots, shots)
+		world:advance(0.2)
+		expect(`{name}: počítač vystřelil po 4 s`, #world:state().players[2].shots, shots + 1)
+		expect(`{name}: připomínka počítače`, contains(a:info(), Texts.FOE_REPLACED), true)
+		expect(`{name}: text o počítači`, contains(a.message or "", "Počítač vystřelil"), true)
+		local done = playOut(world, { a }, { hitNumbers(world:state().players[2].ships) })
+		expect(`{name}: dohraje s počítačem`, { done, a.payload.won }, { true, true })
+		expect(`{name}: nápis o počítači`, a:banner()[1], Texts.WON)
+	end
+
+	-- Odchod soupeře po konci partie
+	do
+		local name = "Odchod po konci"
+		local world = World.new()
+		local a, b = world:join("Seat1"), world:join("Seat2")
+		startTogether(world, a, b)
+		local st = world:state()
+		playOut(world, { a, b }, { hitNumbers(st.players[2].ships), missNumbers(st.players[1].ships) })
+		a:act("again")
+		expect(`{name}: Seat1 čeká na odvetu`, a.payload.waitingAgain, true)
+		world:quit(b)
+		expect(`{name}: nikdo nečeká`, { a.payload.waitingAgain, a:buttons() }, { false, { "Hrát s počítačem" } })
+		a:act("again")
+		expect(`{name}: hra s počítačem`, { a:phase(), a.payload.foe }, { "placing", "computer" })
+	end
+
+	-- Limit na tah
+	do
+		local name = "Limit na tah"
+		local world = World.new({ level = 2 })
+		local a, b = world:join("Seat1"), world:join("Seat2")
+		startTogether(world, a, b)
+		if world:state().turn == 2 then
+			b:fire(missNumbers(world:state().players[1].ships)[1])
+		end
+		local missB = missNumbers(world:state().players[1].ships)
+		local nextB = 2
+		expect(`{name}: na tahu Seat1`, world:state().turn, 1)
+		world:advance(Config.TURN_WARN - 1)
+		expect(`{name}: po 59 s bez upozornění`, contains(a:info(), Texts.TURN_WARNING), false)
+		world:advance(1.1)
+		expect(`{name}: po 60 s upozornění nahoře`, string.split(a:info(), "\n")[1], Texts.TURN_WARNING)
+		expect(`{name}: Seat2 upozornění nevidí`, contains(b:info(), Texts.TURN_WARNING), false)
+		world:advance(Config.TURN_FORFEIT)
+		expect(`{name}: po 120 s tah propadl`, world:state().turn, 2)
+		expect(`{name}: Seat1 vidí`, a:info(), Texts.FORFEIT_YOU)
+		expect(`{name}: Seat2 vidí`, b:info(), Texts.FORFEIT_FOE)
+		expect(`{name}: propadnutí nic nevystřelilo`, #world:state().players[1].shots, 0)
+		-- Další dvě propadnutí: Seat2 vždy hned vystřelí, Seat1 čeká.
+		for i = 2, Config.FORFEITS_TO_BOT do
+			b:fire(missB[nextB])
+			nextB += 1
+			world:advance(Config.TURN_WARN + Config.TURN_FORFEIT + 0.1)
+			expect(`{name}: propadnutí {i}`, world:state().turn, 2)
+		end
+		expect(`{name}: po třetím hraje za Seat1 počítač`, a.payload.youReplaced, true)
+		expect(`{name}: Seat1 vidí`, { a:info(), a:buttons() }, { Texts.REPLACED, { "Vystřelit (neaktivní)" } })
+		expect(`{name}: Seat2 vidí počítač`, contains(b:info(), Texts.FOE_REPLACED), true)
+		local shots = #world:state().players[1].shots
+		b:fire(missB[nextB])
+		world:advance(Config.BOT_DELAY + 0.1)
+		expect(`{name}: počítač za Seat1 vystřelil`, #world:state().players[1].shots, shots + 1)
+		-- Seat1 už střílet nesmí.
+		local turnShots = #world:state().players[1].shots
+		if world:state().turn == 1 then
+			a:fire(1)
+		end
+		expect(`{name}: Seat1 nestřílí`, #world:state().players[1].shots, turnShots)
+	end
+
+	-- Žádný limit proti počítači
+	do
+		local name = "Limit proti počítači"
+		local world = World.new()
+		local p = world:join("Seat1")
+		startVsComputer(world, p, 1)
+		world:advance(Config.BOT_DELAY + 1) -- případný první výstřel počítače
+		expect(`{name}: na tahu hráč`, world:state().turn, 1)
+		world:advance(300)
+		expect(`{name}: po 300 s pořád hráč, bez upozornění`, { world:state().turn, p.payload.turnWarning }, { 1, false })
+	end
+
+	-- Odpojení a návrat
+	do
+		local name = "Odpojení a návrat"
+		local world = World.new({ level = 1 })
+		local p = world:join("Seat1", 42)
+		startVsComputer(world, p, 1)
+		world:advance(Config.BOT_DELAY + 1)
+		-- Lodě počítače tak, aby 24 zasáhla jedno políčko.
+		world:state().players[2].ships = { { "4,6", "4,7", "4,8" }, { "1,1", "1,2" }, { "9,9", "10,9" } }
+		expect(`{name}: před výstřelem`, p.summary.coins, 0)
+		p:fire(24)
+		expect(`{name}: zásah`, #world:state().players[1].shots[1].hit, 1)
+		expect(`{name}: +10 mincí a karta`, { p.summary.coins, p.summary.cards }, { 10, { 24 } })
+		world:quit(p)
+		expect(`{name}: partie zrušena`, world:state(), nil)
+		local again = world:join("Seat1", 42)
+		expect(`{name}: po návratu`, { again.summary.coins, again.summary.cards }, { 10, { 24 } })
+	end
+
+	-- Výpadek načtení: 500 uložených + 40 získaných
+	do
+		local name = "Výpadek načtení"
+		local world = World.new()
+		world.store.data["u7"] = { coins = 500 }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 7)
+		expect(`{name}: zatím bez uloženého`, p.summary.coins, 0)
+		world.profile.shot(p.player, 24, { "3,8", "4,6", "6,4", "8,3" }, {}, 1)
+		expect(`{name}: získal 40`, p.summary.coins, 40)
+		world:advance(Config.PROFILE_RETRY + 0.1)
+		expect(`{name}: po načtení`, p.summary.coins, 540)
+		world:quit(p)
+		expect(`{name}: uloženo`, world.store:saved("u7").coins, 540)
+		expect(`{name}: jedno upozornění`, #world.warnings, 1)
+	end
+
+	-- Výpadek uložení: nic se neztratí
+	do
+		local name = "Výpadek uložení"
+		local world = World.new()
+		world.store.data["u8"] = { coins = 100 }
+		local p = world:join("Seat1", 8)
+		world.store.failUpdate = 2
+		world.profile.shot(p.player, 24, { "4,6" }, {}, 1)
+		world:quit(p)
+		expect(`{name}: zatím neuloženo`, world.store:saved("u8").coins, 100)
+		world:advance(Config.PROFILE_RETRY + 0.1)
+		expect(`{name}: druhý pokus taky selhal`, world.store:saved("u8").coins, 100)
+		world:advance(Config.PROFILE_RETRY)
+		expect(`{name}: třetí pokus uložil`, world.store:saved("u8").coins, 110)
+		world:advance(Config.PROFILE_RETRY * 3)
+		expect(`{name}: neuloží se dvakrát`, world.store:saved("u8").coins, 110)
+		local back = world:join("Seat1", 8)
+		expect(`{name}: po návratu`, back.summary.coins, 110)
+	end
+
+	-- Bez úložiště (Studio bez přístupu k API): hraje se dál
+	do
+		local name = "Bez úložiště"
+		local world = World.new({ noStore = true })
+		local p = world:join("Seat1")
+		startVsComputer(world, p, 1)
+		local done = playOut(world, { p }, { hitNumbers(world:state().players[2].ships) })
+		expect(`{name}: dohráno s odměnou`, { done, p.payload.rewards.coins > 0, p.summary.coins > 0 }, { true, true, true })
+	end
+
+	-- Ochrana před klientem
+	do
+		local name = "Ochrana"
+		local world = World.new({ level = 2 })
+		local a, b, c = world:join("Seat1"), world:join("Seat2"), world:join("Divák")
+		startTogether(world, a, b)
+		if world:state().turn == 1 then
+			a:fire(missNumbers(world:state().players[2].ships)[1])
+		end
+		local st = world:state()
+		local function snapshot(): string
+			return `{st.turn}/{#st.players[1].shots}/{#st.players[2].shots}/{st.phase}`
+		end
+		local before = snapshot()
+		a:fire(12)
+		local last = a.events[#a.events]
+		expect(`{name}: cizí tah`, { last and last.code, snapshot() }, { "not_your_turn", before })
+		c:fire(12)
+		expect(`{name}: nesedící hráč`, { c.received, snapshot() }, { 0, before })
+		local count = b.received
+		for _, bad in { { 5, nil }, { "fire", "24" }, { "fire", { number = {} } }, { "nic", {} }, { nil, nil } } do
+			b:act(bad[1], bad[2])
+		end
+		b:act("place", { row = "a", col = 1 })
+		b:act("fire", { number = 11 })
+		expect(`{name}: špatné typy`, snapshot(), before)
+		expect(`{name}: chyba čísla mimo tabulku`, b.events[#b.events].code, "not_in_table")
+		local coins = b.summary.coins
+		b:act("coins", { coins = 9999 })
+		world.profile.request(b.player)
+		expect(`{name}: požadavek s mincemi`, { b.summary.coins, snapshot() }, { coins, before })
+		expect(`{name}: odpověď jen na dva výstřely`, b.received - count, 2)
+		-- Rychlé výstřely: první se zpracuje (11 není v tabulce), druhý za 0,2 s se zahodí.
+		local n = missNumbers(st.players[1].ships)[1]
+		local shotsB = #st.players[2].shots
+		b:fire(11, 0.6)
+		local r = b.received
+		b:fire(n, 0.2)
+		expect(`{name}: výstřel po 0,2 s zahozen`, { b.received, snapshot() }, { r, before })
+		b:fire(n, 0.4)
+		expect(`{name}: po 0,6 s projde`, { #st.players[2].shots, st.turn }, { shotsB + 1, 1 })
+	end
+end

@@ -1,0 +1,270 @@
+--!strict
+-- Postup hráčů bez Roblox API: drží ho v paměti, ukládá přes úložiště z prostředí (Env)
+-- a posílá každému jen jeho souhrn. Ve hře ho napojí ProfileService na DataStore, v testech
+-- simulace (tests/sim) na úložiště v paměti, které umí selhat.
+-- Když úložiště nejde, hra jede dál: odměny se sčítají do změn (delta) a uložení i načtení
+-- se zkouší znovu. Ukládá se vždy přes update, které uložený stav se změnami jen spojí.
+local Config = require("./Config")
+local Progress = require("./Progress")
+
+local ProfileCore = {}
+
+-- Hráč je pro jádro jen klíč (ve hře Player, v testech tabulka).
+export type Player = any
+
+export type Store = {
+	get: (key: string) -> any, -- smí vyhodit chybu
+	update: (key: string, fn: (old: any) -> any) -> (), -- smí vyhodit chybu
+}
+
+export type Env = {
+	store: Store?, -- nil: úložiště není (Studio bez přístupu k API)
+	key: (player: Player) -> string,
+	now: () -> number, -- os.clock
+	today: () -> number, -- den v UTC (os.time() // 86400)
+	delay: (seconds: number, fn: () -> ()) -> (),
+	spawn: (fn: () -> ()) -> (), -- spustí hned, ve hře v novém vlákně (úložiště čeká)
+	warn: (message: string) -> (),
+	connected: (player: Player) -> boolean,
+	send: (player: Player, summary: Progress.Summary) -> (),
+}
+
+type Entry = {
+	state: Progress.State, -- aktuální postup (po načtení spojený s uloženým)
+	delta: Progress.State, -- změny od posledního uložení
+	loaded: boolean,
+	saving: boolean,
+	saveAgain: boolean, -- během ukládání přišla další změna nebo žádost
+	scheduled: boolean,
+	lastRequest: number,
+}
+
+local SAVE_ATTEMPTS = 30
+
+export type Core = {
+	added: (player: Player) -> (),
+	removing: (player: Player) -> (),
+	shot: (player: Player, n: number, hit: { string }, hitsBefore: { string }, tableLevel: number) -> Progress.Gain,
+	win: (player: Player, tableLevel: number) -> Progress.Gain,
+	saveSoon: (player: Player) -> (),
+	request: (player: Player) -> (),
+	saveAll: () -> (),
+	inFlight: () -> number,
+	state: (player: Player) -> Progress.State?, -- pro testy
+}
+
+function ProfileCore.new(env: Env): Core
+	local entries: { [Player]: Entry } = {}
+	local warned = false
+	local inFlight = 0 -- rozběhnutá ukládání, na která čeká vypínání serveru
+
+	-- Jedno upozornění pro vývojáře, dítě nic nevidí.
+	local function warnOnce(err: any)
+		if not warned then
+			warned = true
+			env.warn(`[ProfileService] Postup se teď nedá načíst nebo uložit, hraje se dál a zkusí se to znovu: {err}`)
+		end
+	end
+
+	local function push(player: Player)
+		local entry = entries[player]
+		if entry and env.connected(player) then
+			env.send(player, Progress.summary(entry.state, env.today()))
+		end
+	end
+
+	local function isEmpty(d: Progress.State): boolean
+		return d.coins == 0
+			and d.wins == 0
+			and #d.cards == 0
+			and #d.finds == 0
+			and d.completedDays == 0
+			and #d.dailyShots == 0
+	end
+
+	-- Uloží změny. Jde i před načtením: update je s uloženým stavem jen spojí.
+	-- Při chybě se změny vrátí a zkusí se to znovu, i když hráč mezitím odešel.
+	local function saveEntry(entry: Entry, key: string, attempt: number)
+		local store = env.store
+		if not store then
+			return
+		end
+		if entry.saving then
+			entry.saveAgain = true
+			return
+		end
+		if isEmpty(entry.delta) then
+			return
+		end
+		entry.saving = true
+		inFlight += 1
+		local snapshot = entry.delta
+		entry.delta = Progress.new()
+		local ok, err = pcall(function()
+			store.update(key, function(old: any)
+				return Progress.merge(Progress.sanitize(old), snapshot)
+			end)
+		end)
+		entry.saving = false
+		inFlight -= 1
+		if not ok then
+			warnOnce(err)
+			-- Nic se neztratí: neuložené změny se spojí s tím, co přibylo mezitím.
+			entry.delta = Progress.merge(snapshot, entry.delta)
+			if attempt < SAVE_ATTEMPTS then
+				env.delay(Config.PROFILE_RETRY, function()
+					saveEntry(entry, key, attempt + 1)
+				end)
+			end
+			return
+		end
+		if entry.saveAgain then
+			entry.saveAgain = false
+			saveEntry(entry, key, 1)
+		end
+	end
+
+	local function save(player: Player)
+		local entry = entries[player]
+		if entry then
+			saveEntry(entry, env.key(player), 1)
+		end
+	end
+
+	local function scheduleSave(player: Player)
+		local entry = entries[player]
+		if not entry or entry.scheduled then
+			return
+		end
+		entry.scheduled = true
+		env.delay(Config.PROFILE_SAVE_SECONDS, function()
+			if entries[player] == entry then
+				entry.scheduled = false
+				save(player)
+			end
+		end)
+	end
+
+	-- Načte uložený postup a spojí ho s tím, co hráč mezitím získal. Při chybě zkouší znovu.
+	local function load(player: Player)
+		local entry = entries[player]
+		local store = env.store
+		if not entry or not store then
+			return
+		end
+		local ok, data = pcall(function()
+			return store.get(env.key(player))
+		end)
+		if entries[player] ~= entry then
+			return
+		end
+		if not ok then
+			warnOnce(data)
+			env.delay(Config.PROFILE_RETRY, function()
+				load(player)
+			end)
+			return
+		end
+		entry.state = Progress.merge(Progress.sanitize(data), entry.delta)
+		entry.loaded = true
+		push(player)
+	end
+
+	local core = {} :: Core
+
+	function core.added(player: Player)
+		if entries[player] then
+			return
+		end
+		entries[player] = {
+			state = Progress.new(),
+			delta = Progress.new(),
+			loaded = false,
+			saving = false,
+			saveAgain = false,
+			scheduled = false,
+			lastRequest = -math.huge,
+		}
+		push(player)
+		env.spawn(function()
+			load(player)
+		end)
+	end
+
+	function core.removing(player: Player)
+		if not entries[player] then
+			return
+		end
+		save(player)
+		entries[player] = nil
+	end
+
+	-- Započte výstřel hráče a vrátí, co jím získal.
+	function core.shot(player: Player, n: number, hit: { string }, hitsBefore: { string }, tableLevel: number): Progress.Gain
+		local entry = entries[player]
+		if not entry then
+			return Progress.emptyGain()
+		end
+		local gain = Progress.shot(entry.state, n, hit, hitsBefore, tableLevel, env.today())
+		Progress.track(entry.delta, gain, entry.state)
+		push(player)
+		scheduleSave(player)
+		return gain
+	end
+
+	-- Započte výhru hráče a vrátí její odměnu.
+	function core.win(player: Player, tableLevel: number): Progress.Gain
+		local entry = entries[player]
+		if not entry then
+			return Progress.emptyGain()
+		end
+		local gain = Progress.win(entry.state, tableLevel)
+		Progress.track(entry.delta, gain, entry.state)
+		push(player)
+		scheduleSave(player)
+		return gain
+	end
+
+	-- Uložit hned (konec partie).
+	function core.saveSoon(player: Player)
+		env.spawn(function()
+			save(player)
+		end)
+	end
+
+	-- Klient si smí jen vyžádat svůj stav, žádná data od něj se nečtou.
+	function core.request(player: Player)
+		local entry = entries[player]
+		if not entry then
+			return
+		end
+		local now = env.now()
+		if now - entry.lastRequest < Config.ACTION_COOLDOWN then
+			return
+		end
+		entry.lastRequest = now
+		push(player)
+	end
+
+	-- Vypínání serveru: uložit všechny.
+	function core.saveAll()
+		for player in entries do
+			env.spawn(function()
+				save(player)
+			end)
+		end
+	end
+
+	function core.inFlight(): number
+		return inFlight
+	end
+
+	function core.state(player: Player): Progress.State?
+		local entry = entries[player]
+		return if entry then entry.state else nil
+	end
+
+	return core
+end
+
+return ProfileCore

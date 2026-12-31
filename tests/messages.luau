@@ -1,0 +1,116 @@
+--!strict
+-- Co hráč čte v infu a na tlačítkách (MatchMessages). Spouští je tests/run.luau.
+local MatchMessages = require("../src/client/MatchMessages")
+local Texts = require("../src/client/Texts")
+
+return function(expect: (string, any, any) -> ())
+	local function ctx(over: { [string]: any }?): MatchMessages.Ctx
+		local c: any = { tapToFire = false, touch = false, effectBy = nil, message = nil, hints = {}, aimed = nil, fired = {} }
+		for k, v in over or {} do
+			c[k] = v
+		end
+		return c
+	end
+	local function buttons(payload: any, c: MatchMessages.Ctx?): { string }
+		local cc = c or ctx()
+		local out = {}
+		for _, b in MatchMessages.buttons(payload, cc, MatchMessages.panel(payload, cc)) do
+			table.insert(out, `{b.text}{if b.enabled then "" else " (neaktivní)"}`)
+		end
+		return out
+	end
+	local fleet = { { "1,1", "1,2", "1,3" }, { "3,1", "3,2" }, { "5,1", "5,2" } }
+
+	-- Bez partie
+	local alone = { phase = "idle", canStart = true, reason = "alone" }
+	expect("sám: info", MatchMessages.panel(alone, ctx()).info, Texts.START_HINT)
+	expect("sám: tlačítko", buttons(alone), { "Hrát s počítačem" })
+	local busy = { phase = "idle", canStart = false, reason = "busy" }
+	expect("cizí partie: info", MatchMessages.panel(busy, ctx()).info, Texts.BUSY)
+	expect("cizí partie: žádné tlačítko", buttons(busy), {})
+	local together = { phase = "idle", canStart = true, reason = "together", waitingAgain = false }
+	expect("hrát spolu: info", MatchMessages.panel(together, ctx()).info, Texts.TOGETHER_HINT)
+	expect("hrát spolu: tlačítko", buttons(together), { "Hrát spolu" })
+	together.waitingAgain = true
+	expect("hrát spolu, už klepl", { MatchMessages.panel(together, ctx()).info, buttons(together) }, {
+		Texts.WAIT_AGAIN,
+		{ "Hrát spolu (neaktivní)" },
+	})
+
+	-- Rozmístění
+	local placing = { phase = "placing", ships = fleet, ready = false, foe = "player" }
+	expect("vše rozmístěno: Hotovo aktivní", buttons(placing), { "Vodorovně", "Náhodně", "Hotovo" })
+	placing.ready = true
+	expect("po Hotovo: čekání", MatchMessages.panel(placing, ctx({ message = Texts.ALL_PLACED })).info, Texts.WAITING)
+	expect("po Hotovo: tlačítka neaktivní", buttons(placing), {
+		"Vodorovně (neaktivní)",
+		"Náhodně (neaktivní)",
+		"Hotovo (neaktivní)",
+	})
+
+	-- Souboj ve dvou
+	local battle = { phase = "battle", foe = "player", yourTurn = false, shots = {}, foeShots = {} }
+	expect("soupeř míří", MatchMessages.panel(battle, ctx()).info, "Soupeř míří…")
+	expect("střední stůl: Vystřelit neaktivní", buttons(battle), { "Vystřelit (neaktivní)" })
+	battle.yourTurn = true
+	battle.turnWarning = true
+	expect("upozornění na tah", MatchMessages.panel(battle, ctx()).info, Texts.TURN_WARNING)
+	expect("upozornění jen bez letící střely", MatchMessages.panel(battle, ctx({ effectBy = "you" })).info, Texts.SHOT_FLYING)
+	battle.turnWarning = false
+	battle.foeReplaced = true
+	battle.yourTurn = false
+	expect("odchod soupeře: zpráva", MatchMessages.panel(battle, ctx({ message = Texts.FOE_LEFT })).info, Texts.FOE_LEFT)
+	expect(
+		"pak připomínka a počítač",
+		MatchMessages.panel(battle, ctx({ message = "Počítač vystřelil 49 = 7 × 7. Jen voda." })).info,
+		`Počítač vystřelil 49 = 7 × 7. Jen voda.\n{Texts.FOE_REPLACED}`
+	)
+	expect("tlačítko lehkého stolu za počítač", buttons(battle, ctx({ tapToFire = true })), { "Počítač míří… (neaktivní)" })
+	battle.foeReplaced = false
+	battle.yourTurn = true
+	battle.youReplaced = true
+	expect("za tebe počítač: info", MatchMessages.panel(battle, ctx()).info, Texts.REPLACED)
+	expect("za tebe počítač: střelba vypnutá", MatchMessages.panel(battle, ctx()).yourTurn, false)
+
+	-- Události
+	local shotPayload = {
+		phase = "battle",
+		foe = "player",
+		yourTurn = true,
+		shots = {},
+		foeShots = { { number = 12, hit = {}, sunk = {} } },
+	}
+	expect(
+		"výstřel soupeře",
+		MatchMessages.describe(shotPayload, { kind = "shot", by = "foe" }, false),
+		"Soupeř vystřelil 12 = 2 × 6 = 3 × 4. Jen voda. Jsi na tahu!"
+	)
+	expect("začíná soupeř", MatchMessages.describe(shotPayload, { kind = "start", first = "foe" }, false), "Začíná soupeř.")
+	expect(
+		"propadnutí",
+		{
+			MatchMessages.describe(shotPayload, { kind = "forfeit", by = "you" }, false),
+			MatchMessages.describe(shotPayload, { kind = "forfeit", by = "foe" }, false),
+		},
+		{ Texts.FORFEIT_YOU, Texts.FORFEIT_FOE }
+	)
+
+	-- Konec
+	local finished = {
+		phase = "finished",
+		foe = "player",
+		won = false,
+		shots = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },
+		foeShots = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 },
+		rewards = { coins = 60, cards = {}, finds = {} },
+		waitingAgain = true,
+	}
+	expect("nápis na konci", { MatchMessages.banner(finished) }, { "Tentokrát vyhrál soupeř.", "Výstřelů: ty 9, soupeř 10.", "+60 mincí" })
+	expect("čekání na odvetu", { MatchMessages.panel(finished, ctx()).info, buttons(finished) }, {
+		Texts.WAIT_AGAIN,
+		{ "Hrát znovu (neaktivní)" },
+	})
+	finished.waitingAgain = false
+	finished.alone = true
+	expect("soupeř po konci odešel", buttons(finished), { "Hrát s počítačem" })
+end

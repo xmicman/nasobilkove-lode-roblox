@@ -1,0 +1,244 @@
+--!strict
+-- Co hráč u stolu čte: výzva, zpráva k události, řádky infa, popisky a stav tlačítek a texty
+-- velkého nápisu na konci. Bez Roblox API, testuje se v Lune a používá ho i simulace partie
+-- (tests/sim). Main.client sem předá stav ze serveru (payload) a pár věcí z klienta (Ctx).
+-- Ve hře přes ReplicatedStorage, v Lune (testy, simulace) přes cesty v projektu.
+local MathUtils, Placement, Texts
+if script then
+	local Shared = (game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared")
+	MathUtils = require(Shared:WaitForChild("MathUtils")) :: any
+	Placement = require(Shared:WaitForChild("Placement")) :: any
+	Texts = require((script :: any).Parent.Texts) :: any
+else
+	MathUtils = require("../shared/MathUtils") :: any
+	Placement = require("../shared/Placement") :: any
+	Texts = require("./Texts") :: any
+end
+
+local MatchMessages = {}
+
+export type Ctx = {
+	tapToFire: boolean, -- lehký stůl: výstřel klepnutím
+	touch: boolean, -- dotyková obrazovka (jiná výzva než myš)
+	effectBy: string?, -- běžící efekt výstřelu: "you" nebo "foe"
+	message: string?, -- poslední zpráva k události
+	hints: { string }, -- nápověda k zamířenému políčku
+	aimed: number?, -- lehký stůl: číslo zamířeného políčka
+	fired: { [number]: boolean }, -- čísla, která hráč už vystřelil
+}
+
+export type Panel = {
+	canStart: boolean,
+	startText: string,
+	startEnabled: boolean,
+	againText: string,
+	againEnabled: boolean,
+	info: string,
+	allPlaced: boolean,
+	placingDone: boolean,
+	yourTurn: boolean,
+	fireTitle: string,
+	fireNote: string,
+	canFire: boolean,
+}
+
+export type Button = { name: string, text: string, enabled: boolean }
+
+local SIZE = 10
+
+local function lastOf(list: any): any
+	return if type(list) == "table" then list[#list] else nil
+end
+
+-- Soupeř: "computer", nebo "player". Když za druhého hráče dohrává počítač, texty mluví o počítači.
+function MatchMessages.foeKind(payload: any): string?
+	if payload and payload.foeReplaced then
+		return "computer"
+	end
+	return if payload then payload.foe else nil
+end
+
+function MatchMessages.myTurn(payload: any): boolean
+	return payload ~= nil and payload.phase == "battle" and payload.yourTurn == true and payload.youReplaced ~= true
+end
+
+-- Hráč smí mířit a střílet: je na tahu a žádná střela neletí.
+function MatchMessages.canAct(payload: any, ctx: Ctx): boolean
+	return MatchMessages.myTurn(payload) and ctx.effectBy == nil
+end
+
+-- Výzva, když není co jiného říct.
+function MatchMessages.prompt(payload: any, ctx: Ctx): string
+	local p = if payload then payload.phase else nil
+	-- Lehký stůl: co se děje a co dělat, říká během souboje tlačítko výstřelu. Info se neopakuje.
+	if ctx.tapToFire and (ctx.effectBy or p == "battle") then
+		return ""
+	end
+	if ctx.effectBy then
+		return if ctx.effectBy == "you" then Texts.SHOT_FLYING else Texts.foeFlying(MatchMessages.foeKind(payload))
+	end
+	if p == "idle" then
+		if payload.reason == "busy" then
+			return Texts.BUSY
+		elseif payload.reason == "together" then
+			return if payload.waitingAgain then Texts.WAIT_AGAIN else Texts.TOGETHER_HINT
+		end
+		return Texts.START_HINT
+	elseif p == "placing" then
+		return if ctx.touch then Texts.PLACE_PROMPT else Texts.PLACE_PROMPT_MOUSE
+	elseif p == "battle" then
+		if payload.youReplaced then
+			return Texts.REPLACED
+		elseif not payload.yourTurn then
+			return Texts.foeTurn(MatchMessages.foeKind(payload))
+		end
+		return Texts.YOUR_TURN
+	elseif p == "finished" then
+		return ""
+	end
+	return if ctx.touch then Texts.AIM_PROMPT else Texts.AIM_PROMPT_MOUSE
+end
+
+-- Zpráva k události ze serveru. nil = nic neříkat.
+function MatchMessages.describe(payload: any, event: any, tapToFire: boolean): string?
+	local kind = event.kind
+	local foe = MatchMessages.foeKind(payload)
+	if kind == "start" then
+		if event.first ~= "you" then
+			return Texts.foeStarts(foe)
+		end
+		return if tapToFire then Texts.YOU_START_TAP else Texts.YOU_START
+	elseif kind == "shot" then
+		local list = if event.by == "you" then payload.shots else payload.foeShots
+		local shot = lastOf(list)
+		if not shot then
+			return nil
+		end
+		local text = Texts.shot(event.by == "you", shot.number, SIZE, #shot.hit, #shot.sunk, shot.superBomb == true, foe)
+		-- Výsledek partie ukazuje velký nápis (EndBanner), zpráva říká jen, co výstřel udělal.
+		if payload.phase ~= "finished" and event.by == "foe" and payload.yourTurn then
+			text ..= " " .. Texts.NOW_YOU
+		end
+		return text
+	elseif kind == "placed" then
+		if Placement.nextLength(payload.ships or {}) == nil then
+			return Texts.ALL_PLACED
+		end
+		return nil
+	elseif kind == "error" then
+		if event.code == "not_in_table" and type(event.number) == "number" then
+			return MathUtils.whyMissing(event.number)
+		end
+		return Texts.error(event.code, event.number, foe)
+	elseif kind == "forfeit" then
+		return if event.by == "you" then Texts.FORFEIT_YOU else Texts.FORFEIT_FOE
+	elseif kind == "foe_left" then
+		return Texts.FOE_LEFT
+	elseif kind == "replaced" then
+		return Texts.REPLACED
+	end
+	return nil
+end
+
+-- Řádky infa v pořadí, jak se ukážou.
+function MatchMessages.infoLines(payload: any, ctx: Ctx): { string }
+	local p = if payload then payload.phase else nil
+	local lines = {}
+	-- Dlouho na tahu (jen ve dvou): laskavé upozornění nad vším ostatním.
+	if MatchMessages.canAct(payload, ctx) and payload.turnWarning then
+		table.insert(lines, Texts.TURN_WARNING)
+	end
+	if ctx.message then
+		table.insert(lines, ctx.message)
+	end
+	-- Za odešlého soupeře hraje počítač: připomínka po celý souboj (zpráva o odchodu se hned přepíše).
+	if p == "battle" and payload.foeReplaced and ctx.message ~= Texts.FOE_LEFT then
+		table.insert(lines, Texts.FOE_REPLACED)
+	end
+	if p == "finished" and payload.waitingAgain then
+		table.insert(lines, Texts.WAIT_AGAIN)
+	end
+	-- Lodě jsou hotové, soupeř ještě rozmisťuje: jen čekání, žádná výzva k Hotovo.
+	if p == "placing" and payload.ready == true then
+		lines = { Texts.WAITING }
+	end
+	for _, line in ctx.hints do
+		table.insert(lines, line)
+	end
+	if #lines == 0 then
+		table.insert(lines, MatchMessages.prompt(payload, ctx))
+	end
+	return lines
+end
+
+-- Text, popisky a stav tlačítek panelu (MatchPanel.View bez rozložení a výpisu výstřelů).
+function MatchMessages.panel(payload: any, ctx: Ctx): Panel
+	local p = if payload then payload.phase else nil
+	local canAct = MatchMessages.canAct(payload, ctx)
+	local foe = MatchMessages.foeKind(payload)
+	local aimed = ctx.aimed
+	local waiting = payload ~= nil and payload.waitingAgain == true
+	return {
+		canStart = payload ~= nil and payload.canStart == true,
+		-- Ve dvou se hraje spolu, kdo už klepl, čeká. Po odchodu soupeře se nabídne počítač.
+		startText = if payload and payload.reason == "together" then Texts.TOGETHER else Texts.START,
+		startEnabled = not waiting,
+		againText = if payload and payload.together then Texts.TOGETHER
+			elseif payload and payload.alone and payload.foe == "player" then Texts.START
+			else Texts.AGAIN,
+		againEnabled = not waiting,
+		info = table.concat(MatchMessages.infoLines(payload, ctx), "\n"),
+		allPlaced = p == "placing" and Placement.nextLength(payload.ships or {}) == nil,
+		placingDone = p == "placing" and payload.ready == true,
+		yourTurn = canAct,
+		-- Lehký stůl: jedno tlačítko. Když hráč nemůže střílet, říká proč (letí střela, hraje soupeř).
+		-- Jinak „Vystřelit 24“ a pod tím dosah, bez míření výzva vybrat políčko.
+		fireTitle = if ctx.effectBy
+			then (if ctx.effectBy == "you" then Texts.SHOT_FLYING else Texts.foeFlying(foe))
+			elseif payload and payload.youReplaced then Texts.REPLACED
+			elseif not canAct then Texts.foeTurn(foe)
+			elseif aimed then Texts.fireNumber(aimed)
+			else Texts.PICK_CELL,
+		fireNote = if not aimed or not canAct then ""
+			elseif ctx.fired[aimed] then Texts.USED
+			else Texts.reach(#MathUtils.cellsFor(aimed)),
+		canFire = canAct and aimed ~= nil and not ctx.fired[aimed],
+	}
+end
+
+-- Viditelná tlačítka akcí podle fáze, jak je ukáže MatchPanel (pro testy a simulaci).
+function MatchMessages.buttons(payload: any, ctx: Ctx, view: Panel, vertical: boolean?): { Button }
+	local p = if payload then payload.phase else nil
+	local out: { Button } = {}
+	if p == "idle" and view.canStart then
+		table.insert(out, { name = "start", text = view.startText, enabled = view.startEnabled })
+	elseif p == "placing" then
+		table.insert(out, {
+			name = "direction",
+			text = if vertical then Texts.VERTICAL else Texts.HORIZONTAL,
+			enabled = not view.placingDone,
+		})
+		table.insert(out, { name = "random", text = Texts.RANDOM, enabled = not view.placingDone })
+		table.insert(out, { name = "ready", text = Texts.READY, enabled = view.allPlaced and not view.placingDone })
+	elseif p == "battle" then
+		if ctx.tapToFire then
+			table.insert(out, { name = "fire", text = view.fireTitle, enabled = view.canFire })
+		else
+			table.insert(out, { name = "fire", text = Texts.FIRE, enabled = view.yourTurn })
+		end
+	elseif p == "finished" then
+		table.insert(out, { name = "again", text = view.againText, enabled = view.againEnabled })
+	end
+	return out
+end
+
+-- Texty velkého nápisu na konci partie: nadpis, počet výstřelů, odměny.
+function MatchMessages.banner(payload: any): (string, string, string)
+	local foe = MatchMessages.foeKind(payload)
+	local won = payload.won == true
+	local shots = if type(payload.shots) == "table" then #payload.shots else 0
+	local foeShots = if type(payload.foeShots) == "table" then #payload.foeShots else 0
+	return if won then Texts.WON else Texts.lost(foe), Texts.shotCount(shots, foeShots, foe), Texts.rewards(payload.rewards)
+end
+
+return MatchMessages

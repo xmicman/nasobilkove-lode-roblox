@@ -1,0 +1,113 @@
+--!strict
+-- Simulovaný hráč: posílá úkony jako klient a z každého stavu od serveru skládá zprávu stejně
+-- jako Main.client. Info a tlačítka počítá MatchMessages, tedy stejný kód jako ve hře.
+-- Efekty letu střel se nepřehrávají: zpráva k výstřelu platí hned (jako „Efekty: méně“).
+local Config = require("../../src/shared/Config")
+local MatchMessages = require("../../src/client/MatchMessages")
+
+local Client = {}
+Client.__index = Client
+
+type Fields = {
+	world: any,
+	player: any,
+	payload: any,
+	message: string?,
+	summary: any,
+	received: number, -- kolik stavů od serveru přišlo
+	events: { any }, -- všechny události v pořadí
+}
+export type Client = typeof(setmetatable({} :: Fields, Client))
+
+function Client.new(world: any, player: any): Client
+	return setmetatable({
+		world = world,
+		player = player,
+		payload = nil,
+		message = nil,
+		summary = nil,
+		received = 0,
+		events = {},
+	} :: Fields, Client)
+end
+
+local function tapToFire(payload: any): boolean
+	local level = Config.TABLES[if payload and payload.tableLevel then payload.tableLevel else 1]
+	return level ~= nil and level.tapToFire == true
+end
+
+-- Jako Main.client apply: nová fáze smaže zprávu, událost dá novou zprávu.
+function Client.onState(self: Client, payload: any)
+	self.received += 1
+	local before = if self.payload then self.payload.phase else nil
+	self.payload = payload
+	local now = if payload then payload.phase else nil
+	if now ~= before then
+		self.message = nil
+	end
+	local event = payload and payload.event
+	if type(event) == "table" then
+		table.insert(self.events, event)
+		local text = MatchMessages.describe(payload, event, tapToFire(payload))
+		if text then
+			self.message = text
+		end
+	end
+end
+
+function Client.onProgress(self: Client, summary: any)
+	self.summary = summary
+end
+
+function Client._ctx(self: Client): MatchMessages.Ctx
+	return {
+		tapToFire = tapToFire(self.payload),
+		touch = true,
+		effectBy = nil,
+		message = self.message,
+		hints = {},
+		aimed = nil,
+		fired = {},
+	}
+end
+
+-- Text v infu, jak by ho hráč viděl.
+function Client.info(self: Client): string
+	return MatchMessages.panel(self.payload, self:_ctx()).info
+end
+
+-- Viditelná tlačítka akcí jako „Hotovo“ nebo „Hotovo (neaktivní)“.
+function Client.buttons(self: Client): { string }
+	local ctx = self:_ctx()
+	local out = {}
+	for _, b in MatchMessages.buttons(self.payload, ctx, MatchMessages.panel(self.payload, ctx)) do
+		table.insert(out, `{b.text}{if b.enabled then "" else " (neaktivní)"}`)
+	end
+	return out
+end
+
+-- Velký nápis na konci: nadpis, výstřely, odměny.
+function Client.banner(self: Client): { string }
+	local title, detail, rewards = MatchMessages.banner(self.payload)
+	return { title, detail, rewards }
+end
+
+function Client.phase(self: Client): string?
+	return if self.payload then self.payload.phase else nil
+end
+
+function Client.myTurn(self: Client): boolean
+	return MatchMessages.myTurn(self.payload)
+end
+
+-- Pošle úkon. Před ním uplyne pause sekund (výchozí 0,6 s, víc než limit četnosti výstřelů).
+function Client.act(self: Client, action: any, data: any?, pause: number?)
+	self.world:advance(pause or 0.6)
+	self.world.match.action(self.player, action, data)
+end
+
+function Client.fire(self: Client, n: any, pause: number?)
+	self:act("fire", { number = n }, pause)
+end
+
+return Client

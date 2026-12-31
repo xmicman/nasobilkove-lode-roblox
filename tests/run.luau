@@ -302,6 +302,8 @@ expect("neznámý zvuk", SoundPlan.has("nic"), false)
 -- Míření na mřížce
 require("./board")(expect)
 require("./placement")(expect)
+require("./messages")(expect)
+require("./simulace")(expect)
 require("./texts")(expect)
 require("./matchview")(expect)
 require("./seatheme")(expect)
