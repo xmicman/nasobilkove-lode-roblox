@@ -1,5 +1,7 @@
 --!strict
 -- Co hráč čte v infu a na tlačítkách (MatchMessages). Spouští je tests/run.luau.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local MatchMessages = require("../src/client/MatchMessages")
 local Texts = require("../src/client/Texts")
 
@@ -113,4 +115,27 @@ return function(expect: (string, any, any) -> ())
 	finished.waitingAgain = false
 	finished.alone = true
 	expect("soupeř po konci odešel", buttons(finished), { "Hrát s počítačem" })
+
+	-- Prohlížení vlastního moře (scénáře mojeMore)
+	local data = serde.decode("json", fs.readFile("tests/scenare.json"))
+	for _, c in data.mojeMore.stavy do
+		local payload = {
+			phase = c.faze,
+			yourTurn = c.naTahu,
+			youReplaced = c.nahrazen,
+			turnWarning = c.varovani,
+			ships = fleet,
+		}
+		local cc = ctx({ tapToFire = c.lehky, effectBy = c.leti, viewingOwn = c.prohlizi, viewSeconds = c.sekund })
+		local view = MatchMessages.panel(payload, cc)
+		expect(`moje moře: {c.nazev}: tlačítka`, buttons(payload, cc), c.tlacitka)
+		expect(`moje moře: {c.nazev}: prohlíží`, view.viewingOwn, c.vysledek)
+		if c.info then
+			expect(`moje moře: {c.nazev}: info`, view.info, c.info)
+		end
+	end
+	-- Prohlížení vypne výstřel i u lehkého stolu se zamířeným políčkem.
+	local lightTurn = { phase = "battle", yourTurn = true }
+	expect("moje moře: lehký stůl nestřílí", MatchMessages.panel(lightTurn, ctx({ tapToFire = true, aimed = 24, viewingOwn = true })).canFire, false)
+	expect("moje moře: po návratu střílí", MatchMessages.panel(lightTurn, ctx({ tapToFire = true, aimed = 24 })).canFire, true)
 end

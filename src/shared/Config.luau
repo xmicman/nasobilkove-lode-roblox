@@ -76,6 +76,7 @@ return table.freeze({
 	FLAT_PADDING = 4, -- okraj ploché mřížky v bodech
 	-- Partie
 	BOT_DELAY = 4, -- za kolik sekund po předání tahu vystřelí počítač (po efektu, zdržení a přesunu kamery)
+	OWN_SEA_SECONDS = 10, -- jak dlouho na vlastním tahu jde prohlížet vlastní moře, pak zpět na střelbu
 	TURN_WARN = 60, -- partie dvou hráčů: po kolika sekundách bez výstřelu přijde upozornění
 	TURN_FORFEIT = 60, -- za kolik dalších sekund tah propadne
 	FORFEITS_TO_BOT = 3, -- po kolikátém propadnutí za hráče dohraje počítač

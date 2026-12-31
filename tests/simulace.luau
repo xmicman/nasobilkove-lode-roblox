@@ -461,6 +461,53 @@ return function(expect: Expect)
 		expect(`{name}: Seat1 nestřílí`, #world:state().players[1].shots, turnShots)
 	end
 
+	-- Moje moře na vlastním tahu: návrat po 10 s, limit běží, prohlížení se po tahu vypne
+	do
+		local name = "Moje moře"
+		local world = World.new({ level = 2 })
+		local a, b = world:join("Seat1"), world:join("Seat2")
+		startTogether(world, a, b)
+		if world:state().turn == 2 then
+			b:fire(missNumbers(world:state().players[1].ships)[1])
+		end
+		expect(`{name}: na tahu nabídka`, a:buttons(), { Texts.OWN_SEA, Texts.FIRE })
+		expect(`{name}: soupeř nabídku nemá`, b:buttons(), { Texts.FIRE .. " (neaktivní)" })
+		expect(`{name}: soupeř nepřepne`, b:toggleOwn(), false)
+		-- Čas od začátku tahu Seat1.
+		local start = world.clock:now()
+		local function at(t: number)
+			world:advance(start + t - world.clock:now())
+		end
+		expect(`{name}: přepnutí`, { a:toggleOwn(), a:buttons(), a:info() }, { true, { Texts.BACK_TO_FIRE }, Texts.OWN_SEA_INFO })
+		local shots = #world:state().players[1].shots
+		a:fire(missNumbers(world:state().players[2].ships)[1], 0.6)
+		expect(`{name}: při prohlížení nestřílí`, { #world:state().players[1].shots, world:state().turn }, { shots, 1 })
+		at(Config.OWN_SEA_SECONDS - 0.1)
+		expect(`{name}: po 9,9 s ještě prohlíží`, a:isViewing(), true)
+		at(Config.OWN_SEA_SECONDS)
+		expect(`{name}: po 10 s zpět na střelbu`, { a:isViewing(), a:buttons() }, { false, { Texts.OWN_SEA, Texts.FIRE } })
+		-- Prohlížení od 55. sekundy tahu: upozornění v 60., návrat v 65.
+		at(55)
+		a:toggleOwn()
+		at(Config.TURN_WARN + 0.1)
+		expect(`{name}: upozornění bez odpočtu`, { a:isViewing(), a:info() }, { true, Texts.TURN_WARNING .. "\n" .. Texts.OWN_SEA_INFO })
+		at(65)
+		expect(`{name}: v 65. s zpět`, { a:isViewing(), string.split(a:info(), "\n")[1] }, { false, Texts.TURN_WARNING })
+		-- Prohlížení při propadnutí tahu: vypne se a další tah začne mořem soupeře.
+		at(Config.TURN_WARN + Config.TURN_FORFEIT - 3)
+		a:toggleOwn()
+		expect(`{name}: prohlíží před propadnutím`, a:isViewing(), true)
+		at(Config.TURN_WARN + Config.TURN_FORFEIT + 0.1)
+		expect(`{name}: propadnutí vypne prohlížení`, { world:state().turn, a:isViewing() }, { 2, false })
+		b:fire(missNumbers(world:state().players[1].ships)[2])
+		expect(`{name}: další tah mořem soupeře`, { a:isViewing(), a:buttons() }, { false, { Texts.OWN_SEA, Texts.FIRE } })
+		-- Zpět na střelbu a výstřel projde.
+		a:toggleOwn()
+		expect(`{name}: zpět`, a:toggleOwn(), false)
+		a:fire(missNumbers(world:state().players[2].ships)[1])
+		expect(`{name}: po návratu vystřelí`, world:state().turn, 2)
+	end
+
 	-- Žádný limit proti počítači
 	do
 		local name = "Limit proti počítači"

@@ -40,6 +40,7 @@ export type Callbacks = {
 	onDelete: () -> (),
 	onFire: () -> (),
 	onAgain: () -> (),
+	onOwnSea: () -> (), -- Moje moře / Zpět na střelbu
 }
 
 -- Poslední výstřel ve výpisu: příklady v obou pořadích pod sebou, výsledek vpravo.
@@ -64,6 +65,8 @@ export type View = {
 	fireTitle: string, -- „Vystřelit 24“, „Vyber políčko“ nebo „Vystřelit“
 	fireNote: string, -- „zasáhne 4 pole“, „už jsi zkusil“ nebo "" (bez druhého řádku)
 	canFire: boolean, -- na tahu, nic neletí a číslo ještě nebylo vystřelené
+	canViewOwn: boolean, -- na vlastním tahu jde přepnout na vlastní moře
+	viewingOwn: boolean, -- hráč prohlíží vlastní moře: jen tlačítko Zpět na střelbu
 	showShots: boolean,
 	mine: ShotLine?,
 	foe: ShotLine?,
@@ -90,6 +93,7 @@ type Fields = {
 	tapTitle: TextLabel,
 	tapNote: TextLabel,
 	again: TextButton,
+	ownSea: TextButton, -- Moje moře / Zpět na střelbu, řádek nad klávesnicí nebo tlačítkem výstřelu
 	connections: { RBXScriptConnection },
 	view: View?,
 }
@@ -292,6 +296,11 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 	sizeLimit(tapNote, 16, 8)
 	on(tapFire, callbacks.onFire)
 
+	-- Moje moře: na vlastním tahu řádek nad klávesnicí, při prohlížení jediné tlačítko.
+	local ownSea = makeButton(actions, "OwnSea", Texts.OWN_SEA, SLAB, INK)
+	ownSea.Position = UDim2.new(0, 0, 0, 0)
+	on(ownSea, callbacks.onOwnSea)
+
 	local again = makeButton(actions, "Again", Texts.AGAIN, GREEN, WHITE)
 	again.Size = UDim2.new(1, 0, 0, START_HEIGHT)
 	on(again, callbacks.onAgain)
@@ -318,6 +327,7 @@ function MatchPanel.new(flat: any, callbacks: Callbacks): MatchPanel
 		tapTitle = tapTitle,
 		tapNote = tapNote,
 		again = again,
+		ownSea = ownSea,
 		connections = connections,
 		view = nil,
 	}
@@ -347,6 +357,7 @@ function MatchPanel._layoutActions(self: MatchPanel)
 	self.ready.Position = UDim2.new(0, 0, 0, keyH + GAP)
 	self.timer.Position = UDim2.new(0.5, GAP / 2, 0, keyH + GAP)
 	self.tapFire.Size = UDim2.new(1, 0, 0, self:_tapHeight())
+	self.ownSea.Size = UDim2.new(1, 0, 0, keyH)
 end
 
 -- Tlačítko lehkého stolu: o polovinu vyšší než klávesa, ať se vejde druhý řádek.
@@ -446,8 +457,16 @@ function MatchPanel.render(self: MatchPanel, view: View)
 	local showStart = phase == "idle" and view.canStart
 	local showPlace = phase == "placing"
 	local battle = phase == "battle"
-	local showKeys = battle and not view.tapToFire
-	local showTap = battle and view.tapToFire
+	local viewing = battle and view.viewingOwn
+	local showOwn = battle and (view.viewingOwn or view.canViewOwn)
+	local showKeys = battle and not view.tapToFire and not viewing
+	local showTap = battle and view.tapToFire and not viewing
+	-- Tlačítko Moje moře nad klávesnicí nebo tlačítkem výstřelu posune je o řádek níž.
+	local ownShift = if showOwn and not viewing then keyH + GAP else 0
+	self.ownSea.Visible = showOwn
+	self.ownSea.Text = if viewing then Texts.BACK_TO_FIRE else Texts.OWN_SEA
+	self.keypad.Position = UDim2.new(0, 0, 0, ownShift)
+	self.tapFire.Position = UDim2.new(0, 0, 0, ownShift)
 	local showAgain = phase == "finished"
 	self.start.Visible = showStart
 	self.placeBox.Visible = showPlace
@@ -496,8 +515,10 @@ function MatchPanel.render(self: MatchPanel, view: View)
 
 	local height = if showStart or showAgain
 		then START_HEIGHT
-		elseif showTap then self:_tapHeight()
-		elseif showPlace or showKeys then 2 * keyH + GAP
+		elseif viewing then keyH
+		elseif showTap then self:_tapHeight() + ownShift
+		elseif showKeys then 2 * keyH + GAP + ownShift
+		elseif showPlace then 2 * keyH + GAP
 		else 0
 	self.flat:setActionsHeight(height)
 end

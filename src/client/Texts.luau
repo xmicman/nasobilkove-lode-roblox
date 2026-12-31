@@ -63,6 +63,10 @@ local Texts = {
 	NOW_YOU = "Jsi na tahu!",
 	DELETE = "Smazat",
 	FIRE = "Vystřelit",
+	-- Prohlížení vlastního moře na vlastním tahu.
+	OWN_SEA = "Moje moře",
+	BACK_TO_FIRE = "Zpět na střelbu",
+	OWN_SEA_INFO = "Tvoje lodě. Střílet můžeš po návratu.",
 	WRONG_ANSWER = "To není ono, zkus to znovu.",
 	SUNK = "Loď je potopená!",
 	FOE_SUNK = "Potopil ti loď!",

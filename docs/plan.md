@@ -21,9 +21,15 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 12a | `opravy-z-webu` | bez chatu, česká písmena, efekty na webu, moře na prázdném stole | hotovo |
 | 13 | `lobby` | víc stolů v zátoce, stany, molo | hotovo |
 | 13a | `pocitac-u-stolu` | postava počítače na jeho sedadle, jméno s (AI) | hotovo |
-| 14 | `publikovani` | hra na Robloxu, odznaky, dětské účty | |
+| 13b | `pohled-na-vlastni-more` | na vlastním tahu tlačítkem Moje moře prohlédnout své lodě | hotovo |
+| 13c | `odznaky` | odznak za každý objev, jen ve hře (v albu) | |
+| 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.
+
+Před `publikovani` přijdou ještě další požadavky na změny. Zapíšou se sem jako nové řádky.
+
+Odznaky (rozhodnuto 2026-12-31): zatím jen ve hře, jako obrázek u objevu v albu. Odznaky Robloxu v Creator Hubu (na profilu hráče) se nezakládají, protože se nedají smazat a na profilu dítěte jsou vidět. Přidat je jde později ke stejným objevům, pokud o ně bude zájem.
 
 Poznámky pro `publikovani`:
 - Po publikování restartovat servery. Starší server by při uložení smazal koupené barvy.
@@ -32,4 +38,4 @@ Poznámky pro `publikovani`:
 - „Ages 16+“ nevyplývá z dotazníku. Hráče pod 16 let Roblox pustí až po splnění podmínek: ověření totožnosti, dvoufázové ověření, poplatek nebo předplatné a 100 aktivních hráčů 16+ za 60 dní.
 - Globální žebříček v seznamu hráčů: zaregistrovat `Wins_v1` nebo `Coins_v1` v Creator Hubu (Active leaderboard).
 
-Další na řadě je `lobby`. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.
+Další na řadě je `odznaky`. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.

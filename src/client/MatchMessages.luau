@@ -3,13 +3,15 @@
 -- velkého nápisu na konci. Bez Roblox API, testuje se v Lune a používá ho i simulace partie
 -- (tests/sim). Main.client sem předá stav ze serveru (payload) a pár věcí z klienta (Ctx).
 -- Ve hře přes ReplicatedStorage, v Lune (testy, simulace) přes cesty v projektu.
-local MathUtils, Placement, Texts
+local Config, MathUtils, Placement, Texts
 if script then
 	local Shared = (game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared")
+	Config = require(Shared:WaitForChild("Config")) :: any
 	MathUtils = require(Shared:WaitForChild("MathUtils")) :: any
 	Placement = require(Shared:WaitForChild("Placement")) :: any
 	Texts = require((script :: any).Parent.Texts) :: any
 else
+	Config = require("../shared/Config") :: any
 	MathUtils = require("../shared/MathUtils") :: any
 	Placement = require("../shared/Placement") :: any
 	Texts = require("./Texts") :: any
@@ -25,6 +27,8 @@ export type Ctx = {
 	hints: { string }, -- nápověda k zamířenému políčku
 	aimed: number?, -- lehký stůl: číslo zamířeného políčka
 	fired: { [number]: boolean }, -- čísla, která hráč už vystřelil
+	viewingOwn: boolean?, -- hráč na svém tahu prohlíží vlastní moře
+	viewSeconds: number?, -- jak dlouho už prohlíží
 }
 
 export type Panel = {
@@ -40,6 +44,8 @@ export type Panel = {
 	fireTitle: string,
 	fireNote: string,
 	canFire: boolean,
+	canViewOwn: boolean, -- jde přepnout na vlastní moře (tlačítko Moje moře)
+	viewingOwn: boolean, -- hráč prohlíží vlastní moře (tlačítko Zpět na střelbu)
 }
 
 export type Button = { name: string, text: string, enabled: boolean }
@@ -65,6 +71,19 @@ end
 -- Hráč smí mířit a střílet: je na tahu a žádná střela neletí.
 function MatchMessages.canAct(payload: any, ctx: Ctx): boolean
 	return MatchMessages.myTurn(payload) and ctx.effectBy == nil
+end
+
+-- Na vlastním tahu jde prohlížet vlastní moře: souboj, hráč je na tahu, za něj nehraje počítač
+-- a žádná střela neletí. Jakmile to přestane platit, prohlížení se vypne (Main.client, simulace).
+function MatchMessages.canViewOwn(payload: any, ctx: Ctx): boolean
+	return MatchMessages.canAct(payload, ctx)
+end
+
+-- Prohlížení jen dokud platí canViewOwn a nejvýš OWN_SEA_SECONDS, pak zpět na střelbu.
+function MatchMessages.viewingOwn(payload: any, ctx: Ctx): boolean
+	return ctx.viewingOwn == true
+		and (ctx.viewSeconds or 0) < Config.OWN_SEA_SECONDS
+		and MatchMessages.canViewOwn(payload, ctx)
 end
 
 -- Výzva, když není co jiného říct.
@@ -148,6 +167,11 @@ function MatchMessages.infoLines(payload: any, ctx: Ctx): { string }
 	if MatchMessages.canAct(payload, ctx) and payload.turnWarning then
 		table.insert(lines, Texts.TURN_WARNING)
 	end
+	-- Prohlížení vlastního moře: jen upozornění na tah a co se děje, bez nápovědy k míření.
+	if MatchMessages.viewingOwn(payload, ctx) then
+		table.insert(lines, Texts.OWN_SEA_INFO)
+		return lines
+	end
 	if ctx.message then
 		table.insert(lines, ctx.message)
 	end
@@ -202,7 +226,9 @@ function MatchMessages.panel(payload: any, ctx: Ctx): Panel
 		fireNote = if not aimed or not canAct then ""
 			elseif ctx.fired[aimed] then Texts.USED
 			else Texts.reach(#MathUtils.cellsFor(aimed)),
-		canFire = canAct and aimed ~= nil and not ctx.fired[aimed],
+		canFire = canAct and aimed ~= nil and not ctx.fired[aimed] and not MatchMessages.viewingOwn(payload, ctx),
+		canViewOwn = MatchMessages.canViewOwn(payload, ctx),
+		viewingOwn = MatchMessages.viewingOwn(payload, ctx),
 	}
 end
 
@@ -220,7 +246,12 @@ function MatchMessages.buttons(payload: any, ctx: Ctx, view: Panel, vertical: bo
 		})
 		table.insert(out, { name = "random", text = Texts.RANDOM, enabled = not view.placingDone })
 		table.insert(out, { name = "ready", text = Texts.READY, enabled = view.allPlaced and not view.placingDone })
+	elseif p == "battle" and view.viewingOwn then
+		table.insert(out, { name = "own", text = Texts.BACK_TO_FIRE, enabled = true })
 	elseif p == "battle" then
+		if view.canViewOwn then
+			table.insert(out, { name = "own", text = Texts.OWN_SEA, enabled = true })
+		end
 		if ctx.tapToFire then
 			table.insert(out, { name = "fire", text = view.fireTitle, enabled = view.canFire })
 		else

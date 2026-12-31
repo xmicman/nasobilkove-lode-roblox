@@ -72,7 +72,7 @@ Vzhled je na obrázcích v `reference/`, barvy a modely v `assets/models/`.
 | Každý sedmý splněný den | dalších 300 mincí |
 
 - **Album:** 42 karet, jedna za každé číslo tabulky. Kartu dá první zásah tímto číslem. Vzácnost podle počtu výskytů: 4× běžná, 3× neobvyklá, 2× epická, 1× legendární. Vzácnost se ukáže až po získání, jinak by prozradila nejlepší schovky.
-- **Objevy:** zrcadlo, čtverec, trojice, proužek, soused, dvojitý zásah. Hra je pojmenuje až po partii. Každý má svůj odznak.
+- **Objevy:** zrcadlo, čtverec, trojice, proužek, soused, dvojitý zásah. Hra je pojmenuje až po partii. Každý má svůj odznak, zatím jen ve hře v albu, ne odznak Robloxu na profilu.
 - **Denní úkol:** vystřel 3 různá čísla z dnešní řady násobilky. Řady se střídají 2, 5, 3, 4, 6, 9, 7, 8, den se počítá v UTC. Vynechaný den nic nemaže.
 - **Barvy moře** za mince: Bonbony 200, Korálový útes 600, Perleť 1500. Mění jen vzhled.
 - **Žebříček:** výhry a mince.

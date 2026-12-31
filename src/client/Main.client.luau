@@ -164,6 +164,10 @@ local function start(tableId: string, side: number)
 	local payload: any = nil
 	local typed = ""
 	local vertical = false
+	-- Na vlastním tahu prohlíží vlastní moře (Moje moře). Jen dívání, server o něm neví.
+	local viewingOwn = false
+	local viewStart = 0 -- os.clock() klepnutí na Moje moře
+	local viewToken = 0 -- číslo zapnutí: starý odklad návratu pozná, že už neplatí
 	local message: string? = nil -- zpráva po události, zmizí při dalším míření
 	local deadline: number? = nil -- os.clock() konce rozmístění
 	-- Efekt výstřelu: do jeho konce je vidět stav před výstřelem a políčka se mění při dopadu.
@@ -275,10 +279,26 @@ local function start(tableId: string, side: number)
 		return lines
 	end
 
+	-- Prohlížení vlastního moře jde jen na vlastním tahu, když nic neletí (MatchMessages.canViewOwn).
+	local function canViewOwn(): boolean
+		return MatchMessages.canViewOwn(payload, { effectBy = if effect then effect.by else nil } :: any)
+	end
+
+	-- Prohlíží pořád? Jen na vlastním tahu a nejvýš Config.OWN_SEA_SECONDS.
+	local function stillViewing(): boolean
+		return MatchMessages.viewingOwn(payload, {
+			effectBy = if effect then effect.by else nil,
+			viewingOwn = viewingOwn,
+			viewSeconds = os.clock() - viewStart,
+		} :: any)
+	end
+
 	local function render()
 		if not alive then
 			return
 		end
+		-- Konec tahu, let střel nebo konec partie prohlížení vypne: další tah začne mořem soupeře.
+		viewingOwn = stillViewing()
 		local p = phase()
 		local ships = if payload and payload.ships then payload.ships else {}
 		local allShots = if payload and payload.shots then payload.shots else {}
@@ -305,6 +325,7 @@ local function start(tableId: string, side: number)
 		local mode = if phone and standardView
 			then "hidden"
 			elseif effect then "hidden"
+			elseif viewingOwn then "own"
 			elseif p == "placing"
 			then "own"
 			elseif p == nil or p == "idle" or myTurn() then "enemy"
@@ -367,6 +388,8 @@ local function start(tableId: string, side: number)
 			hints = hintLines(),
 			aimed = aimed,
 			fired = aim.fired,
+			viewingOwn = viewingOwn,
+			viewSeconds = os.clock() - viewStart,
 		})
 		local mine, foe = nil, nil
 		if p == "battle" or p == "finished" then
@@ -393,6 +416,8 @@ local function start(tableId: string, side: number)
 			fireTitle = view.fireTitle,
 			fireNote = view.fireNote,
 			canFire = view.canFire,
+			canViewOwn = view.canViewOwn,
+			viewingOwn = view.viewingOwn,
 			-- Na telefonu na šířku při míření není na výpis místo.
 			showShots = not (phone and aim.row ~= nil and landscape()),
 			mine = mine,
@@ -421,7 +446,9 @@ local function start(tableId: string, side: number)
 
 		local e = effect
 		local h = hold
-		local ownView = if e
+		local ownView = if viewingOwn
+			then true
+			elseif e
 			then e.by == "foe"
 			elseif h and os.clock() < h.untilTime then h.own
 			-- Po prohře zůstane vlastní moře s poslední potopenou lodí, po výhře moře soupeře.
@@ -584,7 +611,7 @@ local function start(tableId: string, side: number)
 
 	local function aimAt(row: number, col: number)
 		local p = phase()
-		if p == "placing" or p == "finished" then
+		if p == "placing" or p == "finished" or viewingOwn then
 			return
 		end
 		if BoardModel.tap(aim, row, col) then
@@ -604,7 +631,7 @@ local function start(tableId: string, side: number)
 
 	-- Lehký stůl je bez klávesnice: číslice a mazání se ignorují.
 	local function digit(d: string)
-		if not canAct() or aim.tapToFire then
+		if not canAct() or aim.tapToFire or viewingOwn then
 			return
 		end
 		-- Nejvýš tři číslice a bez nul na začátku.
@@ -614,14 +641,14 @@ local function start(tableId: string, side: number)
 	end
 
 	local function delete()
-		if canAct() and not aim.tapToFire and typed ~= "" then
+		if canAct() and not aim.tapToFire and typed ~= "" and not viewingOwn then
 			typed = string.sub(typed, 1, -2)
 			render()
 		end
 	end
 
 	local function fire()
-		if not canAct() then
+		if not canAct() or viewingOwn then
 			return
 		end
 		-- Lehký stůl: vystřelí číslo zamířeného políčka, jen když ještě nebylo použité.
@@ -654,7 +681,10 @@ local function start(tableId: string, side: number)
 	flat = BoardFlat.new({
 		onTap = function(row: number, col: number)
 			if flat.mode == "own" then
-				placeAt(row, col)
+				-- Vlastní moře: jen rozmísťování. Při prohlížení v souboji klepnutí nic nedělá.
+				if phase() == "placing" then
+					placeAt(row, col)
+				end
 			else
 				aimAt(row, col)
 			end
@@ -717,6 +747,25 @@ local function start(tableId: string, side: number)
 				send("again")
 			end
 		end,
+		onOwnSea = function()
+			local now = stillViewing()
+			if now or canViewOwn() then
+				viewingOwn = not now
+				viewStart = os.clock()
+				viewToken += 1
+				sounds:play("tap")
+				render()
+				if viewingOwn then
+					-- Po OWN_SEA_SECONDS se hra sama vrátí na střelbu.
+					local token = viewToken
+					task.delay(Config.OWN_SEA_SECONDS + 0.05, function()
+						if alive and token == viewToken then
+							render()
+						end
+					end)
+				end
+			end
+		end,
 	})
 	flat:setPhone(phone)
 	panel:setPhone(phone)
@@ -752,7 +801,9 @@ local function start(tableId: string, side: number)
 				return
 			end
 			if desk == "own" then
-				placeAt(row, col)
+				if phase() == "placing" then
+					placeAt(row, col)
+				end
 			elseif desk == "enemy" then
 				aimAt(row, col)
 			end

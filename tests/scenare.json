@@ -271,5 +271,21 @@
       {"nazev": "Konec partie, jeden zůstal", "sedi": [true, false], "faze": "finished", "pocitac": true, "polozeno": [[], []], "boti": [false, true], "jmena": ["", "Plavčík Tuleň"], "text": "Čeká hráč. Přisedni si!", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
       {"nazev": "Konec partie, oba odešli", "sedi": [false, false], "faze": "finished", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Volno", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]}
     ]
+  },
+  "mojeMore": {
+    "popis": "Prohlížení vlastního moře na vlastním tahu (MatchMessages). naTahu: hráč je na tahu, nahrazen: za hráče hraje počítač, varovani: upozornění na limit tahu, leti: kdo má ve vzduchu střelu, lehky: lehký stůl, prohlizi: hráč klepl na Moje moře, sekund: jak dlouho prohlíží (bez údaje 0). Výsledek: tlacitka, info (null = beze změny), prohlizi = zda prohlížení platí.",
+    "stavy": [
+      {"nazev": "Na tahu", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": false, "tlacitka": ["Moje moře", "Vystřelit"], "info": null, "vysledek": false},
+      {"nazev": "Na tahu u lehkého stolu", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": true, "prohlizi": false, "tlacitka": ["Moje moře", "Vyber políčko. (neaktivní)"], "info": null, "vysledek": false},
+      {"nazev": "Prohlížení", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Zpět na střelbu"], "info": "Tvoje lodě. Střílet můžeš po návratu.", "vysledek": true},
+      {"nazev": "Prohlížení u lehkého stolu", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": true, "prohlizi": true, "tlacitka": ["Zpět na střelbu"], "info": "Tvoje lodě. Střílet můžeš po návratu.", "vysledek": true},
+      {"nazev": "Prohlížení 9,9 s", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "sekund": 9.9, "tlacitka": ["Zpět na střelbu"], "info": "Tvoje lodě. Střílet můžeš po návratu.", "vysledek": true},
+      {"nazev": "Prohlížení 10 s", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "sekund": 10, "tlacitka": ["Moje moře", "Vystřelit"], "info": null, "vysledek": false},
+      {"nazev": "Upozornění na tah při prohlížení", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": true, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Zpět na střelbu"], "info": "Jsi na tahu. Vyber políčko a vystřel.\nTvoje lodě. Střílet můžeš po návratu.", "vysledek": true},
+      {"nazev": "Tah soupeře", "faze": "battle", "naTahu": false, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Vystřelit (neaktivní)"], "info": null, "vysledek": false},
+      {"nazev": "Letí vlastní střela", "faze": "battle", "naTahu": true, "nahrazen": false, "varovani": false, "leti": "you", "lehky": false, "prohlizi": true, "tlacitka": ["Vystřelit (neaktivní)"], "info": null, "vysledek": false},
+      {"nazev": "Za hráče hraje počítač", "faze": "battle", "naTahu": true, "nahrazen": true, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Vystřelit (neaktivní)"], "info": null, "vysledek": false},
+      {"nazev": "Konec partie", "faze": "finished", "naTahu": false, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Hrát znovu"], "info": null, "vysledek": false}
+    ]
   }
 }
