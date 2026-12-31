@@ -7,6 +7,8 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local FindBadges = require(Shared:WaitForChild("FindBadges"))
+local BadgeView = require(script.Parent.BadgeView)
 
 local WIN_COLOR = Color3.fromHex("ffd23f")
 local CALM_COLOR = Color3.fromHex("bfe6ff")
@@ -25,6 +27,10 @@ local MAX_HEIGHT_REWARDS = 175 -- body, s řádkem odměn
 local HEIGHT_SHARE = 0.2 -- nejvýš tolik výšky obrazovky
 local HEIGHT_SHARE_REWARDS = 0.32
 local MARGIN = 8 -- body od horního okraje volné plochy
+local BADGE_SIZE = 36 -- odznaky nových objevů pod kartou
+local BADGE_SIZE_SMALL = 28 -- na nízké obrazovce (telefon)
+local SMALL_SCREEN = 500 -- body výšky, od kdy je obrazovka nízká
+local BADGE_GAP = 6
 
 type Fields = {
 	gui: ScreenGui,
@@ -33,6 +39,8 @@ type Fields = {
 	detail: TextLabel,
 	rewards: TextLabel,
 	hasRewards: boolean,
+	badges: Frame, -- řada odznaků nových objevů pod kartou
+	badgeCount: number,
 	scale: UIScale,
 	confetti: Frame,
 	visible: boolean,
@@ -111,6 +119,20 @@ function EndBanner.new(): EndBanner
 	rewardsLimit.MaxTextSize = 20
 	rewardsLimit.Parent = rewards
 
+	-- Odznaky nových objevů: řada pod kartou, uprostřed.
+	local badges = Instance.new("Frame")
+	badges.Name = "Odznaky"
+	badges.BackgroundTransparency = 1
+	badges.AnchorPoint = Vector2.new(0.5, 0)
+	badges.Visible = false
+	badges.Parent = gui
+	local badgeList = Instance.new("UIListLayout")
+	badgeList.FillDirection = Enum.FillDirection.Horizontal
+	badgeList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	badgeList.Padding = UDim.new(0, BADGE_GAP)
+	badgeList.SortOrder = Enum.SortOrder.LayoutOrder
+	badgeList.Parent = badges
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local self: Fields = {
 		gui = gui,
@@ -119,6 +141,8 @@ function EndBanner.new(): EndBanner
 		detail = detail,
 		rewards = rewards,
 		hasRewards = false,
+		badges = badges,
+		badgeCount = 0,
 		scale = scale,
 		confetti = confetti,
 		visible = false,
@@ -133,7 +157,12 @@ function EndBanner.share(self: EndBanner): number
 		return 0
 	end
 	local viewport = workspace.CurrentCamera.ViewportSize
-	return (self:_height(viewport) + 2 * MARGIN) / viewport.Y
+	local badges = if self.badgeCount > 0 then self:_badgeSize(viewport) + BADGE_GAP else 0
+	return (self:_height(viewport) + badges + 2 * MARGIN) / viewport.Y
+end
+
+function EndBanner._badgeSize(_self: EndBanner, viewport: Vector2): number
+	return if viewport.Y < SMALL_SCREEN then BADGE_SIZE_SMALL else BADGE_SIZE
 end
 
 function EndBanner._height(self: EndBanner, viewport: Vector2): number
@@ -151,6 +180,14 @@ function EndBanner.place(self: EndBanner, free: { x0: number, y0: number, x1: nu
 	local h = self:_height(viewport)
 	self.card.Size = UDim2.fromOffset(w, h)
 	self.card.Position = UDim2.new((free.x0 + free.x1) / 2, 0, free.y0, MARGIN)
+	local size = self:_badgeSize(viewport)
+	self.badges.Size = UDim2.fromOffset(w, size)
+	self.badges.Position = UDim2.new((free.x0 + free.x1) / 2, 0, free.y0, MARGIN + h + BADGE_GAP)
+	for _, child in self.badges:GetChildren() do
+		if child:IsA("Frame") then
+			child.Size = UDim2.fromOffset(size, size)
+		end
+	end
 end
 
 local function dropConfetti(self: EndBanner, generation: number)
@@ -182,10 +219,35 @@ local function dropConfetti(self: EndBanner, generation: number)
 	end
 end
 
--- Ukáže výsledek. rewards: řádek s odměnami, "" = bez něj.
+-- Ukáže výsledek. rewards: řádek s odměnami, "" = bez něj. finds: nové objevy (FindBadges.list).
 -- animate: vyskočení a při výhře konfety (ne při „méně efektů“).
-function EndBanner.show(self: EndBanner, won: boolean, title: string, detail: string, rewards: string, animate: boolean)
+function EndBanner.show(
+	self: EndBanner,
+	won: boolean,
+	title: string,
+	detail: string,
+	rewards: string,
+	animate: boolean,
+	finds: { string }?
+)
 	self.generation += 1
+	for _, child in self.badges:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local list = finds or {}
+	self.badgeCount = #list
+	self.badges.Visible = #list > 0
+	for i, id in list do
+		local box = Instance.new("Frame")
+		box.Name = id
+		box.LayoutOrder = i
+		box.BackgroundTransparency = 1
+		box.Size = UDim2.fromOffset(BADGE_SIZE, BADGE_SIZE)
+		box.Parent = self.badges
+		BadgeView.draw(box, FindBadges.badge(id, true))
+	end
 	self.visible = true
 	self.gui.Enabled = true
 	self.hasRewards = rewards ~= ""

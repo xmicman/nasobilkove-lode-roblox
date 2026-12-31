@@ -22,7 +22,8 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13 | `lobby` | víc stolů v zátoce, stany, molo | hotovo |
 | 13a | `pocitac-u-stolu` | postava počítače na jeho sedadle, jméno s (AI) | hotovo |
 | 13b | `pohled-na-vlastni-more` | na vlastním tahu tlačítkem Moje moře prohlédnout své lodě | hotovo |
-| 13c | `odznaky` | odznak za každý objev, jen ve hře (v albu) | |
+| 13c | `odznaky` | odznak za každý objev, jen ve hře (v albu) | hotovo |
+| 13d | `kratsi-zprava-o-vystrelu` | zpráva po výstřelu bez rozkladu se dvěma rovnítky | návrh |
 | 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.
@@ -38,4 +39,4 @@ Poznámky pro `publikovani`:
 - „Ages 16+“ nevyplývá z dotazníku. Hráče pod 16 let Roblox pustí až po splnění podmínek: ověření totožnosti, dvoufázové ověření, poplatek nebo předplatné a 100 aktivních hráčů 16+ za 60 dní.
 - Globální žebříček v seznamu hráčů: zaregistrovat `Wins_v1` nebo `Coins_v1` v Creator Hubu (Active leaderboard).
 
-Další na řadě je `odznaky`. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.
+Další na řadě je `kratsi-zprava-o-vystrelu`. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.

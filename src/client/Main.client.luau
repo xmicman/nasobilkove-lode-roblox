@@ -430,8 +430,8 @@ local function start(tableId: string, side: number)
 		-- Velký nápis s výsledkem, až je konec partie vidět (po dopadu posledního výstřelu).
 		if p == "finished" and effect == nil then
 			if not banner.visible then
-				local title, detail, rewards = MatchMessages.banner(payload)
-				banner:show(payload.won == true, title, detail, rewards, sawBattle and not fewerEffects)
+				local title, detail, rewards, finds = MatchMessages.banner(payload)
+				banner:show(payload.won == true, title, detail, rewards, sawBattle and not fewerEffects, finds)
 			end
 		else
 			banner:hide()

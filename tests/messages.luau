@@ -107,7 +107,10 @@ return function(expect: (string, any, any) -> ())
 		rewards = { coins = 60, cards = {}, finds = {} },
 		waitingAgain = true,
 	}
-	expect("nápis na konci", { MatchMessages.banner(finished) }, { "Tentokrát vyhrál soupeř.", "Výstřelů: ty 9, soupeř 10.", "+60 mincí" })
+	expect("nápis na konci", { MatchMessages.banner(finished) }, { "Tentokrát vyhrál soupeř.", "Výstřelů: ty 9, soupeř 10.", "+60 mincí", {} })
+	local withFinds = table.clone(finished)
+	withFinds.rewards = { coins = 60, cards = {}, finds = { "soused", "zrcadlo" } }
+	expect("nápis na konci: odznaky v pořadí alba", select(4, MatchMessages.banner(withFinds)), { "zrcadlo", "soused" })
 	expect("čekání na odvetu", { MatchMessages.panel(finished, ctx()).info, buttons(finished) }, {
 		Texts.WAIT_AGAIN,
 		{ "Hrát znovu (neaktivní)" },

@@ -287,5 +287,15 @@
       {"nazev": "Za hráče hraje počítač", "faze": "battle", "naTahu": true, "nahrazen": true, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Vystřelit (neaktivní)"], "info": null, "vysledek": false},
       {"nazev": "Konec partie", "faze": "finished", "naTahu": false, "nahrazen": false, "varovani": false, "leti": null, "lehky": false, "prohlizi": true, "tlacitka": ["Hrát znovu"], "info": null, "vysledek": false}
     ]
+  },
+  "odznaky": {
+    "popis": "Odznaky nových objevů na konci partie (FindBadges.list): objevy v partii -> odznaky v pořadí alba.",
+    "konec": [
+      {"nazev": "Bez objevu", "objevy": [], "odznaky": []},
+      {"nazev": "Čtverec", "objevy": ["ctverec"], "odznaky": ["ctverec"]},
+      {"nazev": "Pořadí jako v albu", "objevy": ["soused", "zrcadlo"], "odznaky": ["zrcadlo", "soused"]},
+      {"nazev": "Opakování a neznámé id", "objevy": ["trojice", "trojice", "neznamy"], "odznaky": ["trojice"]},
+      {"nazev": "Všech šest", "objevy": ["dvojity_zasah", "soused", "prouzek", "trojice", "ctverec", "zrcadlo"], "odznaky": ["zrcadlo", "ctverec", "trojice", "prouzek", "soused", "dvojity_zasah"]}
+    ]
   }
 }

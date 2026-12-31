@@ -11,6 +11,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
 local Config = require(Shared:WaitForChild("Config"))
 local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
+local FindBadges = require(Shared:WaitForChild("FindBadges"))
+local BadgeView = require(script.Parent.BadgeView)
 local ColorShop = require(script.Parent.ColorShop)
 local Texts = require(script.Parent.Texts)
 
@@ -34,7 +36,8 @@ local RARITY_COLORS: { [string]: Color3 } = {
 	legendarni = Color3.fromHex("ffd23f"),
 }
 local RARITY_ORDER = { "bezna", "neobvykla", "epicka", "legendarni" }
-local FIND_ORDER = { "zrcadlo", "ctverec", "trojice", "prouzek", "soused", "dvojity_zasah" }
+local FIND_ORDER = FindBadges.ORDER
+local BADGE_MIN = 28 -- odznak v albu aspoň tak velký, i na telefonu
 
 local BUTTON_W, BUTTON_H = 120, 48
 local CLOSE_SIZE = 48
@@ -44,7 +47,7 @@ local TAB_W = 150
 -- Náhled barvy: 3 × 3 políčka (voda, voda se dvěma kruhy, zásah, potopená loď).
 local PREVIEW = { "water", "miss", "water", "hit", "hit", "water", "water", "sunk", "miss" }
 
-type FindRow = { frame: Frame, name: TextLabel, text: TextLabel }
+type FindRow = { frame: Frame, name: TextLabel, text: TextLabel, badge: Frame }
 type ColorCard = {
 	id: string,
 	frame: Frame,
@@ -262,13 +265,21 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		row.Size = UDim2.new(1, 0, 0.1, 0)
 		row.Parent = side
 		corner(row, 8)
+		-- Odznak vlevo, velikost a odsazení textu nastaví _layout podle výšky řádku.
+		local badge = Instance.new("Frame")
+		badge.Name = "OdznakBox"
+		badge.BackgroundTransparency = 1
+		badge.AnchorPoint = Vector2.new(0, 0.5)
+		badge.Position = UDim2.new(0, 6, 0.5, 0)
+		badge.Parent = row
+		BadgeView.draw(badge, FindBadges.LOCKED)
 		local name = label(row, "Nazev", FONT_BIG, WHITE, 18)
 		name.Position = UDim2.fromScale(0.03, 0.05)
 		name.Size = UDim2.fromScale(0.94, 0.45)
 		local text = label(row, "Popis", FONT_TEXT, LOCKED_TEXT, 14)
 		text.Position = UDim2.fromScale(0.03, 0.5)
 		text.Size = UDim2.fromScale(0.94, 0.45)
-		findRows[find] = { frame = row, name = name, text = text }
+		findRows[find] = { frame = row, name = name, text = text, badge = badge }
 	end
 	local daily = label(side, "DenniUkol", FONT_TEXT, WHITE, 18)
 	daily.LayoutOrder = 10
@@ -511,6 +522,16 @@ function AlbumView._layout(self: AlbumView, close: TextButton)
 	self.legend.Size = UDim2.fromOffset(cardsW, legendH)
 	self.side.Position = UDim2.fromOffset(sideX, sideY)
 	self.side.Size = UDim2.fromOffset(sideW, sideH)
+	-- Odznak objevu: čtverec podle výšky řádku (0,1 výšky sloupce), aspoň BADGE_MIN.
+	local badgeSize = math.max(BADGE_MIN, math.floor(sideH * 0.1 * 0.82))
+	for _, row in self.findRows do
+		row.badge.Size = UDim2.fromOffset(badgeSize, badgeSize)
+		local left = badgeSize + 14
+		row.name.Position = UDim2.new(0, left, 0.05, 0)
+		row.name.Size = UDim2.new(1, -left - 6, 0.45, 0)
+		row.text.Position = UDim2.new(0, left, 0.5, 0)
+		row.text.Size = UDim2.new(1, -left - 6, 0.45, 0)
+	end
 
 	-- Barvy: na šířku 4 vedle sebe, na výšku 2 × 2.
 	local boxW, boxH = w - pad * 2, h - top - pad
@@ -635,6 +656,7 @@ function AlbumView._render(self: AlbumView)
 		found[f] = true
 	end
 	for find, row in self.findRows do
+		BadgeView.set(row.badge, FindBadges.badge(find, found[find] == true))
 		if found[find] then
 			row.name.Text = Texts.FIND_NAMES[find]
 			row.text.Text = Texts.FIND_DESCRIPTIONS[find]

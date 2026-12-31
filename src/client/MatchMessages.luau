@@ -3,15 +3,17 @@
 -- velkého nápisu na konci. Bez Roblox API, testuje se v Lune a používá ho i simulace partie
 -- (tests/sim). Main.client sem předá stav ze serveru (payload) a pár věcí z klienta (Ctx).
 -- Ve hře přes ReplicatedStorage, v Lune (testy, simulace) přes cesty v projektu.
-local Config, MathUtils, Placement, Texts
+local Config, FindBadges, MathUtils, Placement, Texts
 if script then
 	local Shared = (game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared")
 	Config = require(Shared:WaitForChild("Config")) :: any
+	FindBadges = require(Shared:WaitForChild("FindBadges")) :: any
 	MathUtils = require(Shared:WaitForChild("MathUtils")) :: any
 	Placement = require(Shared:WaitForChild("Placement")) :: any
 	Texts = require((script :: any).Parent.Texts) :: any
 else
 	Config = require("../shared/Config") :: any
+	FindBadges = require("../shared/FindBadges") :: any
 	MathUtils = require("../shared/MathUtils") :: any
 	Placement = require("../shared/Placement") :: any
 	Texts = require("./Texts") :: any
@@ -264,12 +266,17 @@ function MatchMessages.buttons(payload: any, ctx: Ctx, view: Panel, vertical: bo
 end
 
 -- Texty velkého nápisu na konci partie: nadpis, počet výstřelů, odměny.
-function MatchMessages.banner(payload: any): (string, string, string)
+-- Čtvrtá hodnota: odznaky objevů získaných v partii v pořadí alba.
+function MatchMessages.banner(payload: any): (string, string, string, { string })
 	local foe = MatchMessages.foeKind(payload)
 	local won = payload.won == true
 	local shots = if type(payload.shots) == "table" then #payload.shots else 0
 	local foeShots = if type(payload.foeShots) == "table" then #payload.foeShots else 0
-	return if won then Texts.WON else Texts.lost(foe), Texts.shotCount(shots, foeShots, foe), Texts.rewards(payload.rewards)
+	local finds = if type(payload.rewards) == "table" then payload.rewards.finds else nil
+	return if won then Texts.WON else Texts.lost(foe),
+		Texts.shotCount(shots, foeShots, foe),
+		Texts.rewards(payload.rewards),
+		FindBadges.list(finds)
 end
 
 return MatchMessages
