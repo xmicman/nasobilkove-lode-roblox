@@ -78,6 +78,7 @@ function MatchService.start()
 		send = function(player: Player, payload: { [string]: any }?)
 			stateEvent:FireClient(player, payload)
 		end,
+		onStatus = TableService.setStatus,
 		profile = {
 			shot = ProfileService.shot,
 			win = ProfileService.win,

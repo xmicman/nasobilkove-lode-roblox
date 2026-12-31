@@ -254,17 +254,6 @@ Když si ke stolu, kde sedí hráč a nehraje, sedne druhý hráč, SHALL partie
 - **WHEN** hráč na `Seat1` vystřelí 24
 - **THEN** oběma letí stejná střela a na tahu je hráč na `Seat2`
 
-### Requirement: Přisednutí k rozehrané partii
-Hráč, který si sedne ke stolu, kde druhý hraje s počítačem, SHALL čekat a vidět „Tady se zrovna hraje. Počkej na konec partie.“ Partie s počítačem se MUST NOT přerušit. Po jejím konci SHALL oba vidět tlačítko Hrát spolu. Partie dvou hráčů začne, až klepnou oba.
-
-#### Scenario: Přisednutí během souboje s počítačem
-- **WHEN** hráč na `Seat1` hraje s počítačem a na `Seat2` si sedne druhý hráč
-- **THEN** druhý hráč vidí „Tady se zrovna hraje. Počkej na konec partie.“ a partie s počítačem běží dál
-
-#### Scenario: Po konci partie s počítačem
-- **WHEN** partie s počítačem skončí a na `Seat2` pořád sedí druhý hráč
-- **THEN** oba vidí tlačítko Hrát spolu a po klepnutí obou začne rozmístění pro oba
-
 ### Requirement: Odchod soupeře během souboje
 Když během souboje dvou hráčů jeden odejde, SHALL za něj dohrát počítač se stejnými pravidly a prodlevou jako počítačový soupeř. Zbylý hráč MUST vidět „Soupeř odešel. Dohraje za něj počítač.“ a do konce souboje „Za soupeře teď hraje počítač.“ Partie MUST pokračovat ze stejného stavu a výhra se počítá stejně.
 

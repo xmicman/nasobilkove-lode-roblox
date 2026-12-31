@@ -6,15 +6,19 @@ Hrací stůl ve světě Robloxu: jak si k němu hráč sedne, co na něm vidí a
 ## Requirements
 
 ### Requirement: Stůl je vždy k dispozici
-Server SHALL při startu zajistit, že ve `Workspace` je stůl `GameTable` se sedadly `Seat1` a `Seat2`. Ručně postavený stůl MUST NOT změnit ani smazat.
+Server SHALL při startu zajistit stoly ve `Workspace`. Když tam žádný stůl není, MUST postavit 6 stolů podle rozložení zátoky, každý se sedadly `Seat1` a `Seat2` a s obtížností v atributu `Level`. Ručně postavený stůl `GameTable` MUST NOT změnit ani smazat a další stoly k němu nestaví.
 
 #### Scenario: Prázdná šablona
 - **WHEN** se hra spustí v prázdném Baseplate
-- **THEN** objeví se stůl se dvěma židlemi a dvěma mřížkami 10 × 10
+- **THEN** objeví se 6 stolů, každý se dvěma židlemi a dvěma mřížkami 10 × 10
 
 #### Scenario: Ručně postavený stůl
 - **WHEN** ve `Workspace` už je `GameTable` s oběma sedadly
-- **THEN** server druhý stůl nevytvoří a stávající nechá beze změny
+- **THEN** server žádný další stůl nevytvoří a stávající nechá beze změny
+
+#### Scenario: Dva stoly zároveň
+- **WHEN** u jednoho lehkého stolu hrají dva hráči a u druhého lehkého stolu hraje třetí hráč s počítačem
+- **THEN** obě partie běží samostatně a každý hráč vidí jen svou
 
 ### Requirement: Usednutí a odchod
 Hráč SHALL po usednutí vidět stůl shora a šikmo ze své strany, moře soupeře dál od sebe. Dokud sedí, MUST NOT ho skok zvednout, ať už z mezerníku, nebo z tlačítka skoku na telefonu. Od stolu SHALL odejít tlačítkem Odejít. Během rozmísťování a souboje se Odejít MUST nejdřív zeptat „Opravdu odejít? Partie skončí.“, jindy odejde hned. Po odchodu od stolu se MUST vrátit běžná kamera, pohyb i skok.

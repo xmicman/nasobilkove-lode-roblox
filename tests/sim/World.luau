@@ -1,10 +1,11 @@
 --!strict
--- Svět simulace: jeden stůl, sedadla, hráči a skutečné TableMatch a ProfileCore s náhražkami
+-- Svět simulace: stoly (výchozí T1), sedadla, hráči a skutečné TableMatch a ProfileCore s náhražkami
 -- Robloxu (virtuální hodiny, úložiště v paměti, deterministická náhoda).
 local Clock = require("./Clock")
 local Store = require("./Store")
 local Client = require("./Client")
 local TableMatch = require("../../src/shared/TableMatch")
+local TableSign = require("../../src/shared/TableSign")
 local ProfileCore = require("../../src/shared/ProfileCore")
 
 local World = {}
@@ -17,7 +18,10 @@ type Fields = {
 	store: Store.Store,
 	tableId: string,
 	level: number,
-	seats: { [number]: any },
+	seats: { [number]: any }, -- sedadla stolu T1
+	tables: { [string]: { [number]: any } }, -- sedadla podle stolu
+	statuses: { [string]: any }, -- poslední stav cedulky a mol podle stolu (env.onStatus)
+	statusCount: number, -- kolikrát přišel onStatus (podpis brání opakování stejného stavu)
 	match: TableMatch.Core,
 	profile: ProfileCore.Core,
 	warnings: { string },
@@ -46,11 +50,15 @@ function World.new(options: Options?): World
 		tableId = "T1",
 		level = opts.level or 1,
 		seats = {},
+		tables = {},
+		statuses = {},
+		statusCount = 0,
 		warnings = {},
 		board = {},
 		seed = opts.seed or 7,
 		nextId = 0,
 	} :: any, World) :: World
+	self.tables[self.tableId] = self.seats
 
 	self.profile = ProfileCore.new({
 		store = if opts.noStore then nil else {
@@ -102,15 +110,18 @@ function World.new(options: Options?): World
 			return lcg(self.seed)
 		end,
 		seatOf = function(player: any): (string?, number)
-			for side = 1, 2 do
-				if self.seats[side] == player then
-					return self.tableId, side
+			for tableId, seats in self.tables do
+				for side = 1, 2 do
+					if seats[side] == player then
+						return tableId, side
+					end
 				end
 			end
 			return nil, 0
 		end,
 		occupant = function(tableId: string, side: number): any
-			return if tableId == self.tableId then self.seats[side] else nil
+			local seats = self.tables[tableId]
+			return if seats then seats[side] else nil
 		end,
 		level = function(_tableId: string): number
 			return self.level
@@ -123,6 +134,10 @@ function World.new(options: Options?): World
 		end,
 		send = function(player: any, payload: any)
 			player.client:onState(payload)
+		end,
+		onStatus = function(tableId: string, status: any)
+			self.statuses[tableId] = status
+			self.statusCount += 1
 		end,
 		profile = {
 			shot = self.profile.shot,
@@ -143,18 +158,38 @@ function World.join(self: World, name: string, id: number?): Client.Client
 	return client
 end
 
-function World.sit(self: World, client: Client.Client, side: number)
-	assert(self.seats[side] == nil, `sedadlo {side} je obsazené`)
-	self.seats[side] = client.player
-	self.match.seatChanged(self.tableId, side, client.player)
+-- Postavy počítače u stolu: jméno pro Seat1 a Seat2, "" kde nesedí (jako TableService podle onStatus).
+function World.computer(self: World, tableId: string?): { string }
+	local status = self.statuses[tableId or self.tableId]
+	return if status then TableSign.computerSeats(status) else { "", "" }
+end
+
+-- Hráč si sedne. tableId: jiný stůl než výchozí T1 (stejná obtížnost).
+-- Na sedadlo s postavou počítače si jako v Robloxu nesedne, pak vrátí false.
+function World.sit(self: World, client: Client.Client, side: number, tableId: string?): boolean
+	local id = tableId or self.tableId
+	local seats = self.tables[id]
+	if not seats then
+		seats = {}
+		self.tables[id] = seats
+	end
+	assert(seats[side] == nil, `sedadlo {side} u stolu {id} je obsazené`)
+	if self:computer(id)[side] ~= "" then
+		return false
+	end
+	seats[side] = client.player
+	self.match.seatChanged(id, side, client.player)
+	return true
 end
 
 function World.stand(self: World, player: any)
-	for side = 1, 2 do
-		if self.seats[side] == player then
-			self.seats[side] = nil
-			self.match.seatChanged(self.tableId, side, nil)
-			player.client:onState(nil)
+	for tableId, seats in self.tables do
+		for side = 1, 2 do
+			if seats[side] == player then
+				seats[side] = nil
+				self.match.seatChanged(tableId, side, nil)
+				player.client:onState(nil)
+			end
 		end
 	end
 end
@@ -169,8 +204,8 @@ function World.quit(self: World, client: Client.Client)
 end
 
 -- Stav partie na serveru (jen pro kontrolu v testech).
-function World.state(self: World): any
-	local m = self.match.match(self.tableId)
+function World.state(self: World, tableId: string?): any
+	local m = self.match.match(tableId or self.tableId)
 	return if m then m.state else nil
 end
 

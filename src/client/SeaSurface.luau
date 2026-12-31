@@ -132,7 +132,16 @@ end
 
 -- folder: kam patří díl, pivot: střed stolu na podlaze, board: deska 1 nebo 2,
 -- turn: stejné otočení jako čísla v Board3D, aby hráč četl hladinu správně.
-function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CFrame, theme: SeaTheme.Theme): SeaSurface
+-- idle: jen ozdoba na prázdném stole (voda, linky, kruhy radaru a čísla na okrajích) bez políček,
+-- aby se do zátoky vešlo moře na všech stolech i na telefonu. setCell pak nic nedělá.
+function SeaSurface.new(
+	folder: Instance,
+	pivot: CFrame,
+	board: number,
+	turn: CFrame,
+	theme: SeaTheme.Theme,
+	idle: boolean?
+): SeaSurface
 	-- Střed desky leží na indexu 5: čísla mají index 0, moře 1 až 10 (u strany 2 obráceně).
 	local middle = Vector3.new(Config.BOARD_LEFT + 5 * STEP, Config.PLATE_TOP, Config.BOARD_TOP[board] + 5 * STEP)
 	local center = pivot * CFrame.new(middle) * turn
@@ -241,7 +250,7 @@ function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CF
 	end
 
 	local cells: { { CellUi } } = {}
-	for row = 1, SIZE do
+	for row = 1, if idle then 0 else SIZE do
 		local line: { CellUi } = {}
 		for col = 1, SIZE do
 			local slot = frame(gui, `Pole_{row}_{col}`, 6)
@@ -344,7 +353,7 @@ function SeaSurface.new(folder: Instance, pivot: CFrame, board: number, turn: CF
 	}
 	local sea = setmetatable(self, SeaSurface)
 	sea:_paintStatic()
-	for row = 1, SIZE do
+	for row = 1, if idle then 0 else SIZE do
 		for col = 1, SIZE do
 			sea:setCell(row, col, { state = "water" })
 		end
@@ -434,7 +443,11 @@ function SeaSurface.setCell(self: SeaSurface, row: number, col: number, look: Lo
 		return
 	end
 	self.signatures[k] = signature
-	local ui = self.cells[row][col]
+	local line = self.cells[row]
+	if not line then
+		return
+	end
+	local ui = line[col]
 	local t = self.theme
 	local state = look.state
 

@@ -6,6 +6,7 @@
 -- Partie má dvě strany, každou hraje člověk, nebo počítač. Když člověk během souboje dvou hráčů
 -- odejde nebo mu třikrát propadne tah, jeho stranu převezme počítač. Co se stane při odchodu,
 -- limit na tah a kdy začne partie dvou hráčů, říká TableRules.
+local ComputerCaptain = require("./ComputerCaptain")
 local Config = require("./Config")
 local GameLogic = require("./GameLogic")
 local MathUtils = require("./MathUtils")
@@ -13,6 +14,7 @@ local MatchView = require("./MatchView")
 local Placement = require("./Placement")
 local Progress = require("./Progress")
 local TableRules = require("./TableRules")
+local TableSign = require("./TableSign")
 
 local TableMatch = {}
 
@@ -27,6 +29,7 @@ export type Env = {
 	leave: (player: any) -> (), -- zvednout hráče od stolu
 	connected: (player: any) -> boolean,
 	send: (player: any, payload: { [string]: any }?) -> (),
+	onStatus: ((tableId: string, status: TableSign.Status) -> ())?, -- cedulka a mola u stolu
 	profile: {
 		shot: (player: any, n: number, hit: { string }, hitsBefore: { string }, tableLevel: number) -> Progress.Gain,
 		win: (player: any, tableLevel: number) -> Progress.Gain,
@@ -38,6 +41,7 @@ type Side = {
 	player: any, -- kdo stranu hraje; po odchodu nil
 	bot: boolean, -- za stranu střílí počítač
 	forfeits: number, -- propadlé tahy v této partii
+	name: string?, -- jméno postavy počítače, od chvíle, kdy stranu hraje počítač
 }
 
 type Match = {
@@ -70,6 +74,7 @@ function TableMatch.new(env: Env): Core
 	local wants: { [string]: { [number]: boolean } } = {}
 	local timing: { [any]: Timing } = {}
 	local lastGeneration = 0
+	local published: { [string]: string } = {} -- poslední stav cedulky podle stolu
 
 	local function rngOf(match: Match): GameLogic.Rng
 		return function(a: number, b: number): number
@@ -195,6 +200,49 @@ function TableMatch.new(env: Env): Core
 		match.generation = -1
 	end
 
+	-- Stranu odteď hraje počítač. Jméno postavy dostane jen jednou za partii.
+	local function takeOver(match: Match, side: number)
+		local s = match.sides[side]
+		s.bot = true
+		if not s.name then
+			s.name = ComputerCaptain.pick(match.random)
+		end
+	end
+
+	-- Stav stolu pro cedulku a mola: kdo sedí, fáze partie a délky položených lodí, nic víc.
+	local function publish(tableId: string?)
+		local onStatus = env.onStatus
+		if not tableId or not onStatus then
+			return
+		end
+		local match = matches[tableId]
+		local phase: TableSign.Phase = if match then match.state.phase :: any else "none"
+		local placed: { { number } } = { {}, {} }
+		if match and phase == "placing" then
+			for side = 1, 2 do
+				for _, ship in match.state.players[side].ships do
+					table.insert(placed[side], #ship)
+				end
+			end
+		end
+		local status: TableSign.Status = {
+			seated = { env.occupant(tableId, 1) ~= nil, env.occupant(tableId, 2) ~= nil },
+			phase = phase,
+			vsComputer = match ~= nil and (match.sides[1].bot or match.sides[2].bot),
+			placed = placed,
+			bots = { match ~= nil and match.sides[1].bot, match ~= nil and match.sides[2].bot },
+			names = {
+				if match then match.sides[1].name or "" else "",
+				if match then match.sides[2].name or "" else "",
+			},
+		}
+		local signature = TableSign.signature(status)
+		if published[tableId] ~= signature then
+			published[tableId] = signature
+			onStatus(tableId, status)
+		end
+	end
+
 	-- ---------- Tahy ----------
 
 	local afterTurnChange: (match: Match) -> ()
@@ -256,7 +304,7 @@ function TableMatch.new(env: Env): Core
 				s.forfeits += 1
 				send(match, { kind = "forfeit", by = side })
 				if TableRules.afterForfeit(s.forfeits) == "bot" then
-					s.bot = true
+					takeOver(match, side)
 					local player = s.player
 					if player and env.occupant(match.tableId, side) == player then
 						sendTo(player, viewFor(match, side, { kind = "replaced" }))
@@ -278,6 +326,7 @@ function TableMatch.new(env: Env): Core
 		match.turnId += 1
 		match.turnStarted = env.now()
 		match.warned = false
+		publish(match.tableId)
 		if match.state.phase == "finished" then
 			-- Konec partie: postup lidí se uloží hned.
 			for _, s in match.sides do
@@ -337,6 +386,7 @@ function TableMatch.new(env: Env): Core
 				local computer = match.state.players[side]
 				computer.ships = GameLogic.fillShips({}, rngOf(match))
 				computer.ready = true
+				takeOver(match, side)
 			end
 		end
 		matches[tableId] = match
@@ -529,7 +579,9 @@ function TableMatch.new(env: Env): Core
 			return
 		end
 		t.action = now
+		local tableId = seatOf(player)
 		handler(player, data)
+		publish(tableId)
 	end
 
 	-- ---------- Sedadla ----------
@@ -550,7 +602,7 @@ function TableMatch.new(env: Env): Core
 			cancel(match)
 		elseif outcome == "bot" then
 			local wasBot = s.bot
-			s.bot = true
+			takeOver(match, side)
 			send(match, { kind = "foe_left" })
 			-- Byl na tahu: hned přijde na řadu počítač, limit pro jeho tah už neplatí.
 			if not wasBot and match.state.turn == side then
@@ -586,10 +638,10 @@ function TableMatch.new(env: Env): Core
 			refresh(previous)
 		end
 		-- U stolu bez partie sedí dva: partie dvou hráčů začne sama.
-		if tryTogether(tableId) then
-			return
+		if not tryTogether(tableId) then
+			refreshTable(tableId)
 		end
-		refreshTable(tableId)
+		publish(tableId)
 	end
 
 	local core = {} :: Core
@@ -617,6 +669,7 @@ function TableMatch.new(env: Env): Core
 		end
 		for tableId in seated do
 			refreshTable(tableId)
+			publish(tableId)
 		end
 	end
 	function core.match(tableId: string): Match?

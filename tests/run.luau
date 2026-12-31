@@ -330,6 +330,7 @@ require("./seatheme")(expect)
 require("./leaderboard")(expect)
 require("./colorshop")(expect)
 require("./zdroje")(expect)
+require("./lobby")(expect)
 require("./targets")(expect)
 require("./shottimeline")(expect)
 

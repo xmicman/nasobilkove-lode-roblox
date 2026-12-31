@@ -2,7 +2,8 @@
 -- Prázdné moře na stolech, u kterých hráč nesedí: obě desky ukážou vodní mřížku s čísly
 -- na okrajích v podobě stolu (živé moře nebo radar) a ve zvolené barvě hráče.
 -- Je to jen ozdoba: nic neví o partii, takže na něm nejsou lodě ani značky výstřelů.
--- U stolu, kde hráč sedí, se skryje a moře kreslí Board3D.
+-- U stolu, kde hráč sedí, se skryje a moře kreslí Board3D. Skryje se tam i cedulka stolu,
+-- aby nebyla v záběru (jen u tohoto hráče, ostatní ji vidí dál).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -51,7 +52,18 @@ function IdleSea._theme(self: IdleSea, entry: Entry): SeaTheme.Theme
 end
 
 function IdleSea._show(self: IdleSea, entry: Entry)
-	entry.folder.Parent = if self.seated == entry.model.Name then nil else Workspace
+	local here = self.seated == entry.model.Name
+	entry.folder.Parent = if here then nil else Workspace
+	local sign = entry.model:FindFirstChild("Cedulka")
+	if sign then
+		for _, item in sign:GetDescendants() do
+			if item:IsA("BasePart") then
+				item.LocalTransparencyModifier = if here then 1 else 0
+			elseif item:IsA("SurfaceGui") then
+				item.Enabled = not here
+			end
+		end
+	end
 end
 
 function IdleSea._add(self: IdleSea, model: Model)
@@ -63,7 +75,7 @@ function IdleSea._add(self: IdleSea, model: Model)
 	local entry: Entry = { model = model, folder = folder, seas = {}, level = levelOf(model), connections = {} }
 	local pivot = model:GetPivot()
 	for board = 1, 2 do
-		table.insert(entry.seas, SeaSurface.new(folder, pivot, board, TURN, self:_theme(entry)))
+		table.insert(entry.seas, SeaSurface.new(folder, pivot, board, TURN, self:_theme(entry), true))
 	end
 	table.insert(
 		entry.connections,

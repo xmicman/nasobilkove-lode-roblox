@@ -1,0 +1,410 @@
+--!strict
+-- Zátoka s ostrůvky (LobbyLayout) a cedulka u stolu (TableSign).
+-- Rozložení se kontroluje bez Robloxu: díly jako kvádry natočené kolem svislé osy.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local ComputerCaptain = require("../src/shared/ComputerCaptain")
+local Config = require("../src/shared/Config")
+local LobbyLayout = require("../src/shared/LobbyLayout")
+local TableSign = require("../src/shared/TableSign")
+
+type Expect = (string, any, any) -> ()
+
+-- Kvádr: střed (x, z), natočení yaw, poloviční rozměry (hx, hz) a výška od y0 do y1.
+type Box = { name: string, x: number, z: number, yaw: number, hx: number, hz: number, y0: number, y1: number }
+
+local rotate = LobbyLayout.rotate
+
+local function box(name: string, spot: any, hx: number, hz: number, y0: number, y1: number): Box
+	return { name = name, x = spot.x, z = spot.z, yaw = spot.yaw, hx = hx, hz = hz, y0 = y0, y1 = y1 }
+end
+
+-- Rohy kvádru v půdorysu.
+local function corners(b: Box): { { number } }
+	local out = {}
+	for _, s in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+		local x, z = rotate(b.yaw, s[1] * b.hx, s[2] * b.hz)
+		table.insert(out, { b.x + x, b.z + z })
+	end
+	return out
+end
+
+-- Překryv dvou natočených obdélníků v půdorysu (věta o oddělující ose) a výšek.
+local function overlaps(a: Box, b: Box): boolean
+	if a.y1 <= b.y0 or b.y1 <= a.y0 then
+		return false
+	end
+	local ca, cb = corners(a), corners(b)
+	for _, poly in { ca, cb } do
+		for i = 1, 4 do
+			local p, q = poly[i], poly[i % 4 + 1]
+			local nx, nz = q[2] - p[2], p[1] - q[1]
+			local function range(points: { { number } }): (number, number)
+				local lo, hi = math.huge, -math.huge
+				for _, c in points do
+					local v = c[1] * nx + c[2] * nz
+					lo, hi = math.min(lo, v), math.max(hi, v)
+				end
+				return lo, hi
+			end
+			local a0, a1 = range(ca)
+			local b0, b1 = range(cb)
+			if a1 <= b0 + 1e-6 or b1 <= a0 + 1e-6 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Protne úsečka p→q kvádr? Úsečka se převede do souřadnic kvádru a ořízne po osách.
+local function hits(p: { number }, q: { number }, b: Box): boolean
+	local function toLocal(v: { number }): { number }
+		local x, z = rotate(-b.yaw, v[1] - b.x, v[3] - b.z)
+		return { x, v[2], z }
+	end
+	local a, c = toLocal(p), toLocal(q)
+	local t0, t1 = 0, 1
+	local mins = { -b.hx, b.y0, -b.hz }
+	local maxs = { b.hx, b.y1, b.hz }
+	for axis = 1, 3 do
+		local d = c[axis] - a[axis]
+		if math.abs(d) < 1e-9 then
+			if a[axis] < mins[axis] or a[axis] > maxs[axis] then
+				return false
+			end
+		else
+			local ta, tb = (mins[axis] - a[axis]) / d, (maxs[axis] - a[axis]) / d
+			if ta > tb then
+				ta, tb = tb, ta
+			end
+			t0, t1 = math.max(t0, ta), math.min(t1, tb)
+			if t0 > t1 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function distance(ax: number, az: number, bx: number, bz: number): number
+	return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
+end
+
+-- Bod ostrůvku v jeho místních souřadnicích.
+local function localTo(islet: any, x: number, z: number): (number, number)
+	return rotate(-islet.yaw, x - islet.x, z - islet.z)
+end
+
+return function(expect: Expect)
+	local lobby = Config.LOBBY
+	local layout = LobbyLayout.build()
+
+	-- ---------- Stoly ----------
+	expect("lobby: 6 stolů", #layout.tables, 6)
+	local perLevel = { 0, 0, 0 }
+	local names = {}
+	for _, t in layout.tables do
+		perLevel[t.level] += 1
+		names[t.name] = true
+	end
+	expect("lobby: dva stoly od každé obtížnosti", perLevel, { 2, 2, 2 })
+	expect("lobby: jména stolů", names, {
+		StulLehky1 = true,
+		StulLehky2 = true,
+		StulStredni1 = true,
+		StulStredni2 = true,
+		StulTezky1 = true,
+		StulTezky2 = true,
+	})
+	expect("lobby: 12 mol", #layout.molos, 12)
+	expect("lobby: 6 cedulek", #layout.signs, 6)
+	expect("lobby: 3 stany", #layout.tents, 3)
+	expect("lobby: 3 lávky", #layout.bridges, 3)
+
+	-- Ostrůvek, na kterém stůl stojí, podle obtížnosti.
+	local isletOf = {}
+	for _, islet in layout.islets do
+		isletOf[islet.level] = islet
+	end
+	expect("lobby: Lehký na západě", { math.round(isletOf[1].x) + 0, math.round(isletOf[1].z) + 0 }, { -lobby.distance, 0 })
+	expect("lobby: Střední na severu", { math.round(isletOf[2].x) + 0, math.round(isletOf[2].z) + 0 }, { 0, -lobby.distance })
+	expect("lobby: Těžký na východě", { math.round(isletOf[3].x) + 0, math.round(isletOf[3].z) + 0 }, { lobby.distance, 0 })
+
+	-- ---------- Na palubě ----------
+	local deck = lobby.deckRadius * lobby.scale
+	local half = Config.PLATE_SIZE / 2
+	for _, t in layout.tables do
+		local islet = isletOf[t.level]
+		-- Rohy stolu a obě židle (o půl židle dál než sedadlo).
+		local points = {}
+		for _, s in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+			local x, z = rotate(t.yaw, s[1] * 4, s[2] * 7.2)
+			table.insert(points, { t.x + x, t.z + z })
+		end
+		for _, s in { 1, -1 } do
+			local x, z = rotate(t.yaw, 0, s * (Config.CHAIR_DISTANCE + 1.3))
+			table.insert(points, { t.x + x, t.z + z })
+		end
+		local inside = true
+		for _, p in points do
+			local lx, lz = localTo(islet, p[1], p[2])
+			if distance(lx, lz, 0, 0) > deck then
+				inside = false
+			end
+		end
+		expect(`lobby: {t.name} i židle na palubě`, inside, true)
+	end
+	for _, m in layout.molos do
+		local islet = isletOf[string.find(m.table, "Lehky") and 1 or string.find(m.table, "Stredni") and 2 or 3]
+		local lx, lz = localTo(islet, m.x, m.z)
+		expect(`lobby: molo {m.table}/{m.side} na palubě`, distance(lx, lz, 0, 0) + 2.2 * lobby.moloScale <= deck, true)
+	end
+
+	-- ---------- Nic se nepřekrývá ----------
+	local solids: { Box } = {}
+	for _, t in layout.tables do
+		-- Stůl s židlemi.
+		table.insert(solids, box(t.name, t, 4, Config.CHAIR_DISTANCE + 1.3, 0, 4.3))
+	end
+	for _, m in layout.molos do
+		local h = 2.2 * lobby.moloScale
+		table.insert(solids, box(`molo {m.table}/{m.side}`, m, h, h, 0, 2.5 * lobby.moloScale))
+	end
+	for _, tent in layout.tents do
+		-- Stan: 13,6 × 18,75, střed o 0,075 před pivotem, výška 11,55.
+		local x, z = rotate(tent.yaw, 0, 0.075)
+		table.insert(solids, {
+			name = `stan {tent.level}`,
+			x = tent.x + x,
+			z = tent.z + z,
+			yaw = tent.yaw,
+			hx = 6.8,
+			hz = 9.375,
+			y0 = 0,
+			y1 = 11.55,
+		})
+	end
+	for _, s in layout.signs do
+		table.insert(solids, box(`cedulka {s.table}`, s, lobby.signSize[1] / 2, 0.2, 0, lobby.signY + lobby.signSize[2] / 2))
+	end
+	local clash = {}
+	for i = 1, #solids do
+		for j = i + 1, #solids do
+			if overlaps(solids[i], solids[j]) then
+				table.insert(clash, `{solids[i].name} × {solids[j].name}`)
+			end
+		end
+	end
+	expect("lobby: nic se nepřekrývá", clash, {})
+	-- Lávka a chodník k ní zůstanou volné.
+	local blocked = {}
+	for _, bridge in layout.bridges do
+		local lane = box(`lávka {bridge.level}`, bridge, bridge.width / 2, bridge.length / 2, -1, 10)
+		for _, s in solids do
+			if overlaps(lane, s) then
+				table.insert(blocked, `{lane.name} × {s.name}`)
+			end
+		end
+	end
+	expect("lobby: lávky volné", blocked, {})
+
+	-- ---------- Lávky ----------
+	for _, bridge in layout.bridges do
+		local islet = isletOf[bridge.level]
+		local ax, az = rotate(bridge.yaw, 0, bridge.length / 2)
+		local bx, bz = rotate(bridge.yaw, 0, -bridge.length / 2)
+		local nearCenter = distance(bridge.x + ax, bridge.z + az, 0, 0)
+		local nearIslet = distance(bridge.x + bx, bridge.z + bz, islet.x, islet.z)
+		expect(`lobby: lávka {bridge.level} začíná na prostřední palubě`, nearCenter < lobby.deckRadius, true)
+		expect(`lobby: lávka {bridge.level} končí na palubě ostrůvku`, nearIslet < deck, true)
+	end
+
+	-- Žádná stěna nevede přes lávku a kolem každé lávky jsou stěny z obou stran.
+	local crossing = {}
+	for _, wall in layout.walls do
+		local w = box("stěna", wall, wall.length / 2, 0.3, -1, 15)
+		for _, bridge in layout.bridges do
+			local lane = box("lávka", bridge, bridge.width / 2 - 0.4, bridge.length / 2 + 2, -1, 15)
+			if overlaps(w, lane) then
+				table.insert(crossing, `{math.round(wall.x)},{math.round(wall.z)}`)
+			end
+		end
+	end
+	expect("lobby: stěny nepřekáží na lávkách", crossing, {})
+	for _, bridge in layout.bridges do
+		for _, sideU in { -1, 1 } do
+			-- Bod nad vodou uprostřed lávky, kousek vedle ní: přes stěnu se do něj nesmí dojít z lávky.
+			local ox, oz = rotate(bridge.yaw, sideU * (bridge.width / 2 + 1), 0)
+			local cx, cz = bridge.x, bridge.z
+			local guarded = false
+			for _, wall in layout.walls do
+				local w = box("stěna", wall, wall.length / 2, 0.3, -1, 15)
+				if hits({ cx, 1, cz }, { cx + ox, 1, cz + oz }, w) then
+					guarded = true
+				end
+			end
+			expect(`lobby: lávka {bridge.level} má stěnu na straně {sideU}`, guarded, true)
+		end
+	end
+	-- Ohrada ostrůvků nemá jiné mezery než lávky: z paluby se do vody nedojde.
+	for i, ring in layout.rings do
+		local holes = 0
+		for k = 0, 71 do
+			local a = 2 * math.pi * (k + 0.5) / 72
+			local from = { ring.x, 1, ring.z }
+			local to = { ring.x + (ring.radius + 1) * math.cos(a), 1, ring.z + (ring.radius + 1) * math.sin(a) }
+			local stopped = false
+			for _, wall in layout.walls do
+				if hits(from, to, box("stěna", wall, wall.length / 2, 0.3, -1, 15)) then
+					stopped = true
+					break
+				end
+			end
+			if not stopped then
+				holes += 1
+			end
+		end
+		-- Prostřední ostrůvek má tři lávky, ostatní jednu. Lávka 6 studů je na obvodu nejvýš 2 paprsky z 72.
+		local bridges = if i == 1 then 3 else 1
+		expect(`lobby: ohrada {i} bez děr`, holes <= bridges * 2, true)
+	end
+
+	-- ---------- Výhled od stolu ----------
+	-- Kamera stojí ve směru CAMERA_OFFSET → CAMERA_TARGET od středu desky ve vzdálenosti 8 až 25
+	-- a CameraController ji ještě trochu posune. Mezi kamerou a rohy desky nesmí nic být.
+	local function v3(list: { number }): { number }
+		return { list[1], list[2], list[3] }
+	end
+	local enemyFrom, enemyTo = v3(Config.CAMERA_OFFSET), v3(Config.CAMERA_TARGET)
+	local ownFrom, ownTo = v3(Config.CAMERA_OWN_OFFSET), v3(Config.CAMERA_OWN_TARGET)
+	local blockers: { Box } = {}
+	for _, s in solids do
+		if not string.find(s.name, "^Stul") then
+			table.insert(blockers, s)
+		end
+	end
+	local views = {}
+	for _, t in layout.tables do
+		for side = 1, 2 do
+			for _, own in { false, true } do
+				local from, to = if own then ownFrom else enemyFrom, if own then ownTo else enemyTo
+				local dx, dy, dz = to[1] - from[1], to[2] - from[2], to[3] - from[3]
+				local len = math.sqrt(dx * dx + dy * dy + dz * dz)
+				dx, dy, dz = dx / len, dy / len, dz / len
+				local cz = if own then Config.PLATE_Z else -Config.PLATE_Z
+				local flip = if side == 2 then -1 else 1
+				local function world(x: number, y: number, z: number): { number }
+					local wx, wz = rotate(t.yaw, x * flip, z * flip)
+					return { t.x + wx, y, t.z + wz }
+				end
+				for _, dist in { 8, 12, 16, 20, 25 } do
+					for _, shift in { -3, 0, 3 } do
+						local camera = world(shift, Config.PLATE_TOP - dy * dist, cz - dz * dist)
+						for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+							local corner = world(c[1] * half, Config.PLATE_TOP, cz + c[2] * half)
+							for _, b in blockers do
+								if hits(camera, corner, b) then
+									views[`{t.name}/{side}/{b.name}`] = true
+								end
+							end
+							-- Jiný stůl.
+							for _, other in layout.tables do
+								if other ~= t then
+									local ob = box(other.name, other, 4, Config.CHAIR_DISTANCE + 1.3, 0, 4.3)
+									if hits(camera, corner, ob) then
+										views[`{t.name}/{side}/{other.name}`] = true
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	local blockedViews = {}
+	for k in views do
+		table.insert(blockedViews, k)
+	end
+	table.sort(blockedViews)
+	expect("lobby: od stolu je vidět celá deska", blockedViews, {})
+
+	-- ---------- Okolí ----------
+	-- Písek ostrůvku sahá nejvýš 33 studů od středu (poloměr 23,6 a výběžky krát scale).
+	local sand = 24.5 * lobby.scale + 3
+	local hills = {
+		{ x = -15 + layout.lighthouseShift.x, z = -90 + layout.lighthouseShift.z, r = 18, name = "maják" },
+		{ x = -105, z = -78, r = 20, name = "kopec na západě" },
+		{ x = 30, z = 88, r = 17, name = "kopec na jihu" },
+	}
+	for _, islet in layout.islets do
+		for _, hill in hills do
+			local gap = distance(islet.x, islet.z, hill.x, hill.z) - sand - hill.r
+			expect(`lobby: ostrůvek {islet.level} daleko od: {hill.name}`, gap > 5, true)
+		end
+		local gap = distance(islet.x, islet.z, 0, 0) - sand - 25.7
+		expect(`lobby: mezi ostrůvkem {islet.level} a středem je voda`, gap > 3, true)
+	end
+	-- Tabule žebříčku stojí na písku středu, mimo lávky.
+	local board = layout.board
+	expect("lobby: tabule na písku", distance(board.x, board.z, lobby.ring.x, lobby.ring.z) < lobby.ring.radius - 2, true)
+	local boardBox = box("tabule", board, 6, 0.5, 0, 10)
+	local onBridge = false
+	for _, bridge in layout.bridges do
+		if overlaps(boardBox, box("lávka", bridge, bridge.width / 2 + 1, bridge.length / 2 + 2, -1, 10)) then
+			onBridge = true
+		end
+	end
+	expect("lobby: tabule mimo lávky", onBridge, false)
+
+	-- ---------- Cedulka ----------
+	local data = serde.decode("json", fs.readFile("tests/scenare.json"))
+	for _, c in data.cedulka.stavy do
+		local status: TableSign.Status = {
+			seated = c.sedi,
+			phase = c.faze,
+			vsComputer = c.pocitac,
+			placed = c.polozeno,
+			bots = c.boti,
+			names = c.jmena,
+		}
+		expect(`cedulka: {c.nazev}: text`, TableSign.text(status), c.text)
+		expect(`cedulka: {c.nazev}: mola`, { TableSign.ships(status, 1), TableSign.ships(status, 2) }, c.mola)
+		expect(`cedulka: {c.nazev}: postava`, TableSign.computerSeats(status), c.postava)
+	end
+	local function sample(placed: { number }, name: string): TableSign.Status
+		return {
+			seated = { true, false },
+			phase = "placing",
+			vsComputer = true,
+			placed = { placed, {} },
+			bots = { false, true },
+			names = { "", name },
+		}
+	end
+	expect(
+		"cedulka: stejný stav, stejný podpis",
+		TableSign.signature(sample({ 3, 2 }, "Lodivod Krab")),
+		TableSign.signature(sample({ 2, 3 }, "Lodivod Krab"))
+	)
+	expect(
+		"cedulka: jiná postava, jiný podpis",
+		TableSign.signature(sample({}, "Lodivod Krab")) ~= TableSign.signature(sample({}, "Plavčík Tuleň")),
+		true
+	)
+
+	-- ---------- Jména postavy počítače ----------
+	expect("postava: aspoň 8 jmen", #ComputerCaptain.NAMES >= 8, true)
+	local seen = {}
+	for _, name in ComputerCaptain.NAMES do
+		expect(`postava: {name} bez mezery na kraji a bez (AI)`, name == string.gsub(name, "^%s+", "") and not string.find(name, "AI", 1, true), true)
+		expect(`postava: {name} jen jednou`, seen[name], nil)
+		seen[name] = true
+	end
+	expect("postava: jméno s (AI)", ComputerCaptain.display("Kapitán Kosatka"), "Kapitán Kosatka (AI)")
+	expect("postava: výběr ze seznamu", ComputerCaptain.pick(function(_a: number, b: number): number
+		return b
+	end), ComputerCaptain.NAMES[#ComputerCaptain.NAMES])
+	expect("cedulka: volný stůl", TableSign.text(TableSign.free()), "Volno")
+end

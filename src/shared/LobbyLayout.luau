@@ -1,0 +1,242 @@
+--!strict
+-- Rozložení zátoky bez Roblox API: prostřední ostrůvek se startem a tabulí žebříčku a kolem něj
+-- tři ostrůvky obtížností spojené lávkami. Na každém je stan a dva stoly, u každé židle molo
+-- a u každého stolu cedulka. Vrací jen čísla ve studech vůči středu zátoky (výška 0 = paluba),
+-- server podle nich klonuje modely a testy kontrolují, že se nic nepřekrývá.
+--
+-- Natočení yaw je v radiánech jako CFrame.Angles(0, yaw, 0): místní bod (x, z) leží ve světě
+-- na (x cos yaw + z sin yaw, -x sin yaw + z cos yaw).
+local Config = require("./Config")
+
+local LobbyLayout = {}
+
+export type Spot = { x: number, z: number, yaw: number }
+export type Islet = { x: number, z: number, yaw: number, level: number, scale: number }
+-- Lávka: střed, místní osa Z vede podél lávky ke středu zátoky.
+export type Bridge = { x: number, z: number, yaw: number, level: number, length: number, width: number }
+-- Neviditelná stěna: střed, místní osa X vede podél stěny.
+export type Wall = { x: number, z: number, yaw: number, length: number }
+export type Tent = { x: number, z: number, yaw: number, level: number }
+-- Stůl: strana 1 sedí na místní +Z (ke středu zátoky), stejně jako u stolu GameTable.
+export type TablePlan = { x: number, z: number, yaw: number, name: string, level: number }
+export type Molo = { x: number, z: number, yaw: number, table: string, side: number }
+-- Cedulka: deska kolmo na místní osu Z, text z obou stran.
+export type Sign = { x: number, z: number, yaw: number, table: string }
+export type Ring = { x: number, z: number, radius: number }
+
+export type Layout = {
+	islets: { Islet },
+	bridges: { Bridge },
+	walls: { Wall },
+	tents: { Tent },
+	tables: { TablePlan },
+	molos: { Molo },
+	signs: { Sign },
+	rings: { Ring },
+	board: Spot,
+	lighthouseShift: { x: number, z: number },
+}
+
+local function rotate(yaw: number, x: number, z: number): (number, number)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	return x * c + z * s, -x * s + z * c
+end
+LobbyLayout.rotate = rotate
+
+-- Místní bod ostrůvku do souřadnic zátoky.
+local function place(islet: Islet, x: number, z: number): (number, number)
+	local wx, wz = rotate(islet.yaw, x, z)
+	return islet.x + wx, islet.z + wz
+end
+
+-- Jméno stolu: StulLehky1, StulStredni2 …
+function LobbyLayout.tableName(level: number, index: number): string
+	local id: string = Config.TABLES[level].id
+	return "Stul" .. string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2) .. index
+end
+
+-- Průsečíky přímky p + t·d (d jednotkový) s kružnicí. Vrací menší a větší t, nebo nil.
+local function crossCircle(px: number, pz: number, dx: number, dz: number, ring: Ring): (number?, number?)
+	local ox, oz = px - ring.x, pz - ring.z
+	local b = ox * dx + oz * dz
+	local c = ox * ox + oz * oz - ring.radius * ring.radius
+	local disc = b * b - c
+	if disc < 0 then
+		return nil, nil
+	end
+	local root = math.sqrt(disc)
+	return -b - root, -b + root
+end
+
+-- Část úsečky a→b uvnitř obdélníku lávky (rozšířeného o margin podél), jako interval t v 0..1.
+local function clipToBridge(ax: number, az: number, bx: number, bz: number, bridge: Bridge): (number?, number?)
+	-- Do souřadnic lávky: u napříč, v podél.
+	local function toLocal(x: number, z: number): (number, number)
+		return rotate(-bridge.yaw, x - bridge.x, z - bridge.z)
+	end
+	local au, av = toLocal(ax, az)
+	local bu, bv = toLocal(bx, bz)
+	local t0, t1 = 0, 1
+	local halfU, halfV = bridge.width / 2, bridge.length / 2 + 2
+	for _, axis in { { au, bu, halfU }, { av, bv, halfV } } do
+		local a, b, half = axis[1], axis[2], axis[3]
+		local d = b - a
+		if math.abs(d) < 1e-9 then
+			if math.abs(a) >= half then
+				return nil, nil
+			end
+		else
+			local ta, tb = (-half - a) / d, (half - a) / d
+			if ta > tb then
+				ta, tb = tb, ta
+			end
+			t0, t1 = math.max(t0, ta), math.min(t1, tb)
+		end
+	end
+	if t0 >= t1 then
+		return nil, nil
+	end
+	return t0, t1
+end
+
+local function addWall(walls: { Wall }, ax: number, az: number, bx: number, bz: number)
+	local dx, dz = bx - ax, bz - az
+	local length = math.sqrt(dx * dx + dz * dz)
+	if length < 0.2 then
+		return
+	end
+	table.insert(walls, {
+		x = (ax + bx) / 2,
+		z = (az + bz) / 2,
+		yaw = math.atan2(-dz, dx),
+		length = length,
+	})
+end
+
+-- Ohrada po obvodu kružnice z kusů nejvýš wallPiece, s mezerami tam, kudy vedou lávky.
+local function ringWalls(walls: { Wall }, ring: Ring, bridges: { Bridge })
+	local lobby = Config.LOBBY
+	local count = math.ceil(2 * math.pi * ring.radius / lobby.wallPiece)
+	for i = 0, count - 1 do
+		local a0, a1 = 2 * math.pi * i / count, 2 * math.pi * (i + 1) / count
+		local ax, az = ring.x + ring.radius * math.cos(a0), ring.z + ring.radius * math.sin(a0)
+		local bx, bz = ring.x + ring.radius * math.cos(a1), ring.z + ring.radius * math.sin(a1)
+		-- Kusy úsečky mimo všechny lávky.
+		local pieces = { { 0, 1 } }
+		for _, bridge in bridges do
+			local c0, c1 = clipToBridge(ax, az, bx, bz, bridge)
+			if c0 and c1 then
+				local rest = {}
+				for _, piece in pieces do
+					if c1 <= piece[1] or c0 >= piece[2] then
+						table.insert(rest, piece)
+					else
+						if c0 > piece[1] then
+							table.insert(rest, { piece[1], c0 })
+						end
+						if c1 < piece[2] then
+							table.insert(rest, { c1, piece[2] })
+						end
+					end
+				end
+				pieces = rest
+			end
+		end
+		for _, piece in pieces do
+			addWall(
+				walls,
+				ax + (bx - ax) * piece[1],
+				az + (bz - az) * piece[1],
+				ax + (bx - ax) * piece[2],
+				az + (bz - az) * piece[2]
+			)
+		end
+	end
+end
+
+function LobbyLayout.build(): Layout
+	local lobby = Config.LOBBY
+	local scale: number = lobby.scale
+	local layout: Layout = {
+		islets = {},
+		bridges = {},
+		walls = {},
+		tents = {},
+		tables = {},
+		molos = {},
+		signs = {},
+		rings = {},
+		board = { x = Config.LEADERBOARD_SPOT[1], z = Config.LEADERBOARD_SPOT[2], yaw = 0 },
+		lighthouseShift = { x = lobby.lighthouseShift[1], z = lobby.lighthouseShift[2] },
+	}
+	-- Tabule je otočená ke středu (přední strana míří k němu).
+	layout.board.yaw = math.atan2(layout.board.x, layout.board.z)
+
+	local centerRing: Ring = { x = lobby.ring.x, z = lobby.ring.z, radius = lobby.ring.radius }
+	table.insert(layout.rings, centerRing)
+
+	for _, plan in lobby.islets do
+		local yaw = math.rad(plan.yaw)
+		local level: number = plan.level
+		-- Střed zátoky leží v místních souřadnicích ostrůvku na (0, distance).
+		local ox, oz = rotate(yaw, 0, lobby.distance)
+		local islet: Islet = { x = -ox, z = -oz, yaw = yaw, level = level, scale = scale }
+		table.insert(layout.islets, islet)
+
+		-- Lávka od okraje prostřední paluby k okraji paluby ostrůvku.
+		local fromCenter = lobby.deckRadius - lobby.bridgeOverlap
+		local fromIslet = lobby.deckRadius * scale - lobby.bridgeOverlap
+		local length = lobby.distance - fromCenter - fromIslet
+		local bx, bz = place(islet, 0, fromIslet + length / 2)
+		table.insert(layout.bridges, {
+			x = bx,
+			z = bz,
+			yaw = yaw,
+			level = level,
+			length = length,
+			width = lobby.bridgeWidth,
+		})
+
+		local tx, tz = place(islet, 0, lobby.tentZ)
+		table.insert(layout.tents, { x = tx, z = tz, yaw = yaw, level = level })
+
+		for index, sideX in { -1, 1 } do
+			local name = LobbyLayout.tableName(level, index)
+			local x, z = place(islet, sideX * lobby.tableX, 0)
+			table.insert(layout.tables, { x = x, z = z, yaw = yaw, name = name, level = level })
+			for side = 1, 2 do
+				local mx, mz = place(islet, sideX * lobby.moloX, (if side == 1 then 1 else -1) * Config.CHAIR_DISTANCE)
+				table.insert(layout.molos, { x = mx, z = mz, yaw = yaw + math.pi / 2, table = name, side = side })
+			end
+			local sx, sz = place(islet, sideX * lobby.signX, 0)
+			table.insert(layout.signs, { x = sx, z = sz, yaw = yaw, table = name })
+		end
+
+		local rx, rz = place(islet, lobby.ring.x * scale, lobby.ring.z * scale)
+		table.insert(layout.rings, { x = rx, z = rz, radius = lobby.ring.radius * scale })
+	end
+
+	-- Ohrady s mezerami pro lávky a po stranách lávek stěny od ohrady k ohradě.
+	for _, ring in layout.rings do
+		ringWalls(layout.walls, ring, layout.bridges)
+	end
+	for i, bridge in layout.bridges do
+		local isletRing = layout.rings[i + 1]
+		-- Směr od středu zátoky k ostrůvku.
+		local dx, dz = rotate(bridge.yaw, 0, -1)
+		local ux, uz = rotate(bridge.yaw, 1, 0)
+		for _, sideU in { -1, 1 } do
+			local half = sideU * bridge.width / 2
+			local px, pz = ux * half, uz * half -- přímka podél lávky, posunutá ke kraji
+			local _, out = crossCircle(px, pz, dx, dz, centerRing)
+			local into = crossCircle(px, pz, dx, dz, isletRing)
+			if out and into then
+				local t0, t1 = out - 1, into + 1
+				addWall(layout.walls, px + dx * t0, pz + dz * t0, px + dx * t1, pz + dz * t1)
+			end
+		end
+	end
+	return layout
+end
+
+return LobbyLayout

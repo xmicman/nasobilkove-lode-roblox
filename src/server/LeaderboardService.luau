@@ -145,7 +145,7 @@ local function fillGui(gui: SurfaceGui)
 	labels.coins = column("Mince", 0.52)
 end
 
--- Postaví tabuli na písku u stolu, otočenou ke stolu. Ručně postavenou jen použije.
+-- Postaví tabuli na písku u stolu nebo uprostřed zátoky, otočenou ke středu. Ručně postavenou jen použije.
 local function buildBoard()
 	local existing = Workspace:FindFirstChild(BOARD_NAME)
 	if existing then
@@ -157,11 +157,12 @@ local function buildBoard()
 		end
 		return
 	end
-	local tableModel = Workspace:FindFirstChild("GameTable")
-	if not tableModel or not tableModel:IsA("Model") then
+	-- Střed: ruční stůl GameTable, jinak prostřední ostrůvek zátoky.
+	local anchor = Workspace:FindFirstChild("GameTable") or Workspace:FindFirstChild("Zatoka")
+	if not anchor or not anchor:IsA("Model") then
 		return
 	end
-	local center = tableModel:GetPivot().Position
+	local center = anchor:GetPivot().Position
 	local spot = Vector3.new(center.X + Config.LEADERBOARD_SPOT[1], center.Y, center.Z + Config.LEADERBOARD_SPOT[2])
 	-- Deska čelem ke stolu, spodní hrana 1,2 studu nad podlahou stolu.
 	local middleY = spot.Y + 1.2 + BOARD_SIZE.Y / 2

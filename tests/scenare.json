@@ -254,5 +254,22 @@
       {"nazev": "Korálový útes", "stav": {"coins": 700}, "akce": [["buy", "koral", "ok"]], "kUtraceni": 100, "ziskano": 700, "barvy": ["modre", "koral"], "zvolena": "koral"},
       {"nazev": "Chybí 50 na Perleť", "stav": {"coins": 1450}, "akce": [["buy", "perlet", "too_poor"]], "kUtraceni": 1450, "ziskano": 1450, "barvy": ["modre"], "zvolena": "modre"}
     ]
+  },
+  "cedulka": {
+    "popis": "Cedulka a mola u stolu (TableSign). sedi: kdo sedí na Seat1 a Seat2, faze: none, placing, battle, finished, polozeno: délky položených lodí stran 1 a 2, mola: lodě na molu u Seat1 a Seat2, boti: za kterou stranu hraje počítač, jmena: jména jeho postav, postava: kde postava počítače opravdu sedí.",
+    "stavy": [
+      {"nazev": "Nikdo nesedí", "sedi": [false, false], "faze": "none", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Volno", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
+      {"nazev": "Jeden sedí a nehraje", "sedi": [true, false], "faze": "none", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Čeká hráč. Přisedni si!", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
+      {"nazev": "Jeden hraje s počítačem", "sedi": [true, false], "faze": "placing", "pocitac": true, "polozeno": [[], [3, 2, 2]], "boti": [false, true], "jmena": ["", "Kapitán Kosatka"], "text": "Hraje s počítačem", "mola": [[3, 2, 2], []], "postava": ["", "Kapitán Kosatka"]},
+      {"nazev": "Dva hráči", "sedi": [true, true], "faze": "placing", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Hraje se", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
+      {"nazev": "Položená loď délky 3", "sedi": [true, true], "faze": "placing", "pocitac": false, "polozeno": [[3], []], "boti": [false, false], "jmena": ["", ""], "text": "Hraje se", "mola": [[2, 2], [3, 2, 2]], "postava": ["", ""]},
+      {"nazev": "Náhodně", "sedi": [true, true], "faze": "placing", "pocitac": false, "polozeno": [[2, 3, 2], []], "boti": [false, false], "jmena": ["", ""], "text": "Hraje se", "mola": [[], [3, 2, 2]], "postava": ["", ""]},
+      {"nazev": "Souboj", "sedi": [true, true], "faze": "battle", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Hraje se", "mola": [[], []], "postava": ["", ""]},
+      {"nazev": "Souboj s počítačem", "sedi": [false, true], "faze": "battle", "pocitac": true, "polozeno": [[], []], "boti": [true, false], "jmena": ["Lodivod Krab", ""], "text": "Hraje s počítačem", "mola": [[], []], "postava": ["Lodivod Krab", ""]},
+      {"nazev": "Odchod v souboji dvou hráčů", "sedi": [true, false], "faze": "battle", "pocitac": true, "polozeno": [[], []], "boti": [false, true], "jmena": ["", "Námořnice Medúza"], "text": "Hraje s počítačem", "mola": [[], []], "postava": ["", "Námořnice Medúza"]},
+      {"nazev": "Za hráče hraje počítač a hráč sedí", "sedi": [true, true], "faze": "battle", "pocitac": true, "polozeno": [[], []], "boti": [true, false], "jmena": ["Kapitánka Velryba", ""], "text": "Hraje se", "mola": [[], []], "postava": ["", ""]},
+      {"nazev": "Konec partie, jeden zůstal", "sedi": [true, false], "faze": "finished", "pocitac": true, "polozeno": [[], []], "boti": [false, true], "jmena": ["", "Plavčík Tuleň"], "text": "Čeká hráč. Přisedni si!", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]},
+      {"nazev": "Konec partie, oba odešli", "sedi": [false, false], "faze": "finished", "pocitac": false, "polozeno": [[], []], "boti": [false, false], "jmena": ["", ""], "text": "Volno", "mola": [[3, 2, 2], [3, 2, 2]], "postava": ["", ""]}
+    ]
   }
 }

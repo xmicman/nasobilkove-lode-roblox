@@ -19,7 +19,8 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 11 | `automaticke-testy` | simulace celé partie v Lune (Studio MCP později) | hotovo |
 | 12 | `barvy-a-zebricek` | barvy moře za mince, žebříček výher a mincí | hotovo |
 | 12a | `opravy-z-webu` | bez chatu, česká písmena, efekty na webu, moře na prázdném stole | hotovo |
-| 13 | `lobby` | víc stolů v zátoce, stany, molo | |
+| 13 | `lobby` | víc stolů v zátoce, stany, molo | hotovo |
+| 13a | `pocitac-u-stolu` | postava počítače na jeho sedadle, jméno s (AI) | hotovo |
 | 14 | `publikovani` | hra na Robloxu, odznaky, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.

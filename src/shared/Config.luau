@@ -26,14 +26,14 @@ return table.freeze({
 	LEADERBOARD_COINS = "Coins_v1",
 	LEADERBOARD_SIZE = 10,
 	LEADERBOARD_REFRESH = 60, -- po kolika sekundách se tabule obnoví
-	-- Tabule v zátoce: x, z ve studech od středu stolu. Stojí na písku stranou od obou židlí,
-	-- takže ji od stolu nikdo nevidí, a je otočená ke stolu.
-	LEADERBOARD_SPOT = { -17, 6 },
+	-- Tabule v zátoce: x, z ve studech od středu prostředního ostrůvku (u ručního stolu GameTable
+	-- od středu stolu). Stojí na písku mimo lávky a je otočená ke středu.
+	LEADERBOARD_SPOT = { -15, 12 },
 	-- Denní úkol: pořadí řad násobilky, den = počet dnů od 1. 1. 1970 v UTC.
 	DAILY_ROWS = { 2, 5, 3, 4, 6, 9, 7, 8 },
 	-- Stůl ve světě. Délky ve studech vůči středu stolu na podlaze (pivot modelu GameTable).
 	-- Hráč na straně 1 sedí u kladné osy Z, na straně 2 u záporné (stůl otočený o 180°).
-	TABLE_SPOT = { 0, -20 }, -- x, z, kam se postaví stůl, když ve Workspace žádný není
+	COVE_SPOT = { 0, -20 }, -- x, z středu zátoky (prostřední ostrůvek), když ve Workspace žádná není
 	CHAIR_DISTANCE = 8.8, -- jak daleko od středu stolu stojí židle
 	SEAT_HEIGHT = 1.8, -- střed neviditelného sedadla nad podlahou židle
 	CELL_STEP = 0.55, -- vzdálenost sousedních políček
@@ -126,6 +126,28 @@ return table.freeze({
 		lose = { id = "", speed = 1 }, -- prohra, klidná znělka
 	},
 	-- Okolí stolu (EnvironmentService na serveru, EnvironmentController na klientovi).
+	-- Zátoka se čtyřmi ostrůvky (LobbyLayout). Délky ve studech, střed zátoky je pivot modelu Zatoka,
+	-- výška 0 je paluba. Ostrůvek obtížnosti má místní osu +Z mířící po lávce ke středu.
+	LOBBY = {
+		-- yaw ve stupních: Lehký na západě, Střední na severu, Těžký na východě (od startu zleva doprava)
+		islets = { { level = 1, yaw = 90 }, { level = 2, yaw = 0 }, { level = 3, yaw = -90 } },
+		distance = 66, -- vzdálenost středu ostrůvku obtížnosti od středu zátoky
+		scale = 1.4, -- ostrůvek obtížnosti je zvětšený prostřední ostrůvek (písek a paluba)
+		deckRadius = 14.2, -- poloměr paluby prostředního ostrůvku (u ostrůvku obtížnosti krát scale)
+		ring = { x = 0, z = -2, radius = 23.2 }, -- ohrada na písku prostředního ostrůvku
+		wallPiece = 6, -- nejdelší kus ohrady
+		wallHeight = 16, -- výška neviditelných stěn (o 1 pod palubou až nad skok)
+		bridgeWidth = 6, -- šířka lávky
+		bridgeOverlap = 1.2, -- o kolik lávka zajede na palubu na obou koncích
+		tableX = 13.5, -- stoly na ostrůvku: vzdálenost od osy lávky
+		moloX = 6.2, -- mola u židlí: vzdálenost od osy lávky
+		moloScale = 1.5,
+		tentZ = -23, -- stan na konci ostrůvku naproti lávce
+		signX = 6.5, -- cedulka u stolu: střed desky od osy lávky, nad krajem chodníku mezi stoly
+		signY = 7.5, -- výška středu cedulky nad palubou
+		signSize = { 6, 1.6 },
+		lighthouseShift = { 0, -60 }, -- maják a jeho kopec se odsunou za Střední ostrůvek
+	},
 	ENV_LIFT = 3, -- o kolik nad podlahu se postaví paluba zátoky (zakryje Baseplate)
 	ENV_FADE_SECONDS = 1.5, -- přechod mezi dnem a nocí
 	ENV_TICK = 0.1, -- jak často se posouvají mraky a lampiony (nejvýš desetkrát za sekundu)

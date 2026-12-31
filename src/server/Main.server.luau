@@ -1,5 +1,5 @@
 --!strict
--- Start serveru: zátoka, hrací stůl na její palubě a partie u něj.
+-- Start serveru: zátoka s ostrůvky, stoly na jejich palubách a partie u nich.
 require(script.Parent.EnvironmentService).start()
 require(script.Parent.TableService).start()
 require(script.Parent.LeaderboardService).start()

@@ -8,6 +8,8 @@ local Texts = require("../src/client/Texts")
 local Clock = require("./sim/Clock")
 local Store = require("./sim/Store")
 local World = require("./sim/World")
+local TableSign = require("../src/shared/TableSign")
+local ComputerCaptain = require("../src/shared/ComputerCaptain")
 
 type Expect = (string, any, any) -> ()
 
@@ -271,23 +273,92 @@ return function(expect: Expect)
 		expect(`{name}: nový stav`, #world:state().players[1].shots, 0)
 	end
 
-	-- Přisednutí k partii s počítačem a Hrát spolu
+	-- Na sedadlo počítače si nikdo nepřisedne, po konci partie Hrát spolu
 	do
 		local name = "Přisednutí"
 		local world = World.new()
 		local a, b = world:join("Seat1"), world:join("Seat2")
 		startVsComputer(world, a, 1)
-		world:sit(b, 2)
-		expect(`{name}: cizí partie`, { b:info(), b:buttons() }, { Texts.BUSY, {} })
-		expect(`{name}: partie běží dál`, { a:phase(), a.payload.foe }, { "battle", "computer" })
+		expect(`{name}: sedadlo počítače obsazené`, world:sit(b, 2), false)
+		expect(`{name}: partie běží dál`, { a:phase(), a.payload.foe, b.payload }, { "battle", "computer", nil })
 		local done = playOut(world, { a }, { hitNumbers(world:state().players[2].ships) })
 		expect(`{name}: dohráno`, done, true)
+		expect(`{name}: po konci volno`, world:sit(b, 2), true)
 		expect(`{name}: Seat2 smí hrát spolu`, { b:info(), b:buttons() }, { Texts.TOGETHER_HINT, { "Hrát spolu" } })
 		expect(`{name}: Seat1 nabídka`, a:buttons(), { "Hrát spolu" })
 		b:act("start")
 		expect(`{name}: Seat2 čeká`, { b:info(), b:buttons() }, { Texts.WAIT_AGAIN, { "Hrát spolu (neaktivní)" } })
 		a:act("again")
 		expect(`{name}: partie ve dvou`, { a:phase(), b:phase(), b.payload.foe }, { "placing", "placing", "player" })
+	end
+
+	-- Postava počítače u stolu
+	do
+		local name = "Postava počítače"
+		local function isName(text: string, _side: number): boolean
+			return table.find(ComputerCaptain.NAMES, text) ~= nil
+		end
+		-- Hra s počítačem: postava na Seat2 od začátku do konce, jméno se nemění.
+		local world = World.new()
+		local a, c = world:join("A"), world:join("C")
+		world:sit(a, 1)
+		expect(`{name}: před hrou nikdo`, world:computer(), { "", "" })
+		a:act("start")
+		local captain = world:computer()[2]
+		expect(`{name}: postava na Seat2`, { world:computer()[1], isName(captain, 2) }, { "", true })
+		a:act("random")
+		a:act("ready")
+		local count = world.statusCount
+		local again = world:sit(c, 2)
+		expect(`{name}: jiný hráč si nesedne`, { again, world.statusCount }, { false, count })
+		world:advance(Config.BOT_DELAY * 4)
+		expect(`{name}: jméno po výstřelech stejné`, world:computer()[2], captain)
+		local done = playOut(world, { a }, { hitNumbers(world:state().players[2].ships) })
+		expect(`{name}: konec partie bez postavy`, { done, world:computer() }, { true, { "", "" } })
+		expect(`{name}: po konci si sedne`, world:sit(c, 2), true)
+
+		-- Odchod při rozmísťování: partie se zruší, postava zmizí.
+		world = World.new()
+		a = world:join("A")
+		world:sit(a, 1)
+		a:act("start")
+		world:stand(a.player)
+		expect(`{name}: zrušení`, { world:computer(), TableSign.text(world.statuses.T1) }, { { "", "" }, "Volno" })
+
+		-- Odchod v souboji dvou hráčů: postava na odešlém sedadle, nikdo si tam nesedne.
+		world = World.new()
+		local p1, p2 = world:join("Seat1"), world:join("Seat2")
+		c = world:join("C")
+		startTogether(world, p1, p2)
+		expect(`{name}: dva hráči bez postavy`, world:computer(), { "", "" })
+		p2:act("leave", nil, 0.1)
+		expect(`{name}: postava za odešlého`, { world:computer()[1], isName(world:computer()[2], 2) }, { "", true })
+		expect(`{name}: odešlý ani třetí si nesedne`, { world:sit(p2, 2), world:sit(c, 2) }, { false, false })
+		expect(`{name}: cedulka`, TableSign.text(world.statuses.T1), "Hraje s počítačem")
+		done = playOut(world, { p1 }, { hitNumbers(world:state().players[2].ships) })
+		expect(`{name}: po konci volno`, { done, world:computer(), world:sit(c, 2) }, { true, { "", "" }, true })
+
+		-- Třetí propadnutí: postava až po odchodu hráče.
+		world = World.new({ level = 2 })
+		p1, p2 = world:join("Seat1"), world:join("Seat2")
+		startTogether(world, p1, p2)
+		if world:state().turn == 2 then
+			p2:fire(missNumbers(world:state().players[1].ships)[1])
+		end
+		local miss = missNumbers(world:state().players[1].ships)
+		local nextMiss = 2
+		for i = 1, Config.FORFEITS_TO_BOT do
+			world:advance(Config.TURN_WARN + Config.TURN_FORFEIT + 0.1)
+			if i < Config.FORFEITS_TO_BOT then
+				p2:fire(miss[nextMiss])
+				nextMiss += 1
+			end
+		end
+		expect(`{name}: za Seat1 hraje počítač`, p1.payload.youReplaced, true)
+		expect(`{name}: hráč sedí, postava ne`, world:computer(), { "", "" })
+		local before = world.match.match("T1").sides[1].name
+		world:stand(p1.player)
+		expect(`{name}: po odchodu postava`, { world:computer()[1], world:computer()[1] == before }, { before, true })
 	end
 
 	-- Odchod soupeře při rozmísťování
@@ -618,5 +689,61 @@ return function(expect: Expect)
 		expect(`{name}: výstřel po 0,2 s zahozen`, { b.received, snapshot() }, { r, before })
 		b:fire(n, 0.4)
 		expect(`{name}: po 0,6 s projde`, { #st.players[2].shots, st.turn }, { shotsB + 1, 1 })
+	end
+
+	-- Dva stoly zároveň, cedulky a mola
+	do
+		local name = "Dva stoly"
+		local world = World.new({ level = 1 })
+		local a, b, c = world:join("A"), world:join("B"), world:join("C")
+		local function sign(id: string): string?
+			local status = world.statuses[id]
+			return if status then TableSign.text(status) else nil
+		end
+		local function molos(id: string): { { number } }
+			local status = world.statuses[id]
+			return { TableSign.ships(status, 1), TableSign.ships(status, 2) }
+		end
+		local full = { { 3, 2, 2 }, { 3, 2, 2 } }
+		world:sit(a, 1)
+		expect(`{name}: jeden čeká`, sign("T1"), "Čeká hráč. Přisedni si!")
+		world:sit(b, 2)
+		expect(`{name}: dva hráči`, { sign("T1"), molos("T1") }, { "Hraje se", full })
+		a:act("place", { row = 5, col = 4, vertical = false })
+		expect(`{name}: položená loď délky 3`, molos("T1"), { { 2, 2 }, { 3, 2, 2 } })
+		b:act("random")
+		expect(`{name}: Náhodně`, molos("T1"), { { 2, 2 }, {} })
+
+		world:sit(c, 1, "T2")
+		expect(`{name}: druhý stůl čeká`, sign("T2"), "Čeká hráč. Přisedni si!")
+		c:act("start")
+		expect(`{name}: druhý stůl s počítačem`, { sign("T2"), molos("T2") }, { "Hraje s počítačem", { { 3, 2, 2 }, {} } })
+		expect(`{name}: první stůl beze změny`, { sign("T1"), molos("T1") }, { "Hraje se", { { 2, 2 }, {} } })
+		expect(`{name}: dvě samostatné partie`, {
+			world:state("T1") ~= world:state("T2"),
+			world.match.match("T2").vsPlayer,
+			world:state("T1").players[1].ships[1] ~= nil,
+			#world:state("T2").players[1].ships,
+		}, { true, false, true, 0 })
+		expect(`{name}: každý vidí svou partii`, { c.payload.tableLevel, c.payload.phase, a.payload.phase }, { 1, "placing", "placing" })
+
+		a:act("random")
+		a:act("ready")
+		b:act("ready")
+		expect(`{name}: v souboji prázdná mola`, { a:phase(), molos("T1") }, { "battle", { {}, {} } })
+
+		world:stand(c.player)
+		expect(`{name}: odchod při rozmísťování`, { sign("T2"), molos("T2"), world:state("T2") }, { "Volno", full, nil })
+
+		local done = playOut(world, { a, b }, {
+			hitNumbers(world:state().players[2].ships),
+			hitNumbers(world:state().players[1].ships),
+		})
+		expect(`{name}: dohráno`, done, true)
+		expect(`{name}: po konci plná mola`, { sign("T1"), molos("T1") }, { "Hraje se", full })
+		world:stand(a.player)
+		expect(`{name}: jeden zůstal`, sign("T1"), "Čeká hráč. Přisedni si!")
+		world:stand(b.player)
+		expect(`{name}: oba odešli`, { sign("T1"), molos("T1") }, { "Volno", full })
 	end
 end
