@@ -608,6 +608,80 @@ return function(expect: Expect)
 		expect(`{name}: nekoupená`, { p:color("choose", "perlet"), p.summary.color }, { "not_owned", "modre" })
 		expect(`{name}: podruhé`, { p:color("buy", "bonbony"), p.summary.coins }, { "owned", 50 })
 	end
+	-- Nastavení: uloží se k postupu, server ověří typy, hodnoty a četnost.
+	do
+		local name = "Nastavení, uložení"
+		local world = World.new()
+		world.store.data["u3"] = { coins = 300 }
+		local p = world:join("Seat1", 3)
+		expect(`{name}: výchozí a načteno`, { p.summary.settings, p.summary.loaded }, { { effects = "all", view = "grid" }, true })
+		expect(`{name}: přijato`, p:settings({ effects = "fewer", view = "table" }), true)
+		expect(`{name}: hned v souhrnu`, p.summary.settings, { effects = "fewer", view = "table" })
+		expect(`{name}: zatím neuloženo`, world.store:saved("u3").settings, nil)
+		world:advance(Config.PROFILE_SAVE_SECONDS + 0.1)
+		expect(`{name}: uloženo nejpozději po minutě`, world.store:saved("u3").settings, { effects = "fewer", view = "table" })
+		expect(`{name}: mince zůstaly`, world.store:saved("u3").coins, 300)
+		p:settings({ effects = "all", view = "table" })
+		world:quit(p)
+		local back = world:join("Seat1", 3)
+		expect(`{name}: jiný server`, back.summary.settings, { effects = "all", view = "table" })
+	end
+	do
+		local name = "Nastavení, podvržené"
+		local world = World.new()
+		world.store.data["u4"] = { coins = 100, settings = { effects = "fewer", view = "grid" } }
+		local p = world:join("Seat1", 4)
+		local accepted = 0
+		for _, raw in {
+			{ effects = "hodně", view = "grid" },
+			{ effects = "all", view = "grid", coins = 5000 },
+			{ effects = "all", view = "grid", sound = false },
+			{ effects = "all" },
+			"all",
+			5,
+		} do
+			if p:settings(raw) then
+				accepted += 1
+			end
+		end
+		expect(`{name}: nic nepřijato`, { accepted, p.summary.settings, p.summary.coins }, { 0, { effects = "fewer", view = "grid" }, 100 })
+		world:quit(p)
+		expect(`{name}: uložené beze změny`, { world.store:saved("u4").settings, world.store:saved("u4").coins }, {
+			{ effects = "fewer", view = "grid" },
+			100,
+		})
+	end
+	do
+		local name = "Nastavení, rychlé požadavky"
+		local world = World.new()
+		local p = world:join("Seat1", 5)
+		local accepted = 0
+		for i = 1, 10 do
+			local effects = if i % 2 == 1 then "fewer" else "all"
+			if p:settings({ effects = effects, view = "grid" }, 0.05) then
+				accepted += 1
+			end
+		end
+		expect(`{name}: zpracovaný jen první`, { accepted, p.summary.settings.effects }, { 1, "fewer" })
+		expect(`{name}: konečný stav po intervalu`, p:settings({ effects = "all", view = "grid" }, Config.SETTINGS_COOLDOWN), true)
+		world:quit(p)
+		expect(`{name}: uložen konečný stav`, world.store:saved("u5").settings, { effects = "all", view = "grid" })
+	end
+	do
+		local name = "Nastavení před načtením"
+		local world = World.new()
+		world.store.data["u6"] = { coins = 70, settings = { effects = "all", view = "table" } }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 6)
+		expect(`{name}: nenačteno`, p.summary.loaded, false)
+		expect(`{name}: přijato i tak`, p:settings({ effects = "fewer", view = "grid" }), true)
+		world:advance(Config.PROFILE_RETRY + 0.1)
+		expect(`{name}: změna vyhrála nad uloženým`, { p.summary.loaded, p.summary.settings, p.summary.coins }, {
+			true,
+			{ effects = "fewer", view = "grid" },
+			70,
+		})
+	end
 	do
 		local name = "Barvy, málo mincí"
 		local world = World.new()

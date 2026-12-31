@@ -25,6 +25,7 @@ export type Ctx = {
 	tapToFire: boolean, -- lehký stůl: výstřel klepnutím
 	touch: boolean, -- dotyková obrazovka (jiná výzva než myš)
 	effectBy: string?, -- běžící efekt výstřelu: "you" nebo "foe"
+	effectNumber: number?, -- vystřelené číslo běžícího efektu
 	message: string?, -- poslední zpráva k události
 	hints: { string }, -- nápověda k zamířenému políčku
 	aimed: number?, -- lehký stůl: číslo zamířeného políčka
@@ -51,8 +52,6 @@ export type Panel = {
 }
 
 export type Button = { name: string, text: string, enabled: boolean }
-
-local SIZE = 10
 
 local function lastOf(list: any): any
 	return if type(list) == "table" then list[#list] else nil
@@ -135,7 +134,7 @@ function MatchMessages.describe(payload: any, event: any, tapToFire: boolean): s
 		if not shot then
 			return nil
 		end
-		local text = Texts.shot(event.by == "you", shot.number, SIZE, #shot.hit, #shot.sunk, shot.superBomb == true, foe)
+		local text = Texts.shot(event.by == "you", shot.number, #shot.hit, #shot.sunk, foe)
 		-- Výsledek partie ukazuje velký nápis (EndBanner), zpráva říká jen, co výstřel udělal.
 		if payload.phase ~= "finished" and event.by == "foe" and payload.yourTurn then
 			text ..= " " .. Texts.NOW_YOU
@@ -161,6 +160,19 @@ function MatchMessages.describe(payload: any, event: any, tapToFire: boolean): s
 	return nil
 end
 
+-- Řádek limitu v okně Nastavení, ať okno zakryje cokoli: odpočet rozmísťování (seconds),
+-- nebo upozornění na tah. Odpočet tahu se při souboji neukazuje.
+function MatchMessages.limitLine(payload: any, ctx: Ctx, seconds: number?): string?
+	local p = if payload then payload.phase else nil
+	if p == "placing" and seconds then
+		return Texts.secondsLeft(seconds)
+	end
+	if MatchMessages.canAct(payload, ctx) and payload.turnWarning then
+		return Texts.TURN_WARNING
+	end
+	return nil
+end
+
 -- Řádky infa v pořadí, jak se ukážou.
 function MatchMessages.infoLines(payload: any, ctx: Ctx): { string }
 	local p = if payload then payload.phase else nil
@@ -174,7 +186,14 @@ function MatchMessages.infoLines(payload: any, ctx: Ctx): { string }
 		table.insert(lines, Texts.OWN_SEA_INFO)
 		return lines
 	end
-	if ctx.message then
+	if ctx.effectBy and ctx.effectNumber then
+		-- Hned po výstřelu první část zprávy, výsledek doplní konec efektu. Při letu střely soupeře
+		-- zůstane nad ní výsledek hráčova výstřelu.
+		if ctx.effectBy == "foe" and ctx.message then
+			table.insert(lines, ctx.message)
+		end
+		table.insert(lines, Texts.shotStart(ctx.effectBy == "you", ctx.effectNumber, MatchMessages.foeKind(payload)))
+	elseif ctx.message then
 		table.insert(lines, ctx.message)
 	end
 	-- Za odešlého soupeře hraje počítač: připomínka po celý souboj (zpráva o odchodu se hned přepíše).

@@ -63,6 +63,7 @@ type Fields = {
 	button: TextButton,
 	coins: TextLabel,
 	coinsPill: Frame,
+	settingsSlot: Frame, -- místo pro tlačítko Nastavení vpravo od mincí (vkládá ho SettingsView)
 	window: Frame,
 	tabAlbum: TextButton,
 	tabColors: TextButton,
@@ -182,6 +183,14 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 	coins.TextWrapped = false
 	coins.Position = UDim2.fromOffset(48, 0)
 	coins.Size = UDim2.new(1, -56, 1, 0)
+
+	-- Místo pro Nastavení vpravo od mincí.
+	local settingsSlot = Instance.new("Frame")
+	settingsSlot.Name = "NastaveniMisto"
+	settingsSlot.BackgroundTransparency = 1
+	settingsSlot.Position = UDim2.fromOffset(12 + BUTTON_W + 10 + 130 + 10, 10)
+	settingsSlot.Size = UDim2.fromOffset(170, BUTTON_H)
+	settingsSlot.Parent = gui
 
 	-- Okno alba přes střed obrazovky.
 	local window = Instance.new("Frame")
@@ -401,6 +410,7 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		button = albumButton,
 		coins = coins,
 		coinsPill = pill,
+		settingsSlot = settingsSlot,
 		window = window,
 		tabAlbum = tabAlbum,
 		tabColors = tabColors,
@@ -618,6 +628,9 @@ function AlbumView._render(self: AlbumView)
 	self.coins.Text = tostring(coins)
 	-- Pilulka roste s počtem číslic.
 	self.coinsPill.Size = UDim2.fromOffset(48 + math.max(self.coins.TextBounds.X, 14 * #tostring(coins)) + 16, BUTTON_H)
+	-- Nastavení hned vpravo od pilulky.
+	local pill = self.coinsPill
+	self.settingsSlot.Position = UDim2.fromOffset(pill.Position.X.Offset + pill.Size.X.Offset + 10, pill.Position.Y.Offset)
 	for i, card in ColorShop.cards(s) do
 		local view = self.colorCards[i]
 		view.name.Text = card.name

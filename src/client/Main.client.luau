@@ -13,6 +13,7 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Hints = require(Shared:WaitForChild("Hints"))
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
 local Placement = require(Shared:WaitForChild("Placement"))
+local SettingsSync = require(Shared:WaitForChild("SettingsSync"))
 local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
 local ShotTimeline = require(Shared:WaitForChild("ShotTimeline"))
 local Targets = require(Shared:WaitForChild("Targets"))
@@ -26,6 +27,7 @@ local EnvironmentController = require(script.Parent.EnvironmentController)
 local IdleSea = require(script.Parent.IdleSea)
 local MatchMessages = require(script.Parent.MatchMessages)
 local MatchPanel = require(script.Parent.MatchPanel)
+local SettingsView = require(script.Parent.SettingsView)
 local ShotFx = require(script.Parent.ShotFx)
 local SoundFx = require(script.Parent.SoundFx)
 local Texts = require(script.Parent.Texts)
@@ -52,16 +54,17 @@ type Session = {
 	side: number,
 	apply: (payload: any) -> (),
 	cleanup: () -> (),
+	settingsChanged: (effectsChanged: boolean) -> (), -- volba z okna Nastavení
+	limitLine: () -> string?, -- odpočet nebo upozornění na tah pro okno Nastavení
 }
 local session: Session? = nil
 -- Poslední pohled ze serveru. Může přijít dřív, než se sezení spustí.
 local latest: any = nil
+-- Nastavení z okna Nastavení, ukládá se k postupu (SettingsSync, ProfileCore).
 -- Telefon: false kompaktní pohled s plochou mřížkou (výchozí), true hraní na 3D stole.
--- Platí, dokud hráč hru nezavře, i po odchodu od stolu. Nikam se neukládá.
 local standardView = false
--- Přepínače Zvuk a Efekty: platí stejně jako pohled, do zavření hry.
-local soundOn = true
 local fewerEffects = false -- méně efektů: bez letu, otřesu, záblesků, zrcadla a mlhy
+-- Zvuk hraje vždy, hlasitost řídí nabídka Robloxu.
 local sounds = SoundFx.new()
 -- Den a noc a pohyb okolí. Mimo stůl je vždy den.
 local environment = EnvironmentController.new()
@@ -76,8 +79,11 @@ local idleSea = IdleSea.new()
 -- Zvolená barva moře ze souhrnu postupu. U stolu se nemění (album je skryté).
 local seaColor: string? = nil
 local progressEvent = remotes:WaitForChild("Progress") :: RemoteEvent
+-- Převzetí uloženého nastavení ze souhrnu, přiřazuje se níž u okna Nastavení.
+local adoptSettings: (summary: any) -> () = function() end
 progressEvent.OnClientEvent:Connect(function(summary: any)
 	album:setSummary(summary)
+	adoptSettings(summary)
 	if type(summary) == "table" and type(summary.color) == "string" then
 		seaColor = summary.color
 		idleSea:setColor(summary.color)
@@ -103,6 +109,68 @@ local function landscape(): boolean
 	local size = Workspace.CurrentCamera.ViewportSize
 	return size.X >= size.Y
 end
+
+-- Okno Nastavení: změna platí hned, serveru jde konečný stav nejvýš jednou za SETTINGS_COOLDOWN.
+local settingsSync = SettingsSync.new()
+local settingsView: any
+local sendScheduled = false
+local function sendSettings()
+	local due = SettingsSync.due(settingsSync, os.clock())
+	if due then
+		progressRequest:FireServer("settings", due)
+	end
+	local waitFor = SettingsSync.wait(settingsSync, os.clock())
+	if waitFor and not sendScheduled then
+		sendScheduled = true
+		task.delay(waitFor + 0.02, function()
+			sendScheduled = false
+			sendSettings()
+		end)
+	end
+end
+-- Použije platné nastavení: okolí, okno a rozehraná partie.
+local function useSettings(effectsChanged: boolean)
+	fewerEffects = settingsSync.current.effects == "fewer"
+	standardView = settingsSync.current.view == "table"
+	environment:setFewerEffects(fewerEffects)
+	settingsView:setValues(fewerEffects, standardView)
+	local current = session
+	if current then
+		current.settingsChanged(effectsChanged)
+	end
+end
+settingsView = SettingsView.new({
+	onEffects = function(fewer: boolean)
+		SettingsSync.change(settingsSync, "effects", if fewer then "fewer" else "all")
+		useSettings(true)
+		sendSettings()
+	end,
+	onView = function(standard: boolean)
+		SettingsSync.change(settingsSync, "view", if standard then "table" else "grid")
+		useSettings(false)
+		sendSettings()
+	end,
+	onOpen = function(open: boolean)
+		-- Album a Nastavení nejsou otevřené naráz.
+		if open then
+			album:setOpen(false)
+		end
+		local current = session
+		settingsView:setLimit(if open and current then current.limitLine() else nil)
+	end,
+})
+settingsView:setSlot(album.settingsSlot)
+settingsView:setTouch(isPhone())
+adoptSettings = function(summary: any)
+	if type(summary) == "table" and SettingsSync.received(settingsSync, summary.settings, summary.loaded) then
+		useSettings(true)
+	end
+end
+-- Souhrn mohl přijít dřív, než bylo okno připravené.
+adoptSettings(album.summary)
+Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+	settingsView:setTouch(isPhone())
+end)
 
 -- Odchod od stolu: server hráče zvedne (akce leave). Skok je u stolu vypnutý, proto bez Humanoid.Jump.
 -- Sit = false jen urychlí vstávání na klientovi, sedadlo uvolní server.
@@ -170,6 +238,7 @@ local function start(tableId: string, side: number)
 	local viewToken = 0 -- číslo zapnutí: starý odklad návratu pozná, že už neplatí
 	local message: string? = nil -- zpráva po události, zmizí při dalším míření
 	local deadline: number? = nil -- os.clock() konce rozmístění
+	local limitText: string? = nil -- řádek limitu pro okno Nastavení (z posledního render)
 	-- Efekt výstřelu: do jeho konce je vidět stav před výstřelem a políčka se mění při dopadu.
 	local fx = ShotFx.new()
 	local banner = EndBanner.new()
@@ -380,17 +449,24 @@ local function start(tableId: string, side: number)
 		-- Lehký stůl: číslo zamířeného políčka pro tlačítko výstřelu.
 		local aimed = if aim.row and aim.col then aim.row * aim.col else nil
 		-- Texty a tlačítka počítá MatchMessages (stejný kód používá simulace partie v testech).
-		local view = MatchMessages.panel(payload, {
+		local ctx = {
 			tapToFire = aim.tapToFire,
 			touch = UserInputService.TouchEnabled,
 			effectBy = if effect then effect.by else nil,
+			effectNumber = if effect then effect.number else nil,
 			message = message,
 			hints = hintLines(),
 			aimed = aimed,
 			fired = aim.fired,
 			viewingOwn = viewingOwn,
 			viewSeconds = os.clock() - viewStart,
-		})
+		}
+		local view = MatchMessages.panel(payload, ctx)
+		-- Okno Nastavení ukazuje odpočet rozmísťování a upozornění na tah samo.
+		limitText = MatchMessages.limitLine(payload, ctx, secondsLeft())
+		if settingsView:isOpen() then
+			settingsView:setLimit(limitText)
+		end
 		local mine, foe = nil, nil
 		if p == "battle" or p == "finished" then
 			-- Výpis ukáže výstřel až po dopadu, do té doby ten předchozí.
@@ -398,6 +474,9 @@ local function start(tableId: string, side: number)
 			mine = if a then MatchPanel.shotLine(a.number, SIZE, a.hit) else nil
 			foe = if b then MatchPanel.shotLine(b.number, SIZE, b.hit) else nil
 		end
+		-- Telefon na výšku: místo na dva příklady (nebo na lehkém stole na delší zprávu s výpisem
+		-- výstřelů) jen při souboji. Při rozmísťování, v klidu a na konci je zpráva krátká.
+		flat:setEquationReserve(if shownPhase == "battle" then 2 else 0)
 		panel:render({
 			phase = shownPhase,
 			canStart = view.canStart,
@@ -513,7 +592,10 @@ local function start(tableId: string, side: number)
 			return
 		end
 		hold = nil
-		message = nil
+		-- Výsledek hráčova výstřelu zůstane i během letu střely soupeře, vlastní výstřel ho nahradí.
+		if by == "you" then
+			message = nil
+		end
 		effect = { by = by, number = shot.number, started = os.clock(), text = text }
 		board3d:setAnimate(true)
 		local desk: Board3D.Desk = if by == "you" then "enemy" else "own"
@@ -572,7 +654,6 @@ local function start(tableId: string, side: number)
 		end
 		local level = Config.TABLES[if payload then payload.tableLevel else 1] or Config.TABLES[1]
 		BoardModel.setLevel(aim, level.showNumbers, level.showSum, level.tapToFire)
-		flat:setLevelName(level.name)
 		deadline = if payload and type(payload.secondsLeft) == "number" then os.clock() + payload.secondsLeft else nil
 		local event = payload and payload.event
 		if type(event) == "table" then
@@ -695,30 +776,8 @@ local function start(tableId: string, side: number)
 			end
 		end,
 		onLeave = leaveSeat,
-		onView = function()
-			standardView = not standardView
-			flat:setView(standardView)
-			render()
-		end,
-		onSound = function()
-			soundOn = not soundOn
-			sounds:setEnabled(soundOn)
-			flat:setToggles(soundOn, fewerEffects)
-		end,
-		onEffects = function()
-			fewerEffects = not fewerEffects
-			environment:setFewerEffects(fewerEffects)
-			flat:setToggles(soundOn, fewerEffects)
-			-- Běžící efekt se dokončí hned, mlha zmizí nebo se vrátí.
-			if fewerEffects then
-				finishEffect()
-			end
-			syncFog(nil)
-			render()
-		end,
 	})
-	flat:setView(standardView)
-	flat:setToggles(soundOn, fewerEffects)
+	settingsView:setSlot(flat.settingsSlot)
 	panel = MatchPanel.new(flat, {
 		onStart = function()
 			if phase() == "idle" and payload.canStart and not payload.waitingAgain then
@@ -778,7 +837,8 @@ local function start(tableId: string, side: number)
 	table.insert(
 		connections,
 		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-			if processed then
+			-- Otevřené Nastavení nepropustí klepnutí ani klávesy, míření a číslo zůstanou.
+			if processed or settingsView:isOpen() then
 				return
 			end
 			local kind = input.UserInputType
@@ -830,6 +890,9 @@ local function start(tableId: string, side: number)
 			if s and s ~= shown and phase() == "placing" then
 				shown = s
 				panel:setSeconds(s)
+				if settingsView:isOpen() then
+					settingsView:setLimit(Texts.secondsLeft(s))
+				end
 			end
 			task.wait(0.2)
 		end
@@ -839,8 +902,23 @@ local function start(tableId: string, side: number)
 		tableId = tableId,
 		side = side,
 		apply = apply,
+		settingsChanged = function(effectsChanged: boolean)
+			-- Méně efektů: běžící efekt se dokončí hned, mlha zmizí nebo se vrátí.
+			if effectsChanged then
+				if fewerEffects then
+					finishEffect()
+				end
+				syncFog(nil)
+			end
+			render()
+		end,
+		limitLine = function(): string?
+			return limitText
+		end,
 		cleanup = function()
 			alive = false
+			settingsView:setSlot(album.settingsSlot)
+			settingsView:setLimit(nil)
 			for _, connection in connections do
 				connection:Disconnect()
 			end

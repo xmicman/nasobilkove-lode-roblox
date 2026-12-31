@@ -135,6 +135,12 @@ function Client.color(self: Client, action: any, id: any, pause: number?): strin
 	return self.world.profile.color(self.player, action, id)
 end
 
+-- Změna nastavení jako ProgressRequest("settings", raw).
+function Client.settings(self: Client, raw: any, pause: number?): boolean
+	self.world:advance(pause or 0.6)
+	return self.world.profile.settings(self.player, raw)
+end
+
 -- Při prohlížení vlastního moře se jako ve hře nic nepošle.
 function Client.fire(self: Client, n: any, pause: number?)
 	if self:isViewing() then

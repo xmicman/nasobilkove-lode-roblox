@@ -110,7 +110,7 @@ Dokud hráč sedí u stolu, tlačítko Album ani okno alba se MUST NOT ukazovat.
 - **THEN** vidí všechny čtyři barvy s náhledem a tlačítky aspoň 44 bodů velkými bez posouvání stránky
 
 ### Requirement: Uložení postupu
-Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, objevy, dnešní úkol, počet splněných dnů, koupené barvy a zvolenou barvu tak, aby přežily odpojení i nový server. Ukládá se po konci partie, po nákupu, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
+Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, objevy, dnešní úkol, počet splněných dnů, koupené barvy, zvolenou barvu a nastavení (Efekty, Zobrazení) tak, aby přežily odpojení i nový server. Ukládá se po konci partie, po nákupu, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
 
 #### Scenario: Odpojení uprostřed partie
 - **WHEN** hráč v partii získal 30 mincí a kartu 24 a pak se odpojí
@@ -128,6 +128,14 @@ Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, obj
 - **WHEN** se připojí hráč, který má z doby před barvami uloženo 900 mincí
 - **THEN** má 900 mincí k utrácení, 900 získaných celkem a Modré moře
 
+#### Scenario: Uložený stav bez nastavení
+- **WHEN** se připojí hráč, který má uložený postup z doby před nastavením
+- **THEN** má Efekty „vše“ a na telefonu Mřížku a jeho mince a karty zůstanou
+
+#### Scenario: Nastavení na jiném serveru
+- **WHEN** hráč nastaví Efekty na „méně“ a připojí se na jiný server téže hry
+- **THEN** má Efekty „méně“
+
 ### Requirement: Výpadek ukládání
 Když uložený stav nejde načíst nebo uložit, hra SHALL běžet dál beze změny a hráči MUST NOT nic hlásit. Odměny se drží v paměti serveru a načtení i uložení se zkouší znovu. Uložený stav MUST NOT přepsat prázdným nebo starším stavem. Co hráč získal během výpadku, se po úspěšném načtení přičte.
 
@@ -140,7 +148,7 @@ Když uložený stav nejde načíst nebo uložit, hra SHALL běžet dál beze zm
 - **THEN** partie i odměny v souhrnu fungují a ve výstupu je jen upozornění pro vývojáře
 
 ### Requirement: Klient vidí jen svůj postup
-Server SHALL posílat každému klientovi jen jeho vlastní mince, výhry, karty, objevy, denní úkol a barvy. Postup jiných hráčů a nic z uloženého stavu soupeře MUST NOT dostat, kromě jmen, výher a získaných mincí v žebříčku. Klient nemůže mince ani karty změnit, jen si vyžádat svůj stav, koupit barvu a zvolit barvu.
+Server SHALL posílat každému klientovi jen jeho vlastní mince, výhry, karty, objevy, denní úkol a barvy. Postup jiných hráčů a nic z uloženého stavu soupeře MUST NOT dostat, kromě jmen, výher a získaných mincí v žebříčku. Klient nemůže mince ani karty změnit, jen si vyžádat svůj stav, koupit barvu, zvolit barvu a změnit nastavení. Server u nastavení MUST ověřit typy, povolené hodnoty a četnost.
 
 #### Scenario: Partie dvou hráčů
 - **WHEN** hráč na `Seat1` dostane souhrn na konci partie
@@ -153,6 +161,18 @@ Server SHALL posílat každému klientovi jen jeho vlastní mince, výhry, karty
 #### Scenario: Příliš časté nákupy
 - **WHEN** klient pošle 10 požadavků na nákup během 0,5 sekundy
 - **THEN** server zpracuje nejvýš ten první a barvu prodá nejvýš jednou
+
+#### Scenario: Neplatné nastavení
+- **WHEN** klient pošle nastavení s Efekty „hodně“ nebo s polem mince
+- **THEN** server ho celé zahodí a uložené nastavení se nezmění
+
+#### Scenario: Příliš časté změny nastavení
+- **WHEN** klient pošle 10 změn nastavení během 0,5 sekundy
+- **THEN** server zpracuje nejvýš první z nich
+
+#### Scenario: Rychlé přepínání
+- **WHEN** hráč během 0,3 sekundy přepne Efekty na „méně“, „vše“ a „méně“
+- **THEN** po připojení na jiný server má Efekty „méně“
 
 ### Requirement: Podoba odznaků
 Každý ze šesti objevů SHALL mít vlastní odznak: kulatou medaili vlastní barvy se značkou. Žádné dva odznaky MUST NOT mít stejnou barvu. Odznaky MUST být nakreslené z prvků rozhraní hry, bez obrázků nahraných na Roblox, a MUST vypadat stejně na počítači, telefonu i ve webové verzi. Nezískaný objev má šedou medaili s otazníkem, která neprozradí jeho barvu ani značku.

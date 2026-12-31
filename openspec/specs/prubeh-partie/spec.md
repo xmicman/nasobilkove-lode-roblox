@@ -191,11 +191,23 @@ Na lehkém stole SHALL být místo klávesnice jedno tlačítko výstřelu. Po z
 - **THEN** tlačítko je neaktivní s druhým řádkem „už jsi zkusil“ a hra napíše „24 už jsi zkusil, vyber jiné číslo.“
 
 ### Requirement: Zpráva o výstřelu bez nápisu Super-bomba
-Zpráva o výsledku výstřelu MUST NOT na žádném stole obsahovat nápis „Super-bomba!“. Kolik políček číslo zasáhlo, ukazuje výpis výstřelů a na lehkém stole dosah čísla.
+Zpráva o výsledku výstřelu SHALL na všech stolech říct jen, kdo střílel, jaké číslo, výsledek a kdo je na tahu, ve tvaru „Počítač vystřelil číslo 40. Jen voda. Jsi na tahu!“. Zpráva MUST NOT obsahovat rozklad čísla na příklady ani nápis „Super-bomba!“. Žádný text ve hře MUST NOT obsahovat zápis se dvěma rovnítky. Kolik políček číslo zasáhlo, ukazuje výpis výstřelů a na lehkém stole dosah čísla.
 
 #### Scenario: Počítač vystřelí 40
 - **WHEN** počítač na kterémkoli stole vystřelí 40 a trefí jen vodu
-- **THEN** zpráva zní „Počítač vystřelil 40 = 4 × 10 = 5 × 8. Jen voda. Jsi na tahu!“ bez „Super-bomba!“
+- **THEN** zpráva zní „Počítač vystřelil číslo 40. Jen voda. Jsi na tahu!“ bez „Super-bomba!“
+
+#### Scenario: Soupeř zasáhne
+- **WHEN** v partii dvou hráčů hráč na `Seat2` vystřelí 12 a zasáhne jedno políčko lodi hráče na `Seat1`
+- **THEN** hráč na `Seat1` vidí „Soupeř vystřelil číslo 12. 1 zásah! Jsi na tahu!“
+
+#### Scenario: Hráč zasáhne
+- **WHEN** hráč vystřelí 24 a zasáhne jedno políčko lodi soupeře
+- **THEN** vidí „Vystřelil jsi číslo 24. 1 zásah!“
+
+#### Scenario: Potopení
+- **WHEN** hráč vystřelí 30 a zásahem potopí loď
+- **THEN** vidí „Vystřelil jsi číslo 30. 1 zásah! Loď je potopená!“
 
 ### Requirement: Výsledek až po dopadu
 Během letu SHALL hra ukazovat moře ve stavu před výstřelem. Každé políčko MUST změnit vzhled až při svém dopadu a zpráva s výsledkem se MUST ukázat nejpozději 2,2 sekundy po výstřelu. Když během efektu přijde další stav ze serveru, efekt se MUST přeskočit a ukázat nejnovější stav. Na telefonu v kompaktním pohledu se během letu SHALL ukázat 3D stůl a po dopadu vrátit plochá mřížka. Když má hráč Efekty nastavené na „méně“, MUST se políčka i zpráva změnit hned po výstřelu.
@@ -206,7 +218,7 @@ Během letu SHALL hra ukazovat moře ve stavu před výstřelem. Každé políč
 
 #### Scenario: Zpráva po dopadu
 - **WHEN** hráč vystřelí 24
-- **THEN** nejpozději za 2,2 sekundy uvidí „Vystřelil jsi 24 = 3 × 8 = 4 × 6.“ s výsledkem
+- **THEN** nejpozději za 2,2 sekundy uvidí „Vystřelil jsi číslo 24.“ s výsledkem
 
 #### Scenario: Přeskočení efektu
 - **WHEN** střely hráče ještě letí a ze serveru už přijde stav s dalším výstřelem počítače
@@ -218,7 +230,7 @@ Během letu SHALL hra ukazovat moře ve stavu před výstřelem. Každé políč
 
 #### Scenario: Méně efektů
 - **WHEN** hráč má Efekty na „méně“ a vystřelí 24
-- **THEN** všechna čtyři políčka ukážou výsledek hned a hned je vidět i zpráva „Vystřelil jsi 24 = 3 × 8 = 4 × 6.“ s výsledkem
+- **THEN** všechna čtyři políčka ukážou výsledek hned a hned je vidět i zpráva „Vystřelil jsi číslo 24.“ s výsledkem
 
 ### Requirement: Výrazný konec partie
 Po dopadu posledního výstřelu partie SHALL nahoře uprostřed obrazovky vyskočit velký nápis s výsledkem a počtem výstřelů obou hráčů. Nápis MUST zůstat, dokud hráč neklepne na Hrát znovu nebo Odejít, a MUST NOT zakrýt moře soupeře. Při výhře SHALL z horního okraje 3 sekundy padat konfety. Nápis prohry MUST být klidný, bez konfet a nehodnotí hráče.
@@ -263,7 +275,7 @@ Když během souboje dvou hráčů jeden odejde, SHALL za něj dohrát počíta�
 
 #### Scenario: Po dalším výstřelu
 - **WHEN** za odešlého hráče na `Seat2` vystřelil počítač číslo 12 a netrefil
-- **THEN** hráč na `Seat1` vidí „Počítač vystřelil 12 = 2 × 6 = 3 × 4. Jen voda. Jsi na tahu!“ a pod tím „Za soupeře teď hraje počítač.“
+- **THEN** hráč na `Seat1` vidí „Počítač vystřelil číslo 12. Jen voda. Jsi na tahu!“ a pod tím „Za soupeře teď hraje počítač.“
 
 ### Requirement: Limit na tah
 V partii dvou hráčů SHALL hráč na tahu po 60 sekundách bez výstřelu dostat laskavé upozornění. Po dalších 60 sekundách MUST tah propadnout a přejít na soupeře. Po třetím propadnutí v partii SHALL za hráče dohrát počítač. Odpočet se MUST NOT ukazovat. V partii s počítačem limit neplatí.
@@ -293,8 +305,27 @@ V partii dvou hráčů SHALL zprávy a texty mluvit o soupeři, v partii s poč�
 
 #### Scenario: Výstřel soupeře
 - **WHEN** hráč na `Seat2` vystřelí 12 a netrefí
-- **THEN** hráč na `Seat1` vidí „Soupeř vystřelil 12 = 2 × 6 = 3 × 4. Jen voda. Jsi na tahu!“
+- **THEN** hráč na `Seat1` vidí „Soupeř vystřelil číslo 12. Jen voda. Jsi na tahu!“
 
 #### Scenario: Prohra se soupeřem
 - **WHEN** hráč na `Seat2` potopí poslední loď hráče na `Seat1`
 - **THEN** hráč na `Seat1` vidí velký nápis „Tentokrát vyhrál soupeř.“ a „Výstřelů: ty 9, soupeř 10.“
+
+### Requirement: Zpráva hned po výstřelu
+Hned po výstřelu SHALL info ukázat první část zprávy, třeba „Vystřelil jsi číslo 24.“, a výsledek se MUST doplnit až po dopadu. Výsledek hráčova výstřelu MUST zůstat vidět i během letu střely soupeře, pod ním je první část zprávy soupeře, dokud ji nenahradí jeho výsledek. Platí pro hráče, počítač i soupeře na všech stolech.
+
+#### Scenario: Během letu vlastní střely
+- **WHEN** hráč vystřelí 24 a střely ještě letí
+- **THEN** info ukazuje „Vystřelil jsi číslo 24.“ bez výsledku
+
+#### Scenario: Po dopadu
+- **WHEN** střely čísla 24 dopadnou a jedna trefí loď
+- **THEN** info ukazuje „Vystřelil jsi číslo 24. 1 zásah!“
+
+#### Scenario: Během letu střely počítače
+- **WHEN** hráč trefil 24 jednou a počítač pak vystřelí 40, jehož střely ještě letí
+- **THEN** info ukazuje „Vystřelil jsi číslo 24. 1 zásah!“ a pod tím „Počítač vystřelil číslo 40.“
+
+#### Scenario: Méně efektů
+- **WHEN** hráč má Efekty na „méně“ a vystřelí 24
+- **THEN** hned vidí celou zprávu „Vystřelil jsi číslo 24. 1 zásah!“

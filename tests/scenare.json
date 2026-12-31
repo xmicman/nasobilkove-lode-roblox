@@ -297,5 +297,54 @@
       {"nazev": "Opakování a neznámé id", "objevy": ["trojice", "trojice", "neznamy"], "odznaky": ["trojice"]},
       {"nazev": "Všech šest", "objevy": ["dvojity_zasah", "soused", "prouzek", "trojice", "ctverec", "zrcadlo"], "odznaky": ["zrcadlo", "ctverec", "trojice", "prouzek", "soused", "dvojity_zasah"]}
     ]
+  },
+  "zprava": {
+    "popis": "Zpráva po výstřelu (Texts.shot a MatchMessages). behemLetu: info během efektu výstřelu (leti: you | foe) se zprávou z dřívějška. vystrely: kdo (ty, pocitac, souper), cislo, zasahy, potopeno, naTahu: po výstřelu soupeře je hráč na tahu -> text. Nikdy dvě rovnítka.",
+    "vystrely": [
+      {"kdo": "pocitac", "cislo": 40, "zasahy": 0, "potopeno": 0, "naTahu": true, "text": "Počítač vystřelil číslo 40. Jen voda. Jsi na tahu!"},
+      {"kdo": "souper", "cislo": 12, "zasahy": 1, "potopeno": 0, "naTahu": true, "text": "Soupeř vystřelil číslo 12. 1 zásah! Jsi na tahu!"},
+      {"kdo": "ty", "cislo": 24, "zasahy": 1, "potopeno": 0, "naTahu": false, "text": "Vystřelil jsi číslo 24. 1 zásah!"},
+      {"kdo": "ty", "cislo": 24, "zasahy": 2, "potopeno": 0, "naTahu": false, "text": "Vystřelil jsi číslo 24. 2 zásahy!"},
+      {"kdo": "ty", "cislo": 30, "zasahy": 1, "potopeno": 1, "naTahu": false, "text": "Vystřelil jsi číslo 30. 1 zásah! Loď je potopená!"},
+      {"kdo": "pocitac", "cislo": 49, "zasahy": 1, "potopeno": 1, "naTahu": true, "text": "Počítač vystřelil číslo 49. 1 zásah! Potopil ti loď! Jsi na tahu!"},
+      {"kdo": "souper", "cislo": 12, "zasahy": 0, "potopeno": 0, "naTahu": true, "text": "Soupeř vystřelil číslo 12. Jen voda. Jsi na tahu!"}
+    ],
+    "behemLetu": [
+      {"nazev": "Vlastní střela letí", "soupere": "computer", "leti": "you", "cislo": 24, "zprava": null, "lehky": false, "info": "Vystřelil jsi číslo 24."},
+      {"nazev": "Vlastní střela, stará zpráva zmizí", "soupere": "computer", "leti": "you", "cislo": 24, "zprava": null, "lehky": true, "info": "Vystřelil jsi číslo 24."},
+      {"nazev": "Střela počítače pod výsledkem hráče", "soupere": "computer", "leti": "foe", "cislo": 40, "zprava": "Vystřelil jsi číslo 24. 1 zásah!", "lehky": false, "info": "Vystřelil jsi číslo 24. 1 zásah!\nPočítač vystřelil číslo 40."},
+      {"nazev": "Střela soupeře na lehkém stole", "soupere": "player", "leti": "foe", "cislo": 12, "zprava": "Vystřelil jsi číslo 30. Jen voda.", "lehky": true, "info": "Vystřelil jsi číslo 30. Jen voda.\nSoupeř vystřelil číslo 12."},
+      {"nazev": "Střela počítače bez předchozí zprávy", "soupere": "computer", "leti": "foe", "cislo": 7, "zprava": null, "lehky": false, "info": "Počítač vystřelil číslo 7."}
+    ]
+  },
+  "nastaveni": {
+    "popis": "Nastavení hráče (Progress.settings, SettingsSync). Bez zvuku, ten řídí nabídka Robloxu. effects: all | fewer, view: grid | table. overeni: co poslal klient -> čisté nastavení nebo null (zahodit). klepnuti: [čas, volba, hodnota] -> odeslano: [čas, nastavení] při odesílání nejvýš jednou za 0,5 s.",
+    "vychozi": {"effects": "all", "view": "grid"},
+    "overeni": [
+      {"nazev": "Platné", "data": {"effects": "fewer", "view": "table"}, "vysledek": {"effects": "fewer", "view": "table"}},
+      {"nazev": "Výchozí", "data": {"effects": "all", "view": "grid"}, "vysledek": {"effects": "all", "view": "grid"}},
+      {"nazev": "Chybí klíč", "data": {"effects": "fewer"}, "vysledek": null},
+      {"nazev": "Zvuk navíc", "data": {"effects": "fewer", "view": "grid", "sound": false}, "vysledek": null},
+      {"nazev": "Pole mince", "data": {"effects": "fewer", "view": "grid", "coins": 5000}, "vysledek": null},
+      {"nazev": "Neznámá hodnota", "data": {"effects": "hodně", "view": "grid"}, "vysledek": null},
+      {"nazev": "Špatný typ", "data": {"effects": true, "view": 1}, "vysledek": null},
+      {"nazev": "Text místo tabulky", "data": "fewer", "vysledek": null},
+      {"nazev": "Seznam místo tabulky", "data": ["fewer", "table"], "vysledek": null}
+    ],
+    "ulozene": [
+      {"nazev": "Postup z doby před nastavením", "data": {"coins": 900, "cards": [24]}, "nastaveni": {"effects": "all", "view": "grid"}, "mince": 900},
+      {"nazev": "Uložené nastavení", "data": {"settings": {"effects": "fewer", "view": "table"}}, "nastaveni": {"effects": "fewer", "view": "table"}, "mince": 0},
+      {"nazev": "Poškozené nastavení", "data": {"coins": 50, "settings": {"effects": "x", "view": "table"}}, "nastaveni": {"effects": "all", "view": "grid"}, "mince": 50}
+    ],
+    "slouceni": [
+      {"nazev": "Změna vyhraje nad uloženým", "ulozeno": {"settings": {"effects": "all", "view": "table"}}, "zmeny": {"settings": {"effects": "fewer", "view": "grid"}}, "nastaveni": {"effects": "fewer", "view": "grid"}},
+      {"nazev": "Bez změny zůstane uložené", "ulozeno": {"coins": 10, "settings": {"effects": "fewer", "view": "table"}}, "zmeny": {"coins": 5}, "nastaveni": {"effects": "fewer", "view": "table"}}
+    ],
+    "klepnuti": [
+      {"nazev": "Jedno klepnutí", "klepnuti": [[0, "effects", "fewer"]], "odeslano": [[0, {"effects": "fewer", "view": "grid"}]]},
+      {"nazev": "Rychlé přepínání", "klepnuti": [[0, "effects", "fewer"], [0.1, "effects", "all"], [0.3, "effects", "fewer"]], "odeslano": [[0, {"effects": "fewer", "view": "grid"}], [0.5, {"effects": "fewer", "view": "grid"}]]},
+      {"nazev": "Dvě volby za sebou", "klepnuti": [[0, "effects", "fewer"], [0.2, "view", "table"]], "odeslano": [[0, {"effects": "fewer", "view": "grid"}], [0.5, {"effects": "fewer", "view": "table"}]]},
+      {"nazev": "Pomalé klepání", "klepnuti": [[0, "view", "table"], [2, "view", "grid"]], "odeslano": [[0, {"effects": "all", "view": "table"}], [2, {"effects": "all", "view": "grid"}]]}
+    ]
   }
 }

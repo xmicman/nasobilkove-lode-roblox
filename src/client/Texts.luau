@@ -11,10 +11,12 @@ local Texts = {
 	VIEW_3D = "3D stůl",
 	VIEW_GRID = "Mřížka",
 	-- Přepínače: popisek říká, co platí teď.
-	SOUND_ON = "Zvuk: ano",
-	SOUND_OFF = "Zvuk: ne",
-	EFFECTS_ALL = "Efekty: vše",
-	EFFECTS_FEWER = "Efekty: méně",
+	-- Okno Nastavení. Zvuk tu není, hlasitost řídí nabídka Robloxu.
+	SETTINGS = "Nastavení",
+	SETTINGS_EFFECTS = "Efekty",
+	EFFECTS_ALL = "vše",
+	EFFECTS_FEWER = "méně",
+	SETTINGS_VIEW = "Zobrazení",
 	-- Výzva, když ještě není zamířeno.
 	AIM_PROMPT = "Klepni na políčko v moři soupeře.",
 	AIM_PROMPT_MOUSE = "Klikni na políčko v moři soupeře.",
@@ -175,18 +177,6 @@ function Texts.secondsLeft(seconds: number): string
 	return `Zbývá {seconds} s`
 end
 
--- Rozklady čísla v mřížce: „3 × 8 = 4 × 6“ (každá dvojice jednou, menší číslo první).
-function Texts.factors(n: number, size: number): string
-	local parts = {}
-	for a = 1, size do
-		local b = n // a
-		if n % a == 0 and a <= b and b <= size then
-			table.insert(parts, `{a} × {b}`)
-		end
-	end
-	return table.concat(parts, " = ")
-end
-
 -- Soupeř je počítač ("computer"), nebo druhý hráč ("player"). Bez údaje počítač.
 local function isPlayer(foe: string?): boolean
 	return foe == "player"
@@ -208,20 +198,17 @@ function Texts.lost(foe: string?): string
 	return if isPlayer(foe) then Texts.LOST_PLAYER else Texts.LOST
 end
 
--- Zpráva po výstřelu. byYou: vystřelil hráč, jinak soupeř (počítač, nebo druhý hráč).
--- superBomb se ve zprávě neukazuje, kolik políček číslo zasáhlo, je vidět ve výpisu výstřelů.
-function Texts.shot(
-	byYou: boolean,
-	n: number,
-	size: number,
-	hits: number,
-	sunk: number,
-	_superBomb: boolean,
-	foe: string?
-): string
+-- Zpráva po výstřelu: kdo, číslo a výsledek, bez rozkladu na příklady (ty jsou ve výpisu výstřelů).
+-- byYou: vystřelil hráč, jinak soupeř (počítač, nebo druhý hráč). Dvě rovnítka děti ještě neznají.
+-- První část zprávy, ukáže se hned po výstřelu: „Vystřelil jsi číslo 24.“ Výsledek se doplní po dopadu.
+function Texts.shotStart(byYou: boolean, n: number, foe: string?): string
 	local who = if byYou then "Vystřelil jsi" elseif isPlayer(foe) then "Soupeř vystřelil" else "Počítač vystřelil"
+	return `{who} číslo {n}.`
+end
+
+function Texts.shot(byYou: boolean, n: number, hits: number, sunk: number, foe: string?): string
 	local result = if hits > 0 then plural(hits, "zásah", "zásahy", "zásahů") .. "!" else Texts.WATER
-	local parts = { `{who} {n} = {Texts.factors(n, size)}.`, result }
+	local parts = { Texts.shotStart(byYou, n, foe), result }
 	if sunk > 0 then
 		table.insert(parts, if byYou then Texts.SUNK else Texts.FOE_SUNK)
 	end

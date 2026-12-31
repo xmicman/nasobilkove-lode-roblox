@@ -110,12 +110,15 @@ function ProfileService.start()
 		warn(`[ProfileService] Úložiště postupu není k dispozici, hraje se bez ukládání: {startWarning}`)
 	end
 
-	-- Bez dat: klient si žádá svůj stav. Jinak nákup nebo volba barvy, vše se ověří v ProfileCore.
-	request.OnServerEvent:Connect(function(player: Player, action: any, id: any)
+	-- Bez dat: klient si žádá svůj stav. "settings": změna nastavení. Jinak nákup nebo volba barvy.
+	-- Vše se ověří v ProfileCore (typy, povolené hodnoty, četnost).
+	request.OnServerEvent:Connect(function(player: Player, action: any, data: any)
 		if action == nil then
 			c.request(player)
+		elseif action == "settings" then
+			c.settings(player, data)
 		else
-			c.color(player, action, id)
+			c.color(player, action, data)
 		end
 	end)
 	Players.PlayerAdded:Connect(c.added)

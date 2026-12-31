@@ -58,6 +58,27 @@ return function(expect: (string, any, any) -> ())
 	battle.turnWarning = true
 	expect("upozornění na tah", MatchMessages.panel(battle, ctx()).info, Texts.TURN_WARNING)
 	expect("upozornění jen bez letící střely", MatchMessages.panel(battle, ctx({ effectBy = "you" })).info, Texts.SHOT_FLYING)
+	-- Zpráva hned po výstřelu, výsledek po dopadu (scénáře zprava.behemLetu)
+	do
+		local data = serde.decode("json", fs.readFile("tests/scenare.json"))
+		for _, c in data.zprava.behemLetu do
+			local payload = { phase = "battle", foe = c.soupere, yourTurn = c.leti == "foe", shots = {}, foeShots = {} }
+			local cc = ctx({ tapToFire = c.lehky, effectBy = c.leti, effectNumber = c.cislo, message = c.zprava })
+			expect(`během letu: {c.nazev}`, MatchMessages.panel(payload, cc).info, c.info)
+		end
+	end
+	-- Řádek limitu v okně Nastavení
+	expect("nastavení: upozornění na tah", MatchMessages.limitLine(battle, ctx(), nil), Texts.TURN_WARNING)
+	expect("nastavení: bez odpočtu tahu", MatchMessages.limitLine(battle, ctx(), 42), Texts.TURN_WARNING)
+	battle.turnWarning = false
+	expect("nastavení: na tahu bez upozornění", MatchMessages.limitLine(battle, ctx(), 42), nil)
+	battle.turnWarning = true
+	expect(
+		"nastavení: odpočet rozmísťování",
+		MatchMessages.limitLine({ phase = "placing", ships = {}, ready = false }, ctx(), 40),
+		"Zbývá 40 s"
+	)
+	expect("nastavení: mimo partii nic", MatchMessages.limitLine({ phase = "idle" }, ctx(), nil), nil)
 	battle.turnWarning = false
 	battle.foeReplaced = true
 	battle.yourTurn = false
@@ -85,7 +106,7 @@ return function(expect: (string, any, any) -> ())
 	expect(
 		"výstřel soupeře",
 		MatchMessages.describe(shotPayload, { kind = "shot", by = "foe" }, false),
-		"Soupeř vystřelil 12 = 2 × 6 = 3 × 4. Jen voda. Jsi na tahu!"
+		"Soupeř vystřelil číslo 12. Jen voda. Jsi na tahu!"
 	)
 	expect("začíná soupeř", MatchMessages.describe(shotPayload, { kind = "start", first = "foe" }, false), "Začíná soupeř.")
 	expect(

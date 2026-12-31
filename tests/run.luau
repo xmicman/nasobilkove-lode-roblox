@@ -332,6 +332,7 @@ require("./colorshop")(expect)
 require("./zdroje")(expect)
 require("./lobby")(expect)
 require("./badges")(expect)
+require("./settings")(expect)
 require("./targets")(expect)
 require("./shottimeline")(expect)
 

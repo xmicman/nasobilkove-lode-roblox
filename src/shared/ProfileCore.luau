@@ -40,6 +40,7 @@ type Entry = {
 	scheduled: boolean,
 	lastRequest: number,
 	lastPurchase: number,
+	lastSettings: number,
 	player: Player, -- komu postup patří (i po odchodu, kvůli zápisu do žebříčku)
 }
 
@@ -53,6 +54,7 @@ export type Core = {
 	saveSoon: (player: Player) -> (),
 	request: (player: Player) -> (),
 	color: (player: Player, action: any, id: any) -> string?,
+	settings: (player: Player, raw: any) -> boolean,
 	saveAll: () -> (),
 	inFlight: () -> number,
 	state: (player: Player) -> Progress.State?, -- pro testy
@@ -74,7 +76,10 @@ function ProfileCore.new(env: Env): Core
 	local function push(player: Player)
 		local entry = entries[player]
 		if entry and env.connected(player) then
-			env.send(player, Progress.summary(entry.state, env.today()))
+			local summary = Progress.summary(entry.state, env.today())
+			-- Klient převezme uložené nastavení, až když je postup načtený.
+			summary.loaded = entry.loaded
+			env.send(player, summary)
 		end
 	end
 
@@ -88,6 +93,7 @@ function ProfileCore.new(env: Env): Core
 			and d.spent == 0
 			and #d.colors == 0
 			and d.color == nil
+			and d.settings == nil
 	end
 
 	-- Uloží změny. Jde i před načtením: update je s uloženým stavem jen spojí.
@@ -200,6 +206,7 @@ function ProfileCore.new(env: Env): Core
 			scheduled = false,
 			lastRequest = -math.huge,
 			lastPurchase = -math.huge,
+			lastSettings = -math.huge,
 			player = player,
 		}
 		if not env.store then
@@ -299,6 +306,30 @@ function ProfileCore.new(env: Env): Core
 			core.saveSoon(player)
 		end
 		return code
+	end
+
+	-- Změna nastavení od klienta: celé nastavení, nejvýš jednou za SETTINGS_COOLDOWN.
+	-- Přijme se i před načtením: jde do delty a po načtení vyhraje nad uloženým.
+	function core.settings(player: Player, raw: any): boolean
+		local entry = entries[player]
+		if not entry then
+			return false
+		end
+		local now = env.now()
+		if now - entry.lastSettings < Config.SETTINGS_COOLDOWN then
+			return false
+		end
+		local clean = Progress.settings(raw)
+		if not clean then
+			return false
+		end
+		entry.lastSettings = now
+		entry.state.settings = clean
+		entry.delta.settings = table.clone(clean)
+		push(player)
+		-- Bez okamžitého zápisu: uloží se do PROFILE_SAVE_SECONDS a vždy při odchodu ze hry.
+		scheduleSave(player)
+		return true
 	end
 
 	-- Vypínání serveru: uložit všechny.

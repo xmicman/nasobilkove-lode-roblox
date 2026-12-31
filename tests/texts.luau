@@ -1,5 +1,8 @@
 --!strict
 -- Testy textů pro děti. Spouští je tests/run.luau.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local MathUtils = require("../src/shared/MathUtils")
 local Texts = require("../src/client/Texts")
 
 return function(expect: (string, any, any) -> ())
@@ -9,24 +12,22 @@ return function(expect: (string, any, any) -> ())
 	expect("součet", Texts.sumTerms(6, 5), "5 + 5 + 5 + 5 + 5 + 5")
 	expect("soused", Texts.neighbour(24, 4), "od souseda 24: 24 + 4")
 	expect("soused odečíst", Texts.neighbour(32, -4), "od souseda 32: 32 − 4")
-	expect("rozklady 24", Texts.factors(24, 10), "3 × 8 = 4 × 6")
-	expect("rozklady 49", Texts.factors(49, 10), "7 × 7")
 	expect("příklad", Texts.equation(6, 5), "6 × 5 = ?")
 	expect("příklad s číslem", Texts.equation(6, 5, "3"), "6 × 5 = 3")
 	expect(
 		"zásah dvou políček",
-		Texts.shot(true, 24, 10, 2, 0, true),
-		"Vystřelil jsi 24 = 3 × 8 = 4 × 6. 2 zásahy!"
+		Texts.shot(true, 24, 2, 0),
+		"Vystřelil jsi číslo 24. 2 zásahy!"
 	)
-	expect("potopení", Texts.shot(true, 30, 10, 1, 1, false), "Vystřelil jsi 30 = 3 × 10 = 5 × 6. 1 zásah! Loď je potopená!")
-	expect("voda od počítače", Texts.shot(false, 49, 10, 0, 0, false), "Počítač vystřelil 49 = 7 × 7. Jen voda.")
+	expect("potopení", Texts.shot(true, 30, 1, 1), "Vystřelil jsi číslo 30. 1 zásah! Loď je potopená!")
+	expect("voda od počítače", Texts.shot(false, 49, 0, 0), "Počítač vystřelil číslo 49. Jen voda.")
 	expect("opakované číslo", Texts.error("repeated", 24), "24 už jsi zkusil, vyber jiné číslo.")
 	expect("mimo tabulku řeší MathUtils", Texts.error("not_in_table", 13), nil)
 	expect("neznámý kód", Texts.error("wrong_phase"), nil)
 	expect("otázka při odchodu", Texts.LEAVE_CONFIRM, "Opravdu odejít? Partie skončí.")
 	expect("odejít", Texts.LEAVE_YES, "Odejít")
 	expect("zůstat", Texts.LEAVE_NO, "Zůstat")
-	expect("počítač 40 bez super-bomby", Texts.shot(false, 40, 10, 0, 0, true), "Počítač vystřelil 40 = 4 × 10 = 5 × 8. Jen voda.")
+	expect("počítač 40 bez super-bomby", Texts.shot(false, 40, 0, 0), "Počítač vystřelil číslo 40. Jen voda.")
 	expect("součet s výsledkem", Texts.sumResult(4, 6), "6 + 6 + 6 + 6 = 24")
 	expect("proč 24", Texts.why(24), "Proč je tu 24?")
 	expect("dosah 24", Texts.reach(4), "zasáhne 4 pole")
@@ -34,6 +35,8 @@ return function(expect: (string, any, any) -> ())
 	expect("použité číslo na tlačítku", Texts.USED, "už jsi zkusil")
 	expect("vystřelit 24", Texts.fireNumber(24), "Vystřelit 24")
 	expect("začátek na lehkém stole", Texts.YOU_START_TAP, "Začínáš!")
+	expect("první část zprávy", Texts.shotStart(true, 24), "Vystřelil jsi číslo 24.")
+	expect("první část zprávy soupeře", Texts.shotStart(false, 12, "player"), "Soupeř vystřelil číslo 12.")
 	expect("let střely", Texts.SHOT_FLYING, "Střela letí…")
 	expect("let střely počítače", Texts.FOE_FLYING, "Letí střela počítače…")
 
@@ -44,8 +47,8 @@ return function(expect: (string, any, any) -> ())
 	expect("let střely soupeře", Texts.foeFlying("player"), "Letí střela soupeře…")
 	expect(
 		"výstřel soupeře",
-		Texts.shot(false, 12, 10, 0, 0, false, "player") .. " " .. Texts.NOW_YOU,
-		"Soupeř vystřelil 12 = 2 × 6 = 3 × 4. Jen voda. Jsi na tahu!"
+		Texts.shot(false, 12, 0, 0, "player") .. " " .. Texts.NOW_YOU,
+		"Soupeř vystřelil číslo 12. Jen voda. Jsi na tahu!"
 	)
 	expect("prohra se soupeřem", Texts.lost("player"), "Tentokrát vyhrál soupeř.")
 	expect("prohra s počítačem", Texts.lost("computer"), "Tentokrát vyhrál počítač.")
@@ -97,8 +100,51 @@ return function(expect: (string, any, any) -> ())
 	expect("dny a výhry", { Texts.days(4), Texts.wins(12) }, { "Splněné dny: 4", "Výhry: 12" })
 	expect("přepnout na 3D stůl", Texts.VIEW_3D, "3D stůl")
 	expect("přepnout na mřížku", Texts.VIEW_GRID, "Mřížka")
-	expect("zvuk zapnutý", Texts.SOUND_ON, "Zvuk: ano")
-	expect("zvuk vypnutý", Texts.SOUND_OFF, "Zvuk: ne")
-	expect("všechny efekty", Texts.EFFECTS_ALL, "Efekty: vše")
-	expect("méně efektů", Texts.EFFECTS_FEWER, "Efekty: méně")
+	expect("nastavení", Texts.SETTINGS, "Nastavení")
+	expect("volba efekty", { Texts.SETTINGS_EFFECTS, Texts.EFFECTS_ALL, Texts.EFFECTS_FEWER }, { "Efekty", "vše", "méně" })
+	expect("volba zobrazení", Texts.SETTINGS_VIEW, "Zobrazení")
+	expect("bez přepínače zvuku", { (Texts :: any).SOUND_ON, (Texts :: any).SOUND_OFF }, { nil, nil })
+
+	-- Zpráva po výstřelu (scénáře zprava)
+	local data = serde.decode("json", fs.readFile("tests/scenare.json"))
+	for _, c in data.zprava.vystrely do
+		local foe = if c.kdo == "souper" then "player" else "computer"
+		local text = Texts.shot(c.kdo == "ty", c.cislo, c.zasahy, c.potopeno, foe)
+		if c.naTahu then
+			text ..= " " .. Texts.NOW_YOU
+		end
+		expect(`zpráva: {c.text}`, text, c.text)
+	end
+
+	-- Nikde dvě rovnítka: všechny texty v Texts a zprávy pro všech 42 čísel.
+	local function twoEquals(text: string): boolean
+		local _, count = string.gsub(text, "=", "")
+		return count >= 2
+	end
+	local found: { string } = {}
+	local function scan(value: any, path: string)
+		if type(value) == "string" then
+			if twoEquals(value) then
+				table.insert(found, path)
+			end
+		elseif type(value) == "table" then
+			for key, inner in value do
+				scan(inner, `{path}.{key}`)
+			end
+		end
+	end
+	scan(Texts, "Texts")
+	for _, n in MathUtils.tableNumbers() do
+		for _, byYou in { true, false } do
+			for _, foe in { "computer", "player" } do
+				for _, hs in { { 0, 0 }, { 1, 0 }, { 2, 1 } } do
+					local text = Texts.shot(byYou, n, hs[1], hs[2], foe)
+					if twoEquals(text) then
+						table.insert(found, text)
+					end
+				end
+			end
+		end
+	end
+	expect("žádný text se dvěma rovnítky", found, {})
 end

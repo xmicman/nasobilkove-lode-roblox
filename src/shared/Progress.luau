@@ -20,6 +20,12 @@ export type State = {
 	dailyShots: { number }, -- různá čísla dnešní řady
 	dailyDone: boolean,
 	completedDays: number,
+	settings: Settings?, -- nastavení; nil = výchozí (v deltě: hráč nic nezměnil)
+}
+
+export type Settings = {
+	effects: string, -- "all" | "fewer"
+	view: string, -- "grid" | "table"
 }
 
 -- Co hráč získal jedním výstřelem, výhrou nebo za celou partii.
@@ -45,6 +51,8 @@ export type Summary = {
 	dailyCount: number,
 	dailyNeeded: number,
 	dailyDone: boolean,
+	settings: Settings,
+	loaded: boolean?, -- doplní ProfileCore: postup je načtený z úložiště
 }
 
 Progress.FINDS = { "zrcadlo", "ctverec", "trojice", "prouzek", "soused", "dvojity_zasah" }
@@ -64,7 +72,38 @@ function Progress.new(): State
 		dailyShots = {},
 		dailyDone = false,
 		completedDays = 0,
+		settings = nil,
 	}
+end
+
+local SETTING_VALUES: { [string]: { any } } = {
+	effects = { "all", "fewer" },
+	view = { "grid", "table" },
+}
+
+function Progress.defaultSettings(): Settings
+	local d = Config.SETTINGS_DEFAULT
+	return { effects = d.effects, view = d.view }
+end
+
+-- Ověří nastavení od klienta nebo z úložiště: tabulka s právě klíči effects a view
+-- a povolenými hodnotami. Cokoli jiného vrátí nil (zahodí se celé).
+function Progress.settings(raw: any): Settings?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local count = 0
+	for key, value in raw do
+		local allowed = if type(key) == "string" then SETTING_VALUES[key] else nil
+		if not allowed or not table.find(allowed, value) then
+			return nil
+		end
+		count += 1
+	end
+	if count ~= 2 then
+		return nil
+	end
+	return { effects = raw.effects, view = raw.view }
 end
 
 function Progress.emptyGain(): Gain
@@ -179,6 +218,10 @@ function Progress.merge(saved: State, delta: State): State
 	end
 	if delta.color then
 		out.color = delta.color
+	end
+	-- Nastavení: vyhrává poslední změna.
+	if delta.settings then
+		out.settings = table.clone(delta.settings)
 	end
 	out.wins += delta.wins
 	out.completedDays += delta.completedDays
@@ -302,6 +345,7 @@ function Progress.sanitize(raw: any): State
 	if Progress.owns(p, raw.color) and raw.color ~= "modre" then
 		p.color = raw.color
 	end
+	p.settings = Progress.settings(raw.settings)
 	p.wins = count(raw.wins)
 	p.completedDays = count(raw.completedDays)
 	p.day = count(raw.day)
@@ -352,6 +396,7 @@ function Progress.summary(p: State, day: number): Summary
 		dailyCount = if today then #p.dailyShots else 0,
 		dailyNeeded = Config.DAILY_SHOTS,
 		dailyDone = today and p.dailyDone,
+		settings = if p.settings then table.clone(p.settings) else Progress.defaultSettings(),
 	}
 end
 
