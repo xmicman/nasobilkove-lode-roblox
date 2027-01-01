@@ -3,7 +3,7 @@
 Nahrazuje původní zadání. Vychází z webového prototypu, který je v `reference/prototyp.html`.
 
 ## 1. O co jde
-Dva hráči si sednou ke stolu a hrají lodě na násobilkové tabulce 10 × 10. Místo souřadnic střílí čísla: 24 zasáhne všechna políčka, kde řádek × sloupec = 24. Hra je pro děti od 7 let. Má je naučit tři věci:
+Dva hráči si sednou ke stolu a hrají lodě na násobilkové tabulce 10 × 10. Místo souřadnic střílí čísla: 24 zasáhne všechna políčka, kde řádek × sloupec = 24. Hra je pro děti od 7 let a procvičuje s nimi tři věci:
 - násobení je opakované sčítání,
 - na pořadí nezáleží (4 × 6 = 6 × 4),
 - jedno číslo má víc rozkladů.
@@ -81,15 +81,17 @@ Výhra nad počítačem se odměňuje stejně jako nad hráčem.
 
 ## 8. Bezpečnost a soukromí
 - Server ověřuje každý vstup a posílá jen `GameLogic.view`.
-- Ukládají se jen karty, objevy, mince, výhry, barvy a splněné dny.
+- Ukládají se jen karty, objevy, mince, výhry, barvy, splněné dny, nastavení a stav tutoriálu (`openspec/specs/postup-hrace`).
 - Hra nepotřebuje chat ani volný text.
 
-## 9. K rozhodnutí
-Tyhle body nejsou potvrzené. Návrh platí, dokud ho někdo nezmění.
+## 9. Rozhodnuto
+| Otázka | Rozhodnutí |
+|---|---|
+| Limit na tah, aby nikdo neblokoval stůl | jen v partii dvou hráčů: bez odpočtu, po 60 sekundách upozornění, po dalších 60 tah propadne, po třetím propadnutí dohraje počítač (`openspec/specs/prubeh-partie`) |
+| Počet stolů | dva od každé obtížnosti, 6 stolů a 12 hráčů na server (`openspec/specs/lobby`) |
+| Angličtina | čeština a angličtina, volba v Nastavení, texty v `src/client/lang` (`openspec/specs/jazyk`) |
 
+## 10. K rozhodnutí
 | Otázka | Návrh |
 |---|---|
-| Limit na tah, aby nikdo neblokoval stůl | žádný odpočet; po 60 sekundách nečinnosti upozornění, po dalších 60 tah propadne, po třetím propadnutí dohraje počítač |
 | Vyrovnání šancí dospělého a dítěte | zatím nic |
-| Počet stolů | dva od každé obtížnosti |
-| Angličtina | hotovo: volba v Nastavení, texty v `src/client/lang` (změna volba-jazyka) |

@@ -1,45 +1,36 @@
-# Podklady pro create.roblox.com
+# Publikování
 
-## Obrázky (`assets/publikovani/`)
-| Soubor | Kam | Rozměr |
-|---|---|---|
-| `ikona.png` | ikona hry | 1024 × 1024 |
-| `nahled-1-stul.png` | první náhled | 1920 × 1080 |
-| `nahled-2-super-bomba.png` | druhý náhled | 1920 × 1080 |
-| `nahled-3-album.png` | třetí náhled | 1920 × 1080 |
-| `odznak-*.png` | 8 odznaků | 512 × 512 |
+Podklad pro změnu `publikovani`. Stav: 1. 1. 2027.
 
-Náhledy jsou vizualizace. Před zveřejněním je nahraď záběry z hotové hry, aby odpovídaly tomu, co hráč uvidí.
+## Kde jsou materiály
+Stránku hry (název, popis, ikonu, náhledy) vede marketing na Google Drive účtu `mathfleetgame@gmail.com`, ve složce `marketing/`. V repozitáři se neudržují, jen se na ně odkazuje:
 
-## Texty
-**Název:** Násobilkové lodě
+| Co | Kde na Drive |
+|---|---|
+| název, podtitul, ikona, logo, barvy | `01-znacka/brand-identity.md` |
+| náhledy a co z nich platí | `04-stranka-na-robloxu/o-materialech.md` |
+| co hra umí a stav vydání | `00-kontext/fakta-o-hre.md` |
+| kdy a pro koho se vydává | `00-kontext/strategie.md` |
 
-**Popis:**
-> Schovej lodě, počítej a střílej! Ve hře Násobilkové lodě nestřílíš na souřadnice, ale na čísla. Vystřel 24 a zasáhneš všechna místa, kde násobením vyjde 24.
->
-> Hraj s kamarádem u jednoho stolu, nebo proti počítači.
-> Vyber si lehký, střední, nebo těžký stůl.
-> Sbírej karty všech 42 čísel tabulky a odhal jejich tajemství.
-> Každý den tě čeká jiná řada násobilky.
+- Veřejný název je **Math Fleet**, podtitul „Times Table Battleships“, popis anglicky. Je uložený přímo v Creator Hubu.
+- „Násobilkové lodě“ je český název uvnitř hry a v repozitáři.
+- Ikona je `01-znacka/math-fleet-ikona-1024.png`. Náhledy musí odpovídat tomu, co hráč ve hře uvidí.
 
-**Odznaky**
-| Soubor | Název | Popis |
-|---|---|---|
-| `odznak-zrcadlo` | Zrcadlo | Na pořadí nezáleží: a × b = b × a. |
-| `odznak-ctverec` | Čtverec | Číslo a × a leží přímo na zrcadle. |
-| `odznak-trojice` | Trojice | Odkryj jedním číslem přesně tři políčka. |
-| `odznak-prouzek` | Proužek | Vystřel prvočíslo. |
-| `odznak-soused` | Soused | Po zásahu tref loď hned vedle. |
-| `odznak-dvojity-zasah` | Dvojitý zásah | Tref jedním číslem lodě na dvou místech. |
-| `odznak-prvni-vyhra` | První výhra | Vyhraj svou první partii. |
-| `odznak-cele-album` | Celé album | Získej všech 42 karet. |
+## Odznaky
+Rozhodnuto 2026-12-31: odznaky jsou zatím jen ve hře, jako obrázek u objevu v albu (kreslí je `BadgeView`). Odznaky Robloxu v Creator Hubu se nezakládají, protože se nedají smazat a na profilu dítěte jsou vidět. Přidat je jde později ke stejným objevům, pokud o ně bude zájem.
 
-## Kdo hru uvidí (stav z prosince 2026, před publikováním ověř)
-- **Dospělí a důvěryhodní přátelé (16+):** stačí účet s ověřeným věkem.
-- **9 až 15 let:** navíc doklad totožnosti, dvoufázové ověření a hodnocení hry, při kterém ji musí během 60 dnů hrát 100 aktivních hráčů od 16 let.
-- **5 až 8 let:** navíc vratný poplatek nebo předplatné Roblox Plus či Premium trvající aspoň dva měsíce. Obsah smí být nejvýš Mild.
+## Nastavení v Creator Hubu
+- Po publikování restartovat servery. Starší server by při uložení smazal koupené barvy.
+- Vypnout komunikaci (chat je vypnutý i ve hře).
+- Dotazník obsahu neměnit: „Mild“ a „Violence (Repeated/Mild)“ odpovídají hře, pro Evropu vychází PEGI 3. Hra má lodě, rakety a kreslené výbuchy bez krve a bez postav, které by se zranily.
+- Limit serveru je 12 hráčů (6 stolů po 2 místech). Při změně počtu stolů se mění i tady.
+- Globální žebříček v seznamu hráčů: zaregistrovat `Wins_v1` nebo `Coins_v1` (Active leaderboard).
+- Měření hry je popsané v `docs/mereni.md`.
+
+## Kdo hru uvidí
+Stav z prosince 2026, před publikováním ověř na https://create.roblox.com/docs/en-us/production/publishing/kids-and-select.md
+
+- **Od 16 let:** stačí účet s ověřeným věkem. „Ages 16+“ nevyplývá z dotazníku obsahu.
+- **9 až 15 let:** navíc ověření totožnosti, dvoufázové ověření a 100 aktivních hráčů od 16 let během 60 dnů.
+- **5 až 8 let:** navíc vratný poplatek nebo předplatné Roblox Plus či Premium aspoň na dva měsíce. Obsah smí být nejvýš Mild.
 - Rodič může konkrétní hru svému dítěti povolit ručně.
-
-Zdroj: https://create.roblox.com/docs/en-us/production/publishing/kids-and-select.md
-
-V dotazníku o obsahu uveď lodě, rakety a kreslené výbuchy bez krve a bez postav, které by se zranily.

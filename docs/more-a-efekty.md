@@ -43,7 +43,7 @@ Každý zvuk hraje přesně v okamžiku efektu, ke kterému patří (časy z `Sh
 | prohra | klidná, laskavá znělka, ne smutná |
 
 - U čísla s více dopady, třeba 24, zní každý dopad zvlášť ve svém čase. Stejný zvuk se nepřekrývá víckrát najednou než dvakrát, ať to nepřebije ostatní.
-- Zvuky jdou vypnout tlačítkem a volba platí do odchodu ze hry, stejně jako přepínač pohledu na telefonu.
+- Hlasitost zvuků řídí nabídka Robloxu, vlastní vypínač zvuků hra nemá (změna `nastaveni`). Hudbu jde vypnout v Nastavení (změna `hudba`).
 - „Méně efektů“ zvuky nevypíná, jen zkrátí to, co se ukazuje.
 - Zvuky budou vygenerované (Suno nebo jiný generátor) a nahrané do Robloxu jako vlastní audio, případně z Creator Store s licencí pro Roblox. Licence generátoru musí dovolit použití ve hře. Id zvuků patří do `Config.luau`.
 

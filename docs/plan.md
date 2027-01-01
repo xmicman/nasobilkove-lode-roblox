@@ -55,14 +55,6 @@ Změna 1 je schválně první: největší neznámá je, jestli se na telefonu d
 
 Před `publikovani` přijdou ještě další požadavky na změny. Zapíšou se sem jako nové řádky.
 
-Odznaky (rozhodnuto 2026-12-31): zatím jen ve hře, jako obrázek u objevu v albu. Odznaky Robloxu v Creator Hubu (na profilu hráče) se nezakládají, protože se nedají smazat a na profilu dítěte jsou vidět. Přidat je jde později ke stejným objevům, pokud o ně bude zájem.
-
-Poznámky pro `publikovani`:
-- Po publikování restartovat servery. Starší server by při uložení smazal koupené barvy.
-- V Creator Hubu vypnout komunikaci (chat je vypnutý i ve hře).
-- Dotazník obsahu neměnit: „Mild“ a „Violence (Repeated/Mild)“ odpovídají hře, pro Evropu vychází PEGI 3.
-- „Ages 16+“ nevyplývá z dotazníku. Hráče pod 16 let Roblox pustí až po splnění podmínek: ověření totožnosti, dvoufázové ověření, poplatek nebo předplatné a 100 aktivních hráčů 16+ za 60 dní.
-- Limit serveru je 12 hráčů (6 stolů po 2 místech), nastavuje se v Creator Hubu. Při změně počtu stolů se mění i tam.
-- Globální žebříček v seznamu hráčů: zaregistrovat `Wins_v1` nebo `Coins_v1` v Creator Hubu (Active leaderboard).
+Podklady pro `publikovani` (nastavení v Creator Hubu, odznaky, kdo hru uvidí) jsou v `docs/publikovani.md`.
 
 Další na řadě je `publikovani`, pokud nepřijdou další požadavky. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.
