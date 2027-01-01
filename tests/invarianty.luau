@@ -500,7 +500,13 @@ return function(expect: Expect)
 			return bad
 		end
 
-		local untrue, judging = {}, {}
+		-- Anglická slova jako celá slova, česká jako začátek slova (skloňování).
+		local function found(lower: string, word: string): boolean
+			local pattern = if string.match(word, "^%a+$") then "%f[%a]" .. word .. "%f[%A]" else word
+			return string.find(lower, pattern) ~= nil
+		end
+
+		local untrue, judging, unclear = {}, {}, {}
 		for _, lang in { "cs", "en" } do
 			for _, text in composed(Texts.packs[lang]) do
 				for _, part in falseParts(text) do
@@ -508,14 +514,22 @@ return function(expect: Expect)
 				end
 				local lower = string.lower(text)
 				for _, word in data.zakazana do
-					-- Anglická slova jako celá slova, česká jako začátek slova (skloňování).
-					local pattern = if string.match(word, "^%a+$") then "%f[%a]" .. word .. "%f[%A]" else word
-					if string.find(lower, pattern) then
+					if found(lower, word) then
 						table.insert(judging, `{lang}: „{text}“ ({word})`)
 					end
 				end
+				-- Druhá třída: čísla, ne písmena (a × b), a žádná odborná slova (popisy-objevu).
+				for _, word in data.odborna do
+					if found(lower, word) then
+						table.insert(unclear, `{lang}: „{text}“ ({word})`)
+					end
+				end
+				if string.find(text, "%f[%a]%a × %a%f[%A]") then
+					table.insert(unclear, `{lang}: „{text}“ (písmena místo čísel)`)
+				end
 			end
 		end
+		expect("Texty pro druhou třídu bez písmen místo čísel a odborných slov", unclear, {})
 		expect("U1: žádný nepravdivý příklad ani dvě rovnítka", untrue, {})
 
 		-- Příklad u zamířeného políčka: všech 100 políček na každé obtížnosti, neodkryté i odkryté.

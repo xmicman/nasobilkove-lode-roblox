@@ -332,7 +332,11 @@ return function(expect: Expect)
 		expect(`{name}: partie běží dál`, { a:phase(), a.payload.foe, b.payload }, { "battle", "computer", nil })
 		local done = playOut(world, { a }, { hitNumbers(world:state().players[2].ships) })
 		expect(`{name}: dohráno`, done, true)
-		expect(`{name}: po konci volno`, world:sit(b, 2), true)
+		-- Postava počítače sedí, dokud nedoběhne efekt posledního výstřelu (postava-po-dopadu).
+		world:advance(Config.SHOT_END)
+		expect(`{name}: 2,2 s po konci ještě obsazené`, world:sit(b, 2), false)
+		world:advance(4 - Config.SHOT_END)
+		expect(`{name}: 4 s po konci volno`, world:sit(b, 2), true)
 		expect(`{name}: Seat2 smí hrát spolu`, { b:info(), b:buttons() }, { Texts.TOGETHER_HINT, { "Otočit (3 naležato)", "Náhodně", "Hrát spolu", "Odejít" } })
 		expect(`{name}: Seat1 nabídka`, a:buttons(), { "Hrát spolu", "Odejít" })
 		b:act("start")
@@ -363,7 +367,11 @@ return function(expect: Expect)
 		world:advance(Config.BOT_DELAY * 4)
 		expect(`{name}: jméno po výstřelech stejné`, world:computer()[2], captain)
 		local done = playOut(world, { a }, { hitNumbers(world:state().players[2].ships) })
-		expect(`{name}: konec partie bez postavy`, { done, world:computer() }, { true, { "", "" } })
+		expect(`{name}: 0 s po konci postava sedí`, { done, world:computer()[2] }, { true, captain })
+		world:advance(Config.SHOT_END)
+		expect(`{name}: 2,2 s po konci postava sedí`, { world:computer()[2], world:sit(c, 2) }, { captain, false })
+		world:advance(4 - Config.SHOT_END)
+		expect(`{name}: 4 s po konci bez postavy`, world:computer(), { "", "" })
 		expect(`{name}: po konci si sedne`, world:sit(c, 2), true)
 
 		-- Odchod při rozmísťování: partie se zruší, postava zmizí.
@@ -384,8 +392,12 @@ return function(expect: Expect)
 		expect(`{name}: postava za odešlého`, { world:computer()[1], isName(world:computer()[2], 2) }, { "", true })
 		expect(`{name}: odešlý ani třetí si nesedne`, { world:sit(p2, 2), world:sit(c, 2) }, { false, false })
 		expect(`{name}: cedulka`, TableSign.code(world.statuses.T1), "computer")
+		local replaced = world:computer()[2]
 		done = playOut(world, { p1 }, { hitNumbers(world:state().players[2].ships) })
-		expect(`{name}: po konci volno`, { done, world:computer(), world:sit(c, 2) }, { true, { "", "" }, true })
+		world:advance(Config.SHOT_END)
+		expect(`{name}: postava za odešlého sedí 2,2 s po konci`, { done, world:computer()[2] }, { true, replaced })
+		world:advance(4 - Config.SHOT_END)
+		expect(`{name}: po konci volno`, { world:computer(), world:sit(c, 2) }, { { "", "" }, true })
 
 		-- Třetí propadnutí: postava až po odchodu hráče.
 		world = World.new({ level = 2 })
@@ -408,6 +420,48 @@ return function(expect: Expect)
 		local before = world.match.match("T1").sides[1].name
 		world:stand(p1.player)
 		expect(`{name}: po odchodu postava`, { world:computer()[1], world:computer()[1] == before }, { before, true })
+	end
+
+	-- Postava počítače po konci partie sedí, dokud nedoběhne efekt posledního výstřelu (postava-po-dopadu).
+	do
+		local name = "Postava po dopadu"
+		expect(`{name}: sedí déle, než trvá efekt`, Config.CAPTAIN_STAY > Config.SHOT_END, true)
+
+		-- Prohra hráče: počítač potopí poslední loď.
+		local world = World.new()
+		local a, c = world:join("A"), world:join("C")
+		startVsComputer(world, a, 1)
+		local captain = world:computer()[2]
+		local done = playOut(world, { a }, { missNumbers(world:state().players[2].ships) })
+		expect(`{name}: počítač vyhrál`, { done, world:state().winner }, { true, 2 })
+		world:advance(Config.SHOT_END)
+		expect(`{name}: 2,2 s po prohře postava sedí`, { world:computer()[2], world:sit(c, 2) }, { captain, false })
+		world:advance(4 - Config.SHOT_END)
+		expect(`{name}: 4 s po prohře bez postavy`, world:computer(), { "", "" })
+
+		-- Hráč odejde hned po konci: postava stejně dosedí.
+		world = World.new()
+		a = world:join("A")
+		startVsComputer(world, a, 1)
+		captain = world:computer()[2]
+		done = playOut(world, { a }, { hitNumbers(world:state().players[2].ships) })
+		world:advance(1)
+		world:stand(a.player)
+		world:advance(Config.SHOT_END - 1)
+		expect(`{name}: po odchodu hráče postava dosedí`, { done, world:computer()[2] }, { true, captain })
+		world:advance(4 - Config.SHOT_END)
+		expect(`{name}: pak zmizí`, world:computer(), { "", "" })
+
+		-- Nová hra 1 s po konci: postava nové hry po 3 s od konce staré nezmizí.
+		world = World.new()
+		a = world:join("A")
+		startVsComputer(world, a, 1)
+		done = playOut(world, { a }, { hitNumbers(world:state().players[2].ships) })
+		world:advance(1 - 0.6)
+		a:act("again")
+		local fresh = world:computer()[2]
+		world:advance(Config.CAPTAIN_STAY + 1)
+		expect(`{name}: nová hra drží postavu`, { done, a:phase(), fresh ~= "", world:computer()[2] }, { true, "placing", true, fresh })
 	end
 
 	-- Odchod soupeře při rozmísťování
@@ -1079,11 +1133,130 @@ return function(expect: Expect)
 		expect(`{name}: první hraje s počítačem`, c:phase(), "battle")
 		local done = playOut(world, { c }, { hitNumbers(world:state().players[2].ships) })
 		expect(`{name}: dohráno`, done, true)
+		world:advance(Config.CAPTAIN_STAY + 0.1) -- postava počítače odejde až po dopadu
 		world:sit(d, 2)
 		expect(`{name}: druhý smí pokládat`, { d:phase(), d.payload.reason, d.payload.placing }, { "idle", "together", true })
 		d:act("random")
 		d:act("start")
 		c:act("again")
 		expect(`{name}: druhý hotový, první rozmisťuje`, { c:phase(), c.payload.ready, #c.payload.ships, d.payload.ready }, { "placing", false, 0, true })
+	end
+
+	-- Plná zátoka: 6 stolů, 12 hráčů, střídají se. U T4 soupeř po 5 výstřelech odejde.
+	-- Každý stav, který klient dostane, musí být z jeho stolu a bez nezasažených lodí soupeře (F2).
+	do
+		local name = "Plná zátoka"
+		local world = World.new({ level = 2 })
+		local ids = { "T1", "T2", "T3", "T4", "T5", "T6" }
+		local seatOf: { [any]: { id: string, side: number } } = {}
+		local foreign, leaks, received = {}, {}, 0
+
+		-- Všechny řetězce v pohledu kromě vlastních lodí a výstřelů soupeře (jako F2 v invarianty.luau).
+		local function strings(t: any, out: { string })
+			for k, v in t do
+				if type(v) == "table" then
+					if k ~= "ships" and k ~= "foeShots" then
+						strings(v, out)
+					end
+				elseif type(v) == "string" then
+					table.insert(out, v)
+				end
+			end
+		end
+
+		local clients = {}
+		for i, id in ids do
+			for side = 1, 2 do
+				local client = world:join(`{id}/{side}`)
+				seatOf[client] = { id = id, side = side }
+				local onState = client.onState
+				client.onState = function(self: any, payload: any)
+					received += 1
+					local seat = seatOf[self]
+					local state = world:state(seat.id)
+					if payload and state then
+						if serde.encode("json", payload.ships or {}) ~= serde.encode("json", state.players[seat.side].ships) then
+							table.insert(foreign, `{seat.id}/{seat.side}`)
+						end
+						local hit: { [string]: boolean } = {}
+						for _, shot in state.players[seat.side].shots do
+							for _, cell in shot.hit do
+								hit[cell] = true
+							end
+						end
+						local found = {}
+						strings(payload, found)
+						for _, ship in state.players[3 - seat.side].ships do
+							for _, cell in ship do
+								if not hit[cell] and table.find(found, cell) and state.phase ~= "finished" then
+									table.insert(leaks, `{seat.id}/{seat.side}: {cell}`)
+								end
+							end
+						end
+					end
+					onState(self, payload)
+				end
+				clients[(i - 1) * 2 + side] = client
+			end
+		end
+		for i, id in ids do
+			local a, b = clients[i * 2 - 1], clients[i * 2]
+			world:sit(a, 1, id)
+			world:sit(b, 2, id)
+			a:act("random")
+			b:act("random")
+			a:act("ready")
+			b:act("ready")
+		end
+		local started = 0
+		for _, id in ids do
+			if world:state(id) and world:state(id).phase == "battle" then
+				started += 1
+			end
+		end
+
+		local plans, next = {}, {}
+		for _, id in ids do
+			local state = world:state(id)
+			plans[id] = { hitNumbers(state.players[2].ships), hitNumbers(state.players[1].ships) }
+			next[id] = { 1, 1 }
+		end
+		local t4Shots, left = 0, nil
+		for _ = 1, 400 do
+			local running = 0
+			for i, id in ids do
+				local state = world:state(id)
+				if state and state.phase == "battle" then
+					running += 1
+					local side = state.turn
+					local client = clients[(i - 1) * 2 + side]
+					if client ~= left and client:myTurn() then
+						local n = plans[id][side][next[id][side]]
+						next[id][side] += 1
+						client:fire(n)
+						if id == "T4" then
+							t4Shots += 1
+							if t4Shots == 5 then
+								left = clients[8]
+								left:act("leave", nil, 0.1)
+							end
+						end
+					end
+				end
+			end
+			if running == 0 then
+				break
+			end
+			world:advance(1)
+		end
+		local winners = {}
+		for _, id in ids do
+			local state = world:state(id)
+			table.insert(winners, if state and state.phase == "finished" then state.winner else 0)
+		end
+		expect(`{name}: 6 partií začalo`, started, 6)
+		expect(`{name}: všechny doběhly, u T4 vyhrál ten, kdo zůstal`, { winners[4], table.find(winners, 0) }, { 1, nil })
+		expect(`{name}: nikdo nedostal stav cizího stolu`, { received > 100, foreign }, { true, {} })
+		expect(`{name}: F2 v každém pohledu`, leaks, {})
 	end
 end

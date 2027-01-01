@@ -6,6 +6,7 @@ local serde = require("@lune/serde")
 local ComputerCaptain = require("../src/shared/ComputerCaptain")
 local Config = require("../src/shared/Config")
 local LobbyLayout = require("../src/shared/LobbyLayout")
+local SpawnSpots = require("../src/shared/SpawnSpots")
 local TableSign = require("../src/shared/TableSign")
 local Texts = require("../src/client/Texts")
 
@@ -425,6 +426,7 @@ return function(expect: Expect)
 			placed = c.polozeno,
 			bots = c.boti,
 			names = c.jmena,
+			stays = c.dosedi == true,
 		}
 		expect(`cedulka: {c.nazev}: text`, Texts.SIGN[TableSign.code(status)], c.text)
 		expect(`cedulka: {c.nazev}: mola`, { TableSign.ships(status, 1), TableSign.ships(status, 2) }, c.mola)
@@ -474,5 +476,74 @@ return function(expect: Expect)
 		for lang, pack in Texts.packs do
 			expect(`cedulka {lang}: text pro {code}`, type(pack.SIGN[code]), "string")
 		end
+	end
+
+	-- Místa pro příchod (plna-zatoka): na palubě prostředního ostrůvku, uvnitř ohrady, mimo strom
+	-- a maják, každá dvě aspoň SPAWN_GAP od sebe.
+	do
+		local lobby = Config.LOBBY
+		local spots = SpawnSpots.layout()
+		local obstacles = {}
+		local model = serde.decode("json", fs.readFile("assets/models/zatoka.model.json"))
+		for _, group in model.children do
+			if group.name == "Strom" or group.name == "Koruna" or group.name == "Majak" then
+				local shift = if group.name == "Majak" then lobby.lighthouseShift else { 0, 0 }
+				for _, part in group.children do
+					local cf = part.properties and part.properties.CFrame
+					if cf then
+						local p = cf.CFrame.position
+						table.insert(obstacles, { name = group.name, x = p[1] + shift[1], z = p[3] + shift[2] })
+					end
+				end
+			end
+		end
+		local bad = {}
+		for i, spot in spots do
+			local fromCenter = distance(spot.x, spot.z, 0, 0)
+			if fromCenter > lobby.deckRadius - 2 then
+				table.insert(bad, `{i}: mimo palubu`)
+			end
+			if distance(spot.x, spot.z, lobby.ring.x, lobby.ring.z) > lobby.ring.radius - 2 then
+				table.insert(bad, `{i}: mimo ohradu`)
+			end
+			for _, o in obstacles do
+				if distance(spot.x, spot.z, o.x, o.z) < Config.SPAWN_GAP then
+					table.insert(bad, `{i}: u {o.name}`)
+				end
+			end
+			for j = i + 1, #spots do
+				if distance(spot.x, spot.z, spots[j].x, spots[j].z) < Config.SPAWN_GAP then
+					table.insert(bad, `{i} a {j} blízko`)
+				end
+			end
+		end
+		expect("příchod: 12 míst na palubě, mimo strom a maják, aspoň 3 study od sebe", { #spots, #obstacles > 0, bad }, { 12, true, {} })
+
+		-- 11 obsazených: dvanáctý dostane jediné volné místo.
+		local others = {}
+		for i = 1, 11 do
+			table.insert(others, spots[i + 1])
+		end
+		expect("příchod: s 11 postavami jediné volné místo", SpawnSpots.pick(spots, others), spots[1])
+
+		-- 12 postav najednou: každá na jiném místě.
+		local placed = {}
+		for _ = 1, 12 do
+			table.insert(placed, SpawnSpots.pick(spots, placed))
+		end
+		local closest = math.huge
+		for i = 1, #placed do
+			for j = i + 1, #placed do
+				closest = math.min(closest, distance(placed[i].x, placed[i].z, placed[j].x, placed[j].z))
+			end
+		end
+		expect("příchod: 12 postav po sobě aspoň 3 study od sebe", closest >= Config.SPAWN_GAP, true)
+
+		-- Všechna místa obsazená: nová postava na místo nejdál od ostatních.
+		local crowd = table.clone(spots)
+		table.insert(crowd, { x = spots[1].x + 0.5, z = spots[1].z })
+		table.remove(crowd, 5)
+		table.insert(crowd, { x = spots[5].x + 2, z = spots[5].z })
+		expect("příchod: plno, místo nejdál od ostatních", SpawnSpots.pick(spots, crowd), spots[5])
 	end
 end

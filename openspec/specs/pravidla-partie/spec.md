@@ -14,7 +14,7 @@ Systém SHALL používat mřížku 10 × 10, ve které má každé políčko hod
 
 #### Scenario: Číslo mimo tabulku
 - **WHEN** se hledají políčka pro číslo 13
-- **THEN** nevrátí se žádné a hra vysvětlí, že 13 je prvočíslo a jde složit jen jako 1 × 13
+- **THEN** nevrátí se žádné a hra vysvětlí, že 13 jde jen jako 1 × 13 a 13 už je mimo tabulku
 
 ### Requirement: Rozmístění lodí
 Každý hráč SHALL mít lodě délky 3, 2 a 2, rovné, celé v mřížce a bez dotyku, a to ani rohem.

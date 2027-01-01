@@ -118,10 +118,10 @@ local L = {
 		dvojity_zasah = "Dvojitý zásah",
 	} :: { [string]: string },
 	FIND_DESCRIPTIONS = {
-		zrcadlo = "Na pořadí nezáleží: a × b = b × a.",
-		ctverec = "Číslo a × a leží přímo na zrcadle.",
+		zrcadlo = "3 × 8 je stejně jako 8 × 3.",
+		ctverec = "Vystřel číslo, kde násobíš stejná čísla, třeba 5 × 5.",
 		trojice = "Odkryj jedním číslem přesně tři políčka.",
-		prouzek = "Vystřel prvočíslo.",
+		prouzek = "Vystřel 2, 3, 5 nebo 7.",
 		soused = "Po zásahu tref loď hned vedle.",
 		dvojity_zasah = "Tref jedním číslem lodě na dvou místech.",
 	} :: { [string]: string },
@@ -415,11 +415,11 @@ function L.boardRow(rank: number, name: string, value: number): string
 	return `{rank}. {if name ~= "" then name else L.BOARD_UNKNOWN}  {L.formatNumber(value)}`
 end
 
--- Proč číslo v tabulce není. reason z MathUtils.missingReason: small == 1 je prvočíslo.
+-- Proč číslo v tabulce není. reason z MathUtils.missingReason: small == 1: číslo jde jen jako 1 × n.
 function L.whyMissing(reason: { number: number, small: number, big: number }): string
 	local n, small, big = reason.number, reason.small, reason.big
 	local why = if small == 1
-		then `Je to prvočíslo, jde složit jen jako 1 × {n}.`
+		then `Jde jen 1 × {n}, a {n} už je mimo tabulku.`
 		else `Třeba {small} × {big} by šlo, ale {big} už je mimo tabulku.`
 	return `Číslo {n} v násobilce 10 × 10 neexistuje! {why}`
 end

@@ -91,7 +91,7 @@ Dokud hráč sedí u stolu, tlačítko Album ani okno alba se MUST NOT ukazovat.
 
 #### Scenario: Otevření alba
 - **WHEN** hráč s kartami 24 a 49 a objevem zrcadlo klepne na Album
-- **THEN** vidí 24 jako běžnou a 49 jako legendární, ostatních 40 čísel šedě, Zrcadlo s barevným odznakem a textem „Na pořadí nezáleží: a × b = b × a.“ a pět šedých odznaků s otazníkem
+- **THEN** vidí 24 jako běžnou a 49 jako legendární, ostatních 40 čísel šedě, Zrcadlo s barevným odznakem a textem „3 × 8 je stejně jako 8 × 3.“ a pět šedých odznaků s otazníkem
 
 #### Scenario: Dnešní úkol v albu
 - **WHEN** je 30. prosince 2026 a hráč dnes vystřelil 15 a 40
@@ -226,3 +226,22 @@ Záložka Album SHALL mít nahoře větu, jak kartu získat, s počtem karet hr�
 #### Scenario: Dotyk karty na telefonu
 - **WHEN** hráč na telefonu na šířku 667 × 375 otevře album
 - **THEN** každá karta má dotykovou plochu aspoň 44 × 44 bodů včetně mezery a úvodní věta, vzácnosti i všech 42 karet je vidět bez posouvání
+
+### Requirement: Popisy objevů pro druhou třídu
+Popisy objevů SHALL být krátké věty s čísly, kterým rozumí dítě ve 2. třídě. MUST NOT obsahovat písmena místo čísel (a × b) ani slovo „prvočíslo“ či „prime“. Zrcadlo: „3 × 8 je stejně jako 8 × 3.“ Čtverec: „Vystřel číslo, kde násobíš stejná čísla, třeba 5 × 5.“ Proužek: „Vystřel 2, 3, 5 nebo 7.“ Angličtina stejně jednoduše. Názvy a pravidla objevů se nemění.
+
+#### Scenario: Zrcadlo v albu
+- **WHEN** hráč s objevem Zrcadlo otevře album v češtině
+- **THEN** u Zrcadla stojí „3 × 8 je stejně jako 8 × 3.“
+
+#### Scenario: Proužek anglicky
+- **WHEN** hráč s objevem Proužek otevře album v angličtině
+- **THEN** u Proužku (Stripe) stojí „Fire 2, 3, 5 or 7.“
+
+#### Scenario: Čtverec
+- **WHEN** hráč s objevem Čtverec otevře album v češtině
+- **THEN** u Čtverce stojí „Vystřel číslo, kde násobíš stejná čísla, třeba 5 × 5.“
+
+#### Scenario: Pravidlo se nemění
+- **WHEN** hráč poprvé vystřelí 7
+- **THEN** získá objev Proužek stejně jako dřív, po výstřelu 9 ho nezíská

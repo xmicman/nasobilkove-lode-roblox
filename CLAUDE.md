@@ -16,7 +16,9 @@ Nejasnosti se řeší přes `/openspec-explore`. Pořadí změn je v `docs/plan.
 - `docs/zadani.md`: produktové zadání, zdroj pravdy pro vše, co ještě nemá specifikaci
 - `docs/invarianty.md`: pravidla matematiky, férovosti a učení, která musí platit vždy
 - `openspec/specs/`: chování, které už je hotové
-- `src/shared/`: pravidla bez Roblox API, `src/server/`, `src/client/`: zatím prázdné
+- `src/shared/`: pravidla bez Roblox API
+- `src/server/`: serverové služby (stoly, partie, profily, prostředí)
+- `src/client/`: klient, texty v `src/client/lang/`
 - `assets/models/`: modely, v Robloxu `ReplicatedStorage.Assets`
 - `reference/prototyp.html`: hratelný webový prototyp
 

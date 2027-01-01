@@ -14,6 +14,7 @@ export type Status = {
 	placed: { { number } }, -- délky lodí, které strana už položila (před startem a při rozmísťování)
 	bots: { boolean }, -- za stranu hraje počítač
 	names: { string }, -- klíč jména postavy počítače strany (ComputerCaptain.KEYS, "" bez počítače)
+	stays: boolean?, -- po konci partie postava ještě sedí (Config.CAPTAIN_STAY), než doběhne poslední výstřel
 }
 
 -- Kódy cedulky, text podle jazyka hráče je v balíčcích (Texts.SIGN).
@@ -62,10 +63,11 @@ function TableSign.ships(status: Status, side: number): { number }
 end
 
 -- Kde sedí postava počítače: jméno pro Seat1 a Seat2, "" kde nesedí. Sedí jen během rozmísťování
--- a souboje na straně, kterou hraje počítač a na které nesedí hráč.
+-- a souboje na straně, kterou hraje počítač a na které nesedí hráč, a po konci partie ještě
+-- CAPTAIN_STAY (stays), než doběhne efekt posledního výstřelu.
 function TableSign.computerSeats(status: Status): { string }
 	local result = { "", "" }
-	if status.phase == "placing" or status.phase == "battle" then
+	if status.phase == "placing" or status.phase == "battle" or status.stays == true then
 		for side = 1, 2 do
 			if status.bots[side] and not status.seated[side] then
 				result[side] = status.names[side] or ""
@@ -82,6 +84,7 @@ function TableSign.signature(status: Status): string
 		tostring(status.seated[2]),
 		status.phase,
 		tostring(status.vsComputer),
+		tostring(status.stays == true),
 	}
 	for side = 1, 2 do
 		local lengths = table.clone(status.placed[side] or {})

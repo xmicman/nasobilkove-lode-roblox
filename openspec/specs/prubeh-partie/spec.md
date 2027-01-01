@@ -101,7 +101,7 @@ Když server výstřel odmítne, hráč SHALL dostat krátkou českou větu, pro
 
 #### Scenario: Číslo mimo tabulku
 - **WHEN** hráč vystřelí 13
-- **THEN** uvidí vysvětlení, že 13 je prvočíslo a jde složit jen jako 1 × 13, a je dál na tahu
+- **THEN** uvidí „Číslo 13 v násobilce 10 × 10 neexistuje! Jde jen 1 × 13, a 13 už je mimo tabulku.“ a je dál na tahu
 
 #### Scenario: Opakované číslo
 - **WHEN** hráč podruhé vystřelí 24

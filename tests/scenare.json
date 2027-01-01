@@ -145,7 +145,7 @@
 	"vysvetleni": [
 		{
 			"cislo": 13,
-			"text": "Číslo 13 v násobilce 10 × 10 neexistuje! Je to prvočíslo, jde složit jen jako 1 × 13."
+			"text": "Číslo 13 v násobilce 10 × 10 neexistuje! Jde jen 1 × 13, a 13 už je mimo tabulku."
 		},
 		{
 			"cislo": 22,
@@ -2819,7 +2819,7 @@
 		]
 	},
 	"cedulka": {
-		"popis": "Cedulka a mola u stolu (TableSign). sedi: kdo sedí na Seat1 a Seat2, faze: none, placing, battle, finished, polozeno: délky položených lodí stran 1 a 2, mola: lodě na molu u Seat1 a Seat2, boti: za kterou stranu hraje počítač, jmena: klíče jmen jeho postav (ComputerCaptain.KEYS), postava: kde postava počítače opravdu sedí. text: česká cedulka podle kódu (Texts.SIGN[TableSign.code]).",
+		"popis": "Cedulka a mola u stolu (TableSign). sedi: kdo sedí na Seat1 a Seat2, faze: none, placing, battle, finished, polozeno: délky položených lodí stran 1 a 2, mola: lodě na molu u Seat1 a Seat2, boti: za kterou stranu hraje počítač, jmena: klíče jmen jeho postav (ComputerCaptain.KEYS), dosedi: po konci partie postava ještě sedí (Config.CAPTAIN_STAY), postava: kde postava počítače opravdu sedí. text: česká cedulka podle kódu (Texts.SIGN[TableSign.code]).",
 		"stavy": [
 			{
 				"nazev": "Nikdo nesedí",
@@ -3283,6 +3283,84 @@
 				"postava": [
 					"",
 					""
+				]
+			},
+			{
+				"nazev": "Konec partie, postava ještě sedí",
+				"sedi": [
+					true,
+					false
+				],
+				"faze": "finished",
+				"pocitac": true,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					true
+				],
+				"jmena": [
+					"",
+					"Plavčík Tuleň"
+				],
+				"dosedi": true,
+				"text": "Čeká hráč. Přisedni si!",
+				"mola": [
+					[
+						3,
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					"Plavčík Tuleň"
+				]
+			},
+			{
+				"nazev": "Konec partie, hráč odešel, postava ještě sedí",
+				"sedi": [
+					false,
+					false
+				],
+				"faze": "none",
+				"pocitac": false,
+				"polozeno": [
+					[],
+					[]
+				],
+				"boti": [
+					false,
+					true
+				],
+				"jmena": [
+					"",
+					"Plavčík Tuleň"
+				],
+				"dosedi": true,
+				"text": "Volno",
+				"mola": [
+					[
+						3,
+						2,
+						2
+					],
+					[
+						3,
+						2,
+						2
+					]
+				],
+				"postava": [
+					"",
+					"Plavčík Tuleň"
 				]
 			}
 		]
@@ -4218,7 +4296,7 @@
 			"mimo": [
 				{
 					"cislo": 13,
-					"text": "Number 13 isn't in the 10 × 10 table! It's a prime number, it's only 1 × 13."
+					"text": "Number 13 isn't in the 10 × 10 table! It's only 1 × 13, and 13 is outside the table."
 				},
 				{
 					"cislo": 22,
@@ -4741,7 +4819,11 @@
 		]
 	},
 	"invarianty": {
-		"popis": "Čísla pro tests/invarianty.luau (docs/invarianty.md). cisel: různých čísel v tabulce, policek: všech políček, nejvic: nejvíc políček s jedním číslem, mocniny: čísla s lichým počtem políček, polohy: počet poloh lodí délky 2 a 3 naležato i nastojato, vzacnost: vzácnost podle počtu políček, semínka: kolik náhodných flotil, zakazana: slova, která text pro děti nesmí obsahovat (malými písmeny).",
+		"popis": "Čísla pro tests/invarianty.luau (docs/invarianty.md). cisel: různých čísel v tabulce, policek: všech políček, nejvic: nejvíc políček s jedním číslem, mocniny: čísla s lichým počtem políček, polohy: počet poloh lodí délky 2 a 3 naležato i nastojato, vzacnost: vzácnost podle počtu políček, semínka: kolik náhodných flotil, zakazana: slova, která text pro děti nesmí obsahovat (malými písmeny), odborna: slova, kterým dítě ve 2. třídě nerozumí (malými písmeny).",
+		"odborna": [
+			"prvočísl",
+			"prime"
+		],
 		"cisel": 42,
 		"policek": 100,
 		"nejvic": 4,

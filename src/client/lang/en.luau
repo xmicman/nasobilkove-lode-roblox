@@ -107,10 +107,10 @@ local L = {
 		dvojity_zasah = "Double hit",
 	} :: { [string]: string },
 	FIND_DESCRIPTIONS = {
-		zrcadlo = "Order doesn't matter: a × b = b × a.",
-		ctverec = "The number a × a sits right on the mirror.",
+		zrcadlo = "3 × 8 is the same as 8 × 3.",
+		ctverec = "Fire a number where you multiply the same numbers, like 5 × 5.",
 		trojice = "Uncover exactly three squares with one number.",
-		prouzek = "Fire a prime number.",
+		prouzek = "Fire 2, 3, 5 or 7.",
 		soused = "After a hit, hit the ship right next to it.",
 		dvojity_zasah = "Hit ships in two places with one number.",
 	} :: { [string]: string },
@@ -376,11 +376,11 @@ function L.boardRow(rank: number, name: string, value: number): string
 	return `{rank}. {if name ~= "" then name else L.BOARD_UNKNOWN}  {L.formatNumber(value)}`
 end
 
--- Why a number is not in the table. reason from MathUtils.missingReason: small == 1 is a prime.
+-- Why a number is not in the table. reason from MathUtils.missingReason: small == 1: the number is only 1 × n.
 function L.whyMissing(reason: { number: number, small: number, big: number }): string
 	local n, small, big = reason.number, reason.small, reason.big
 	local why = if small == 1
-		then `It's a prime number, it's only 1 × {n}.`
+		then `It's only 1 × {n}, and {n} is outside the table.`
 		else `{small} × {big} would work, but {big} is outside the table.`
 	return `Number {n} isn't in the 10 × 10 table! {why}`
 end

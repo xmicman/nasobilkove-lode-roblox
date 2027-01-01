@@ -38,6 +38,10 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13p | `invarianty` | invarianty matematiky, férovosti a učení s testy, pravidla pro AI | hotovo |
 | 13q | `skryta-neaktivni-tlacitka` | Začít znovu a Vzít loď zpátky schované, dokud neleží loď | hotovo |
 | 13r | `priklad-bez-rozepsaneho-cisla` | příklad ukazuje „?“, napsané číslo jen na tlačítku (U1) | hotovo |
+| 13s | `popisy-objevu` | popisy objevů a vysvětlení bez písmen a slova prvočíslo | hotovo |
+| 13t | `plna-zatoka` | 12 hráčů, 6 partií najednou, rozestavení při příchodu | hotovo |
+| 13u | `vzhled-sveta` | teplejší a sytější zátoka, moře na stole nejvýraznější | hotovo |
+| 13v | `postava-po-dopadu` | postava počítače zmizí až po dopadu poslední rakety | hotovo |
 | 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.
@@ -51,6 +55,7 @@ Poznámky pro `publikovani`:
 - V Creator Hubu vypnout komunikaci (chat je vypnutý i ve hře).
 - Dotazník obsahu neměnit: „Mild“ a „Violence (Repeated/Mild)“ odpovídají hře, pro Evropu vychází PEGI 3.
 - „Ages 16+“ nevyplývá z dotazníku. Hráče pod 16 let Roblox pustí až po splnění podmínek: ověření totožnosti, dvoufázové ověření, poplatek nebo předplatné a 100 aktivních hráčů 16+ za 60 dní.
+- Limit serveru je 12 hráčů (6 stolů po 2 místech), nastavuje se v Creator Hubu. Při změně počtu stolů se mění i tam.
 - Globální žebříček v seznamu hráčů: zaregistrovat `Wins_v1` nebo `Coins_v1` v Creator Hubu (Active leaderboard).
 
 Další na řadě je `publikovani`, pokud nepřijdou další požadavky. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.

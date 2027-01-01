@@ -82,6 +82,9 @@ function TableMatch.new(env: Env): Core
 	local timing: { [any]: Timing } = {}
 	local lastGeneration = 0
 	local published: { [string]: string } = {} -- poslední stav cedulky podle stolu
+	-- Postavy počítače po konci partie ještě CAPTAIN_STAY sedí, než doběhne efekt posledního výstřelu.
+	-- Drží se u stolu, ne u partie: platí, i když hráč mezitím odejde a partie zanikne.
+	local stays: { [string]: { untilTime: number, bots: { boolean }, names: { string } } } = {}
 	local drafts: { [string]: { [number]: Draft } } = {} -- lodě před startem podle stolu a strany
 
 	local function rngOf(match: Match): GameLogic.Rng
@@ -271,6 +274,11 @@ function TableMatch.new(env: Env): Core
 		end
 		local match = matches[tableId]
 		local phase: TableSign.Phase = if match then match.state.phase :: any else "none"
+		local stay = stays[tableId]
+		if stay and (env.now() >= stay.untilTime or phase == "placing" or phase == "battle") then
+			stays[tableId] = nil
+			stay = nil
+		end
 		local placed: { { number } } = { {}, {} }
 		if match and phase == "placing" then
 			for side = 1, 2 do
@@ -295,11 +303,12 @@ function TableMatch.new(env: Env): Core
 			phase = phase,
 			vsComputer = match ~= nil and (match.sides[1].bot or match.sides[2].bot),
 			placed = placed,
-			bots = { match ~= nil and match.sides[1].bot, match ~= nil and match.sides[2].bot },
-			names = {
+			bots = if stay then stay.bots else { match ~= nil and match.sides[1].bot, match ~= nil and match.sides[2].bot },
+			names = if stay then stay.names else {
 				if match then match.sides[1].name or "" else "",
 				if match then match.sides[2].name or "" else "",
 			},
+			stays = stay ~= nil,
 		}
 		local signature = TableSign.signature(status)
 		if published[tableId] ~= signature then
@@ -391,6 +400,17 @@ function TableMatch.new(env: Env): Core
 		match.turnId += 1
 		match.turnStarted = env.now()
 		match.warned = false
+		if match.state.phase == "finished" then
+			local tableId = match.tableId
+			stays[tableId] = {
+				untilTime = env.now() + Config.CAPTAIN_STAY,
+				bots = { match.sides[1].bot, match.sides[2].bot },
+				names = { match.sides[1].name or "", match.sides[2].name or "" },
+			}
+			env.delay(Config.CAPTAIN_STAY + 0.05, function()
+				publish(tableId)
+			end)
+		end
 		publish(match.tableId)
 		if match.state.phase == "finished" then
 			-- Konec partie: postup lidí se uloží hned.

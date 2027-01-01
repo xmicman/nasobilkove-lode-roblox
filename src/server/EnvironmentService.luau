@@ -9,6 +9,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local LobbyLayout = require(Shared:WaitForChild("LobbyLayout"))
+local SpawnSpots = require(Shared:WaitForChild("SpawnSpots"))
+local WorldPalette = require(Shared:WaitForChild("WorldPalette"))
 local TableService = require(script.Parent.TableService)
 
 local ENV_NAME = "Zatoka"
@@ -21,9 +23,39 @@ local EnvironmentService = {}
 
 local started = false
 
--- Postava, která se objevila dřív než zátoka, by stála pod hladinou. Přesune se na Start.
-local function moveToStart(character: Model, start: BasePart)
-	character:PivotTo(start.CFrame + Vector3.new(0, 3, 0))
+-- Nová postava se přesune na volné místo na prostředním ostrůvku (SpawnSpots), ať nestojí v jiné.
+-- Místa jsou v souřadnicích zátoky, výška a natočení podle místa Start.
+local function moveToSpot(character: Model, model: Model, start: BasePart)
+	local origin = model:GetPivot()
+	local others: { SpawnSpots.Spot } = {}
+	for _, player in Players:GetPlayers() do
+		local other = player.Character
+		if other and other ~= character and other.Parent then
+			local p = origin:PointToObjectSpace(other:GetPivot().Position)
+			table.insert(others, { x = p.X, z = p.Z })
+		end
+	end
+	local spot = SpawnSpots.pick(SpawnSpots.layout(), others)
+	local world = origin:PointToWorldSpace(Vector3.new(spot.x, 0, spot.z))
+	character:PivotTo(start.CFrame.Rotation + Vector3.new(world.X, start.Position.Y + 3, world.Z))
+end
+
+-- Roblox postavu na Start postaví až po CharacterAdded, proto přesun o snímek později.
+local function watchSpawns(model: Model, start: BasePart)
+	local function added(character: Model)
+		task.defer(function()
+			if character.Parent then
+				moveToSpot(character, model, start)
+			end
+		end)
+	end
+	local function watch(player: Player)
+		player.CharacterAdded:Connect(added)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
 end
 
 local function spotFrame(spot: { x: number, z: number, yaw: number }, y: number?): CFrame
@@ -93,6 +125,28 @@ end
 local function buildLobby(model: Model)
 	local layout = LobbyLayout.build()
 	local assets = ReplicatedStorage:WaitForChild("Assets")
+
+	-- Teplé barvy (WorldPalette) ještě před kopiemi ostrůvků a lávkami, ty je převezmou. Mění se jen Color.
+	local parts: { BasePart } = {}
+	local list: { WorldPalette.Part } = {}
+	for _, name in WorldPalette.GROUPS do
+		local group = model:FindFirstChild(name)
+		if group then
+			for _, item in group:GetDescendants() do
+				if item:IsA("BasePart") then
+					table.insert(parts, item)
+					table.insert(list, {
+						group = name,
+						material = item.Material.Name,
+						color = { r = item.Color.R, g = item.Color.G, b = item.Color.B },
+					})
+				end
+			end
+		end
+	end
+	for i, color in WorldPalette.plan(list) do
+		parts[i].Color = Color3.new(color.r, color.g, color.b)
+	end
 
 	-- Drobnosti a sloupky paluby v cestě lávek pryč.
 	for _, name in { "Drobnosti", "Paluba" } do
@@ -206,13 +260,15 @@ function EnvironmentService.start()
 			item.Enabled = false
 		end
 	end
+	-- Postavy, které se objevily dřív než zátoka, by stály pod hladinou. Přejdou na místa pro příchod.
 	if start and start:IsA("BasePart") then
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			if character then
-				moveToStart(character, start)
+				moveToSpot(character, model, start)
 			end
 		end
+		watchSpawns(model, start)
 	end
 end
 

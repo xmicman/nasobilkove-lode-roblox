@@ -40,4 +40,21 @@ return function(expect: (string, any, any) -> ())
 	for name, sound in cfg.SOUNDS do
 		expect(`zdroje: zvuk {name} prázdný nebo z obsahu Robloxu`, sound.id == "" or string.match(sound.id, "^rbxassetid://%d+$") ~= nil, true)
 	end
+
+	-- Plná zátoka: stav partie jde jen hráči u stolu (FireClient), nikdy všem (cizí stoly nezatěžují).
+	local broadcast, sends = {}, 0
+	for _, path in files("src/server", {}) do
+		local source = fs.readFile(path)
+		if string.find(source, "FireAllClients", 1, true) then
+			table.insert(broadcast, path)
+		end
+		for call in string.gmatch(source, "stateEvent:(%a+)") do
+			if call == "FireClient" then
+				sends += 1
+			else
+				table.insert(broadcast, `{path}: stateEvent:{call}`)
+			end
+		end
+	end
+	expect("zdroje: stav partie jen přes FireClient", { sends > 0, broadcast }, { true, {} })
 end

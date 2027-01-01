@@ -98,6 +98,7 @@ return table.freeze({
 	SHOT_MIRROR_GAP = 0.4, -- o kolik později dopadne zrcadlové políčko b × a
 	SHOT_SETTLE = 0.6, -- jak dlouho po posledním dopadu efekt doběhne
 	SHOT_END = 2.2, -- nejpozději tehdy efekt skončí a ukáže se zpráva
+	CAPTAIN_STAY = 3, -- jak dlouho po konci partie sedí postava počítače (musí být víc než SHOT_END)
 	SHOT_ARC = 2.5, -- výška oblouku letu ve studech
 	CAMERA_HOLD = 1, -- jak dlouho po konci efektu kamera zůstane na moři, kam se střílelo
 	SHOT_SHAKE = 0.2, -- otřes kamery při zásahu
@@ -164,6 +165,20 @@ return table.freeze({
 		signSize = { 6, 1.6 },
 		lighthouseShift = { 0, -60 }, -- maják a jeho kopec se odsunou za Střední ostrůvek
 	},
+	-- Teplé barvy zátoky, kterou staví server (WorldPalette). Hex bez mřížky. Sytost nanejvýš
+	-- WORLD_MAX_SATURATION, ať moře na stole (SeaTheme) zůstane nejvýraznější.
+	WORLD_COLORS = {
+		sand = "f2d29b", -- písek ostrůvků a obzoru
+		wood = "c08a55", -- paluby, z nich i lávky
+		trunk = "8a5a36", -- kmen stromu
+		foliage = "4fb560", -- koruna, tráva a kopce
+		water = "4aa3b3", -- voda kolem ostrůvků
+	},
+	WORLD_MAX_SATURATION = 0.65,
+	-- Místa pro příchod na prostředním ostrůvku (SpawnSpots). Limit 12 hráčů na server je v Creator Hubu.
+	SPAWN_SPOTS = 12, -- počet míst, aspoň tolik, kolik je hráčů na serveru
+	SPAWN_GAP = 3, -- nejmenší odstup nové postavy od ostatních ve studech
+	SPAWN_RADIUS = 9, -- kružnice míst kolem středu paluby (paluba má poloměr LOBBY.deckRadius)
 	ENV_LIFT = 3, -- o kolik nad podlahu se postaví paluba zátoky (zakryje Baseplate)
 	ENV_FADE_SECONDS = 1.5, -- přechod mezi dnem a nocí
 	ENV_TICK = 0.1, -- jak často se posouvají mraky a lampiony (nejvýš desetkrát za sekundu)
