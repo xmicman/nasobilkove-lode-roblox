@@ -67,4 +67,4 @@
 - [x] 5.4 Křížek u věty a zapnutí znovu z Nastavení v zátoce i u stolu.
 - [x] 5.5 Hra ve dvou (Server & Clients): tutoriál vidí jen nový hráč, limit tahu běží.
 - [x] 5.6 Efekty „méně“: šipka stojí.
-- [ ] 5.7 Po publikování: dítě, které hru nezná, vystřelí bez pomoci dospělého.
+- [x] 5.7 Po publikování: dítě, které hru nezná, vystřelí bez pomoci dospělého.
