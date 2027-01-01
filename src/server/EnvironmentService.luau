@@ -1,7 +1,8 @@
 --!strict
--- Okolí stolů: zátoka z Assets.zatoka a podle LobbyLayout tři ostrůvky obtížností se stany,
+-- Okolí stolů: zátoka z Assets.zatoka a podle LobbyLayout tři ostrůvky obtížností s tabulemi,
 -- lávkami a neviditelnou ohradou. Spouští se před TableService, ten pak staví stoly na palubách.
 -- Ručně postavené věci se nemění: když ve Workspace už je Zatoka nebo GameTable, nic se nestaví.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -11,6 +12,8 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local LobbyLayout = require(Shared:WaitForChild("LobbyLayout"))
 local SpawnSpots = require(Shared:WaitForChild("SpawnSpots"))
 local WorldPalette = require(Shared:WaitForChild("WorldPalette"))
+local SignStyle = require(Shared:WaitForChild("SignStyle"))
+local SignBoard = require(script.Parent.SignBoard)
 local TableService = require(script.Parent.TableService)
 
 local ENV_NAME = "Zatoka"
@@ -74,14 +77,6 @@ local function part(name: string, size: Vector3, cf: CFrame, parent: Instance): 
 	return p
 end
 
--- Model postaví na zem: spodek jeho kvádru bude ve výšce cf.Y.
-local function placeOnFloor(model: Model, cf: CFrame)
-	model:PivotTo(cf)
-	local box, size = model:GetBoundingBox()
-	local bottom = box.Position.Y - size.Y / 2
-	model:PivotTo(cf + Vector3.new(0, cf.Y - bottom, 0))
-end
-
 -- Lávka: prkna v úrovni paluby, sloupky do vody a nízké zábradlí po stranách.
 local function buildBridge(bridge: LobbyLayout.Bridge, wood: BasePart, parent: Instance)
 	local model = Instance.new("Model")
@@ -124,7 +119,6 @@ end
 -- zátoky (pivot v počátku), na místo se celá zátoka posune až nakonec.
 local function buildLobby(model: Model)
 	local layout = LobbyLayout.build()
-	local assets = ReplicatedStorage:WaitForChild("Assets")
 
 	-- Teplé barvy (WorldPalette) ještě před kopiemi ostrůvků a lávkami, ty je převezmou. Mění se jen Color.
 	local parts: { BasePart } = {}
@@ -214,14 +208,66 @@ local function buildLobby(model: Model)
 		group:SetAttribute("Level", islet.level)
 		group.Parent = islets
 	end
-	for _, tent in layout.tents do
-		local source = assets:WaitForChild("stan"):FindFirstChild(Config.TABLES[tent.level].id)
-		if source and source:IsA("Model") then
-			local clone = source:Clone()
-			clone.Name = "Stan" .. tent.level
-			placeOnFloor(clone, spotFrame(tent))
-			clone.Parent = islets
+	-- Tabule obtížnosti naproti lávce. Nápis a „× 2“ dosadí klient (WorldTexts) podle atributu Level.
+	for _, plan in layout.boards do
+		local built = SignBoard.build("level", "Tabule" .. plan.level, spotFrame(plan), islets, SignStyle.LEVEL_BARS[plan.level])
+		built.model:SetAttribute("Level", plan.level)
+		local gui = built.guis[1]
+		local titleSize = SignStyle.TITLE_SIZE
+		SignBoard.label(gui, "Nazev", UDim2.fromScale(0.04, 0.1), UDim2.fromScale(0.92, 0.42), titleSize)
+		local row = Instance.new("Frame")
+		row.Name = "Radek"
+		row.BackgroundTransparency = 1
+		row.Position = UDim2.fromScale(0, 0.58)
+		row.Size = UDim2.fromScale(1, 0.3)
+		row.Parent = gui
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0, 20)
+		list.Parent = row
+		local pixels = SignStyle.SUBTITLE_SIZE * SignStyle.PIXELS
+		SignBoard.coin(row, pixels, 1)
+		local coins = SignBoard.label(row, "Nasobek", UDim2.new(), UDim2.fromOffset(pixels * 2.4, pixels * 1.2), SignStyle.SUBTITLE_SIZE)
+		coins.LayoutOrder = 2
+		if built.medal then
+			SignBoard.stars(built.medal, plan.level)
 		end
+		CollectionService:AddTag(gui, Config.TAG_LEVEL_BOARD)
+	end
+	-- Rozcestník uprostřed prostředního ostrůvku: šipka ke každé obtížnosti. Nápis dosadí klient
+	-- (WorldTexts) podle atributu Level šipky, hvězdy jsou stejné ve všech jazycích.
+	local post = layout.signpost
+	local textSize = Config.SIGNS.arrow.textSize
+	local pixels = textSize * SignStyle.PIXELS
+	for _, gui in SignBoard.signpost(spotFrame({ x = post.x, z = post.z, yaw = 0 }), islets, post.arrows) do
+		local model = gui:FindFirstAncestorWhichIsA("Model")
+		local level = model and model:GetAttribute("Level")
+		local row = Instance.new("Frame")
+		row.Name = "Radek"
+		row.BackgroundTransparency = 1
+		row.Position = UDim2.fromScale(0.06, 0)
+		row.Size = UDim2.fromScale(0.88, 1)
+		row.Parent = gui
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0, pixels * 0.4)
+		list.Parent = row
+		for order, name in { "Nazev", "Hvezdy" } do
+			local label = SignBoard.label(row, name, UDim2.new(), UDim2.fromOffset(0, pixels * 1.3), textSize)
+			label.AutomaticSize = Enum.AutomaticSize.X
+			label.TextWrapped = false
+			label.LayoutOrder = order
+			if name == "Hvezdy" and type(level) == "number" then
+				label.Text = string.rep("★", level)
+			end
+		end
+		CollectionService:AddTag(gui, Config.TAG_SIGNPOST)
 	end
 	for _, bridge in layout.bridges do
 		buildBridge(bridge, wood, islets)

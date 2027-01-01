@@ -33,7 +33,7 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13k | `volba-jazyka` | čeština a angličtina, volba v Nastavení, texty ve světě v jazyce hráče | hotovo |
 | 13l | `presunuti-lodi` | přetažení položené lodě při rozmísťování | hotovo |
 | 13m | `viditelne-odejit` | výrazné Odejít, Nastavení jako šedá ikona vpravo nahoře | hotovo |
-| 13n | `tabule-v-zatoce` | tabule obtížností, žebříčku a cedulky v jednom stylu, Nastavení v liště | návrh |
+| 13n | `tabule-v-zatoce` | tabule obtížností, žebříčku a cedulky v jednom stylu, Nastavení v liště | hotovo |
 | 13o | `lode-hned-po-usednuti` | lodě jde pokládat hned po usednutí, start s položenými loděmi | hotovo |
 | 13p | `invarianty` | invarianty matematiky, férovosti a učení s testy, pravidla pro AI | hotovo |
 | 13q | `skryta-neaktivni-tlacitka` | Začít znovu a Vzít loď zpátky schované, dokud neleží loď | hotovo |
@@ -42,6 +42,9 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13t | `plna-zatoka` | 12 hráčů, 6 partií najednou, rozestavení při příchodu | hotovo |
 | 13u | `vzhled-sveta` | teplejší a sytější zátoka, moře na stole nejvýraznější | hotovo |
 | 13v | `postava-po-dopadu` | postava počítače zmizí až po dopadu poslední rakety | hotovo |
+| 13w | `mereni-hry` | trychtýř první hry a události partie přes AnalyticsService | hotovo |
+| 13x | `rozcestnik` | rozcestník se třemi šipkami k obtížnostem u místa příchodu | hotovo |
+| 13y | `hudba` | hudba v zátoce a u stolu, ztlumení při výstřelu, vypínač v Nastavení | návrh |
 | 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.

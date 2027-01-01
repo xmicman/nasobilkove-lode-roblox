@@ -17,6 +17,9 @@ local L = {
 	SETTINGS_EFFECTS = "Efekty",
 	EFFECTS_ALL = "vše",
 	EFFECTS_FEWER = "méně",
+	SETTINGS_MUSIC = "Hudba",
+	MUSIC_ON = "zapnutá",
+	MUSIC_OFF = "vypnutá",
 	SETTINGS_VIEW = "Zobrazení",
 	-- Výzva, když ještě není zamířeno.
 	AIM_PROMPT = "Klepni na políčko v moři soupeře.",
@@ -370,7 +373,11 @@ L.LANGUAGE_NAMES = { cs = "Čeština", en = "English" } :: { [string]: string }
 -- ---------- Texty ve světě ----------
 -- Stoly podle Config.TABLES[].id: název na stanu a druhý řádek stanu.
 L.TABLE_NAMES = { lehky = "Lehký stůl", stredni = "Střední stůl", tezky = "Těžký stůl" } :: { [string]: string }
-L.TENT_NOTES = { lehky = "čísla jsou vidět", stredni = "mince 2×", tezky = "mince 3×" } :: { [string]: string }
+-- Tabule obtížnosti na ostrůvku: nápis a násobek mincí vedle ikony mince.
+L.LEVEL_NAMES = { lehky = "Lehký", stredni = "Střední", tezky = "Těžký" } :: { [string]: string }
+function L.levelCoins(coins: number): string
+	return `× {coins}`
+end
 -- Cedulka u stolu podle kódu z TableSign.code.
 L.SIGN = {
 	free = "Volno",
@@ -402,6 +409,10 @@ L.BOARD_COINS = "Mince"
 L.BOARD_LOADING = "Žebříček se načítá."
 L.BOARD_NOBODY = "Zatím nikdo."
 L.BOARD_UNKNOWN = "Hráč"
+-- Zelený řádek dole na žebříčku: výsledek hráče, který se dívá (jeho leaderstats).
+function L.boardMine(wins: number, coins: number): string
+	return `Ty: 🏆 {L.formatNumber(wins)} · 🪙 {L.formatNumber(coins)}`
+end
 
 -- 1240 → „1 240“.
 function L.formatNumber(n: number): string

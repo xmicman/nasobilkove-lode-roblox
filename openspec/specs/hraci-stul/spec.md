@@ -388,7 +388,7 @@ Po 10 sekundách prohlížení se MUST hra sama vrátit na střelbu, stejně jak
 - **THEN** tlačítko „Moje moře“ se neukazuje
 
 ### Requirement: Tlačítko a okno Nastavení
-Vpravo nahoře SHALL být čtvercové šedé tlačítko s ozubeným kolem bez nápisu, u stolu v rohu, mimo stůl ve stejné výšce vedle seznamu hráčů, aspoň 44 × 44 bodů. Otevře okno „Nastavení“ s volbami Jazyk, Efekty a na dotykovém zařízení Zobrazení. Změna MUST platit hned. Okno zavře křížek i klepnutí mimo ně a MUST NOT propustit klepnutí ani klávesy do hry, zamířené políčko i rozepsané číslo zůstanou. Okno se MUST vejít na telefon 667 × 331 bodů na šířku i na výšku.
+Vpravo nahoře u pravého okraje SHALL být čtvercové šedé tlačítko s ozubeným kolem bez nápisu, u stolu i mimo stůl na stejném místě, aspoň 44 × 44 bodů. Otevře okno „Nastavení“ s volbami Jazyk, Efekty a na dotykovém zařízení Zobrazení. Změna MUST platit hned. Okno zavře křížek i klepnutí mimo ně a MUST NOT propustit klepnutí ani klávesy do hry, zamířené políčko i rozepsané číslo zůstanou. Okno se MUST vejít na telefon 667 × 331 bodů na šířku i na výšku.
 
 #### Scenario: Otevření u stolu
 - **WHEN** hráč s namířeným [6,5] a rozepsaným číslem 3 klepne na tlačítko s ozubeným kolem
@@ -412,7 +412,15 @@ Vpravo nahoře SHALL být čtvercové šedé tlačítko s ozubeným kolem bez n�
 
 #### Scenario: U stolu v rohu
 - **WHEN** hráč na počítači s oknem 1280 × 720 bodů usedne ke stolu
-- **THEN** tlačítko s ozubeným kolem je v pravém horním rohu, 56 × 56 bodů, bez nápisu, a seznam hráčů je skrytý
+- **THEN** tlačítko s ozubeným kolem zůstane na stejném místě v pravém horním rohu, 44 × 44 bodů, bez nápisu, a seznam hráčů je skrytý
+
+#### Scenario: Mimo stůl bez seznamu hráčů
+- **WHEN** hráč na počítači s oknem 1280 × 720 bodů stojí na ostrůvku a seznam hráčů je zavřený
+- **THEN** tlačítko s ozubeným kolem je u pravého okraje, ne uprostřed horního okraje
+
+#### Scenario: Mimo stůl se seznamem hráčů
+- **WHEN** hráč na počítači stojí na ostrůvku a seznam hráčů je otevřený
+- **THEN** seznam hráčů tlačítko nepřekrývá a tlačítko nepřekrývá seznam
 
 #### Scenario: Počítač
 - **WHEN** hráč otevře Nastavení na počítači s oknem 1280 × 720 bodů
@@ -490,7 +498,7 @@ V řádku s Odejít a hlavní akcí (Hrát s počítačem, Hrát spolu, Hrát zn
 - **THEN** mezi Odejít a Hrát znovu je aspoň 12 bodů
 
 ### Requirement: Umístění Odejít a Nastavení
-Odejít SHALL být červené s ikonou dveří se šipkou ven a nápisem. Během rozmísťování a souboje MUST být vlevo nahoře, na telefonu vlevo v řádku nad panelem nebo nad mřížkou. Mezi Odejít a Nastavením MUST být aspoň 88 bodů. Obě tlačítka mají aspoň 44 × 44 bodů, MUST NOT být v dolní třetině obrazovky u levého ani pravého kraje a MUST NOT překrývat lištu Robloxu, mřížku ani panel.
+Odejít SHALL být červené s ikonou dveří se šipkou ven a nápisem. Během rozmísťování a souboje MUST být vlevo nahoře, na telefonu vlevo v řádku nad panelem nebo nad mřížkou. Mezi Odejít a Nastavením MUST být aspoň 88 bodů. Obě mají aspoň 44 × 44 bodů, MUST NOT být v dolní třetině obrazovky u levého ani pravého kraje a MUST NOT překrývat tlačítka Robloxu, seznam hráčů, mřížku ani panel. Na počítači a tabletu je Nastavení vpravo v řádku lišty Robloxu.
 
 #### Scenario: Počítač při souboji
 - **WHEN** hráč na počítači s oknem 1280 × 720 bodů střílí

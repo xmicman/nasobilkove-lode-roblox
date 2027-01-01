@@ -664,6 +664,13 @@ function BoardFlat._topInset(self: BoardFlat): number
 	return math.max(0, inset.Max.Y - screenTop)
 end
 
+-- Pravý okraj volné části lišty Robloxu v bodech ScreenGui stolu (Nastavení leží v liště u něj).
+function BoardFlat._barRight(self: BoardFlat): number
+	local inset = GuiService.TopbarInset
+	local left = self.gui.AbsolutePosition.X + GuiService:GetGuiInset().X
+	return inset.Max.X - left
+end
+
 -- Výška, kterou si ovládání v části akce řekne (MatchPanel podle fáze partie).
 function BoardFlat.setActionsHeight(self: BoardFlat, height: number)
 	if self.actionsHeight ~= height then
@@ -804,7 +811,7 @@ function BoardFlat._layout(self: BoardFlat)
 		self.actions.Position = UDim2.fromOffset(w - DESKTOP_MARGIN, top + h - DESKTOP_MARGIN)
 		self.actions.Size = UDim2.fromOffset(math.min(DESKTOP_ACTIONS_WIDTH, w / 2 - DESKTOP_MARGIN), actionsH)
 		-- Odejít vlevo nahoře, Nastavení vpravo nahoře (HudLayout).
-		local r = HudLayout.desktop(w, top)
+		local r = HudLayout.desktop(w, top, self:_barRight())
 		self:_placeRow(r.leave, r.settings)
 		-- Volno nad nejvyšším možným panelem (dva příklady, zpráva a dva výstřely), ať se kamera nehýbe při míření.
 		local reserve = 2 * self.eqHeight + 4 * GAP + self.infoMax

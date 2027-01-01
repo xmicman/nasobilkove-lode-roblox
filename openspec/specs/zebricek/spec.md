@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: Tabule v zátoce
-Server SHALL postavit na ostrůvku tabuli se dvěma sloupci: „Výhry“ a „Mince“, nadpisy v jazyce hráče. V každém je nejvýš 10 hráčů ze všech serverů hry, seřazených od nejvyššího čísla, s pořadím, zobrazovaným jménem z Robloxu a číslem. Hráč s 0 výhrami nebo 0 mincemi se v daném sloupci MUST NOT objevit. Tabule MUST NOT stát v záběru hráče u stolu a MUST NOT blikat ani se hýbat. Ručně postavenou tabuli `Zebricek` ve `Workspace` server MUST NOT stavět znovu, jen do ní píše.
+Server SHALL postavit na ostrůvku tabuli ve stylu tabulí zátoky s pohárem v medailonu a dvěma sloupci: „Výhry“ a „Mince“, nadpisy v jazyce hráče. V každém je nejvýš 10 hráčů ze všech serverů hry od nejvyššího čísla, s pořadím, jménem z Robloxu a číslem. Hráč s 0 se ve sloupci MUST NOT objevit. Tabule MUST stát čelem k místu startu, MUST NOT být v záběru hráče u stolu a MUST NOT blikat ani se hýbat. Ručně postavenou `Zebricek` server MUST NOT stavět znovu.
 
 #### Scenario: Plná tabule
 - **WHEN** ve hře je 15 hráčů s výhrami 1 až 15
@@ -24,6 +24,10 @@ Server SHALL postavit na ostrůvku tabuli se dvěma sloupci: „Výhry“ a „M
 #### Scenario: Tabule v angličtině
 - **WHEN** hráč s angličtinou přijde k tabuli
 - **THEN** vidí anglický nadpis a nadpisy sloupců, jména a čísla jsou stejná jako u hráče s češtinou
+
+#### Scenario: Ze startu
+- **WHEN** se hráč objeví na místě startu
+- **THEN** vidí tabuli zepředu a přečte nadpis i řádky, aniž by šel blíž
 
 ### Requirement: Co se do žebříčku počítá
 Sloupec Výhry SHALL počítat všechny výhry hráče, sloupec Mince všechny mince, které hráč kdy získal, včetně denního úkolu. Utracení za barvy MUST NOT hráče v žebříčku posunout. Hodnoty se MUST zapsat po načtení postupu a při každém ukládání. Tabule se SHALL obnovit nejpozději za 90 sekund. Když žebříček nejde načíst, tabule ukáže poslední známé pořadí, nebo „Žebříček se načítá.“, a hra běží dál.
@@ -61,3 +65,14 @@ Server SHALL v seznamu hráčů vpravo nahoře ukázat u každého hráče na se
 #### Scenario: Test ve Studiu
 - **WHEN** ve Studiu v režimu Server & Clients vyhraje hráč s číslem účtu -1
 - **THEN** na tabuli se neobjeví a v seznamu hráčů na serveru výhru vidět je
+
+### Requirement: Výsledek hráče na tabuli
+Dole na tabuli žebříčku SHALL být zelený řádek s výhrami a mincemi hráče, který se dívá, podle jeho hodnot v seznamu hráčů. Každý hráč MUST vidět svůj řádek. Řádek MUST NOT prozradit výsledky jiného hráče, než jaké už ukazuje seznam hráčů.
+
+#### Scenario: Dva hráči u tabule
+- **WHEN** hráč A s 5 výhrami a 120 mincemi a hráč B s 0 výhrami a 30 mincemi stojí u tabule
+- **THEN** A vidí dole „Ty: 🏆 5 · 🪙 120“ a B „Ty: 🏆 0 · 🪙 30“
+
+#### Scenario: Nová výhra
+- **WHEN** hráč A vyhraje partii a má 6 výher
+- **THEN** jeho řádek dole ukáže 6 nejpozději do 2 sekund, sloupce nahoře se obnoví jako dosud

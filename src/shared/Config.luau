@@ -24,7 +24,7 @@ return table.freeze({
 	-- Nastavení hráče: výchozí hodnoty pro nového hráče i starší uložený postup. Zvuk v nastavení
 	-- není, hlasitost si hráč řídí v nabídce Robloxu.
 	-- effects: "all" (vše) | "fewer" (méně), view: "grid" (Mřížka) | "table" (3D stůl, jen dotykové).
-	SETTINGS_DEFAULT = { effects = "all", view = "grid", language = "auto" }, -- language: auto = podle Robloxu a zařízení
+	SETTINGS_DEFAULT = { effects = "all", view = "grid", language = "auto", music = "on" }, -- language: auto = podle Robloxu a zařízení
 	ROTATE_SECONDS = 0.25, -- jak dlouho se otáčí loď na tlačítku Otočit (s méně efekty hned)
 	SETTINGS_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma změnami nastavení odeslanými serveru
 	-- Žebříček (OrderedDataStore). Změna názvu začne žebříček od nuly.
@@ -32,6 +32,8 @@ return table.freeze({
 	TAG_SIGN = "NasobilkoveCedulka",
 	TAG_CAPTAIN = "NasobilkovyPocitac",
 	TAG_BOARD = "NasobilkovaTabule",
+	TAG_LEVEL_BOARD = "NasobilkovaTabuleObtiznosti", -- SurfaceGui tabule obtížnosti, atribut Level má její model
+	TAG_SIGNPOST = "NasobilkovyRozcestnik", -- SurfaceGui šipky rozcestníku, atribut Level má model šipky
 	LEADERBOARD_WINS = "Wins_v1",
 	LEADERBOARD_COINS = "Coins_v1",
 	LEADERBOARD_SIZE = 10,
@@ -39,6 +41,51 @@ return table.freeze({
 	-- Tabule v zátoce: x, z ve studech od středu prostředního ostrůvku (u ručního stolu GameTable
 	-- od středu stolu). Stojí na písku mimo lávky a je otočená ke středu.
 	LEADERBOARD_SPOT = { -15, 12 },
+	-- Tabule v zátoce jednoho stylu (SignStyle, SignBoard): barvy hex, rozměry ve studech.
+	SIGNS = {
+		colors = {
+			face = "173a5c", -- plocha
+			outline = "14182a", -- obrys písma a okraj medailonu
+			text = "ffffff",
+			frame = "d9843a", -- teplý oranžový dřevěný rám
+			corner = "ffc928", -- žluté rohy
+			foot = "1f8fe0", -- modré patky
+			medal = "ffc928", -- žlutý medailon
+			green = "5fd11f",
+			blue = "1f8fe0",
+			purple = "8b4fd8",
+			yellow = "ffc928",
+			gray = "8a93a6",
+			mine = "2e9e3a", -- řádek s vlastním výsledkem na žebříčku
+			coin = "ffc928",
+			coinEdge = "c98a00", -- vnitřní kroužek mince
+		},
+		levelBars = { "green", "blue", "purple" }, -- horní lišta tabule obtížnosti 1, 2, 3
+		-- Druhy tabulí: plocha width × height, spodní hrana lift nad zemí, rám, lišta, rohy,
+		-- medailon (průměr), nohy (místní x) s patkami.
+		level = { width = 12, height = 7, lift = 5, frame = 0.5, bar = 1, corner = 0.9, medal = 3.2, legs = { -4.5, 4.5 }, foot = 1.6, twoSided = false },
+		board = { width = 12, height = 8, lift = 1.2, frame = 0.5, bar = 1, corner = 0.9, medal = 3.2, legs = { -4.5, 4.5 }, foot = 1.6, twoSided = false },
+		small = { width = 6, height = 1.8, frame = 0.25, bar = 0.5, corner = 0.5, legs = { 0 }, foot = 1.2 },
+		-- Rozcestník uprostřed prostředního ostrůvku (rozcestnik): sloup a šipka ke každé obtížnosti.
+		-- Šipka: plocha length × height od gap za sloupem, spodní hrana lifts[obtížnost], hrot z kosočtverce.
+		arrow = {
+			length = 5.5, -- šipka i s hrotem končí uvnitř kružnice míst příchodu (SPAWN_RADIUS)
+			height = 1.1,
+			frame = 0.2,
+			bar = 0.4,
+			gap = 0.4,
+			lifts = { 7, 8.7, 10.4 }, -- Lehký, Střední, Těžký; odstup víc než výška šipky s lištou
+			post = 0.5, -- hrana sloupu
+			top = 11.8, -- výška sloupu
+			foot = 1.2, -- patka sloupu
+			cap = 0.7, -- žlutá kostka na vrcholu
+			textSize = 0.7, -- písmo nápisu na šipce ve studech
+		},
+		pixels = 50, -- SurfaceGui: bodů na stud
+		titleSize = 2.4, -- písmo nápisu na tabuli obtížnosti (čitelné z konce lávky, asi 66 studů)
+		subtitleSize = 1.6, -- mince a „× 2“ pod nápisem
+		maxDistance = 120, -- SurfaceGui cedulek se dál nekreslí
+	},
 	-- Denní úkol: pořadí řad násobilky, den = počet dnů od 1. 1. 1970 v UTC.
 	DAILY_ROWS = { 2, 5, 3, 4, 6, 9, 7, 8 },
 	-- Stůl ve světě. Délky ve studech vůči středu stolu na podlaze (pivot modelu GameTable).
@@ -92,6 +139,24 @@ return table.freeze({
 	FORFEITS_TO_BOT = 3, -- po kolikátém propadnutí za hráče dohraje počítač
 	FIRE_COOLDOWN = 0.5, -- nejkratší doba mezi dvěma výstřely jednoho hráče
 	ACTION_COOLDOWN = 0.1, -- nejkratší doba mezi ostatními úkony hráče
+	-- Měření hry přes AnalyticsService (Measure, MeasureService, docs/mereni.md). Jen kódy, žádné osobní údaje.
+	MEASURE = {
+		-- Trychtýř první hry (onboarding): krok i má název steps[i].
+		steps = { "Prichod", "Usednuti", "PrvniLod", "VsechnyLode", "PrvniVystrel", "PrvniZasah", "DohranaPartie", "DruhaPartie" },
+		events = {
+			start = "ZacatekPartie",
+			finish = "KonecPartie",
+			left = "OdchodUprostred",
+			mistakes = "ChybnyVysledek",
+			album = "OtevreniAlba",
+		},
+		levels = { "Obtížnost - 1", "Obtížnost - 2", "Obtížnost - 3" },
+		foes = { computer = "Soupeř - počítač", player = "Soupeř - hráč" },
+		phases = { placing = "Fáze - rozmísťování", battle = "Fáze - souboj" },
+		maxMistakes = 200, -- nejvyšší počet chybných výsledků za partii, který server přijme
+		albumCooldown = 10, -- otevření alba se měří nejvýš jednou za tolik sekund
+		reportCooldown = 1, -- hlášení chybných výsledků od klienta nejdřív po tolika sekundách od předchozího
+	},
 	-- Efekt výstřelu (ShotTimeline a ShotFx na klientovi), časy v sekundách od výstřelu.
 	SHOT_FLIGHT = 1, -- let střely, pak dopad první dvojice a × b (a nejvýš b)
 	SHOT_PAIR_GAP = 0.2, -- o kolik později dopadne druhá dvojice čísla (24: 3 × 8, pak 4 × 6)
@@ -126,6 +191,17 @@ return table.freeze({
 	PARTICLE_PULSE = 0.1, -- plameny a kouř se vypouštějí po dávkách v tomto odstupu (webová verze neumí trvalé)
 	SOUND_MAX_SAME = 2, -- kolik stejných zvuků smí hrát najednou
 	SOUND_VOLUME = 0.6,
+	-- Hudba (hudba, MusicPlan, Music): jen klient, skladby z Creator Store s licencí Robloxu.
+	-- Prázdné id = skladba chybí, hra hraje bez ní.
+	MUSIC = {
+		bay = "1839223117", -- v zátoce (hráč nesedí): Future Victory (APM Music), vybral autor
+		table = "1839736936", -- u stolu: Grab Your Sword (APM Music), bitevní nálada, vybral autor
+		win = "1836077174", -- jednou po výhře: Triumphant And Ceremonial (APM Music), vybral autor
+		volume = 0.3, -- hlasitost hudby (zvuky hry mají SOUND_VOLUME)
+		winVolume = 0.45, -- hlasitost vítězné písničky
+		fade = 1.5, -- prolnutí skladeb a ztišení po vypnutí v sekundách
+		duck = 0.5, -- násobek hlasitosti během letu rakety a dopadu
+	},
 	SOUNDS = {
 		launch = { id = "", speed = 1 }, -- odpal rakety
 		launch_big = { id = "", speed = 1 }, -- odpal super-bomby
@@ -159,10 +235,10 @@ return table.freeze({
 		moloX = 24.5, -- mola za stolem na písku, každé naproti moři své strany: vzdálenost od osy lávky
 		pathWidth = 4, -- šířka volné cesty od lávky ke každé židli
 		moloScale = 1.5,
-		tentZ = -23, -- stan na konci ostrůvku naproti lávce
-		signX = 6.5, -- cedulka u stolu: střed desky od osy lávky, nad krajem chodníku mezi stoly
-		signY = 7.5, -- výška středu cedulky nad palubou
-		signSize = { 6, 1.6 },
+		boardZ = -23, -- tabule obtížnosti na konci ostrůvku naproti lávce, čelem k lávce
+		start = { 0, 17.8 }, -- místo Start v modelu zátoky, k němu je čelem žebříček
+		signX = 5.75, -- cedulka u stolu: střed desky od osy lávky, nad krajem chodníku mezi stoly (ne nad stolem)
+		signY = 2.6, -- výška středu cedulky nad palubou: pod očima postavy, z lávky pod tabulí obtížnosti (ta je výš)
 		lighthouseShift = { 0, -60 }, -- maják a jeho kopec se odsunou za Střední ostrůvek
 	},
 	-- Teplé barvy zátoky, kterou staví server (WorldPalette). Hex bez mřížky. Sytost nanejvýš

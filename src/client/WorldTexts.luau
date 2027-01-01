@@ -1,6 +1,7 @@
 --!strict
--- Texty ve světě v jazyce hráče: cedulky u stolů (atribut SignCode), stany na ostrůvcích,
--- tabule se žebříčkem (atributy BoardState a Rows) a jméno postavy počítače (atribut Captain).
+-- Texty ve světě v jazyce hráče: cedulky u stolů (atribut SignCode), tabule obtížností (atribut
+-- Level modelu), tabule se žebříčkem (atributy BoardState a Rows, řádek Vlastni ze svých leaderstats)
+-- a jméno postavy počítače (atribut Captain).
 -- Server posílá jen kódy, jména a čísla; text nastaví každý klient sám, proto ho každý hráč vidí
 -- ve svém jazyce. Lokální změny se nereplikují. Automatický překlad Robloxu je vypnutý (AutoLocalize).
 local CollectionService = game:GetService("CollectionService")
@@ -9,7 +10,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Leaderboard = require(Shared:WaitForChild("Leaderboard"))
 local Texts = require(script.Parent.Texts)
 
 local WorldTexts = {}
@@ -68,7 +71,18 @@ local function column(label: Instance)
 	label.Text = table.concat(lines, "\n")
 end
 
+-- Vlastní výhry a mince podle leaderstats hráče, který se dívá (jako v seznamu hráčů).
+local function mineText(): string
+	local stats = Players.LocalPlayer:FindFirstChild("leaderstats")
+	local function value(name: string): number
+		local v = stats and stats:FindFirstChild(name)
+		return if v and v:IsA("IntValue") then v.Value else 0
+	end
+	return Texts.boardMine(value(Leaderboard.WINS), value(Leaderboard.COINS))
+end
+
 local function board(gui: Instance)
+	setText(gui, "Vlastni", mineText())
 	setText(gui, "Nadpis", Texts.BOARD_TITLE)
 	setText(gui, "VyhryNadpis", Texts.BOARD_WINS)
 	setText(gui, "MinceNadpis", Texts.BOARD_COINS)
@@ -81,47 +95,22 @@ local function board(gui: Instance)
 	end
 end
 
--- Stan „Stan<úroveň>“: dva štítky Popisek, vyšší je název stolu, nižší poznámka.
-local function tent(model: Instance)
-	local level = tonumber(string.match(model.Name, "^Stan(%d)$"))
-	local info = if level then Config.TABLES[level] else nil
+-- Tabule obtížnosti a šipka rozcestníku: nápis (a u tabule násobek mincí) podle atributu Level modelu.
+local function levelBoard(gui: Instance)
+	local model = gui:FindFirstAncestorWhichIsA("Model")
+	local level = model and model:GetAttribute("Level")
+	local info = if type(level) == "number" then Config.TABLES[level] else nil
 	if not info then
 		return
 	end
-	local parts = {}
-	for _, child in model:GetChildren() do
-		if child.Name == "Popisek" and child:IsA("BasePart") then
-			table.insert(parts, child)
-		end
+	local name = gui:FindFirstChild("Nazev", true)
+	if name and name:IsA("TextLabel") then
+		name.Text = Texts.LEVEL_NAMES[info.id] or ""
 	end
-	table.sort(parts, function(a: BasePart, b: BasePart): boolean
-		return a.Position.Y > b.Position.Y
-	end)
-	local texts = { Texts.TABLE_NAMES[info.id], Texts.TENT_NOTES[info.id] }
-	for i, part in parts do
-		local label = part:FindFirstChildWhichIsA("TextLabel", true)
-		if label and texts[i] then
-			label.Text = texts[i]
-		end
-		local gui = part:FindFirstChildWhichIsA("SurfaceGui")
-		if gui then
-			gui.AutoLocalize = false
-		end
+	local coins = gui:FindFirstChild("Nasobek", true)
+	if coins and coins:IsA("TextLabel") then
+		coins.Text = Texts.levelCoins(info.coins)
 	end
-end
-
-local function tents(): { Instance }
-	local out = {}
-	local cove = Workspace:FindFirstChild("Zatoka")
-	local islets = cove and cove:FindFirstChild("Ostruvky")
-	if islets then
-		for _, child in islets:GetChildren() do
-			if string.match(child.Name, "^Stan%d$") then
-				table.insert(out, child)
-			end
-		end
-	end
-	return out
 end
 
 -- Všechny texty znovu (po změně jazyka).
@@ -135,8 +124,45 @@ function WorldTexts.refresh()
 	for _, gui in CollectionService:GetTagged(Config.TAG_BOARD) do
 		board(gui)
 	end
-	for _, model in tents() do
-		tent(model)
+	for _, gui in CollectionService:GetTagged(Config.TAG_LEVEL_BOARD) do
+		levelBoard(gui)
+	end
+	for _, gui in CollectionService:GetTagged(Config.TAG_SIGNPOST) do
+		levelBoard(gui)
+	end
+end
+
+-- Řádek Vlastni se obnoví při každé změně vlastních leaderstats.
+local function watchStats()
+	local player = Players.LocalPlayer
+	local function update()
+		for _, gui in CollectionService:GetTagged(Config.TAG_BOARD) do
+			setText(gui, "Vlastni", mineText())
+		end
+	end
+	local function hook(item: Instance)
+		if item:IsA("IntValue") then
+			item.Changed:Connect(update)
+		end
+	end
+	local function stats(folder: Instance)
+		folder.ChildAdded:Connect(function(item: Instance)
+			hook(item)
+			update()
+		end)
+		for _, item in folder:GetChildren() do
+			hook(item)
+		end
+		update()
+	end
+	player.ChildAdded:Connect(function(item: Instance)
+		if item.Name == "leaderstats" then
+			stats(item)
+		end
+	end)
+	local existing = player:FindFirstChild("leaderstats")
+	if existing then
+		stats(existing)
 	end
 end
 
@@ -174,6 +200,12 @@ function WorldTexts.start()
 	watch(Config.TAG_CAPTAIN, captain, { "Captain" })
 	watch(Config.TAG_BOARD, board, { "BoardState" }, function(gui: Instance)
 		-- Sloupce může server vytvořit až po značce.
+		-- Řádek Vlastni má jen tabule postavená serverem, ruční ho mít nemusí: čeká se na něj zvlášť.
+		task.spawn(function()
+			if gui:WaitForChild("Vlastni", 10) then
+				setText(gui, "Vlastni", mineText())
+			end
+		end)
 		for _, name in { "Nadpis", "Vyhry", "Mince" } do
 			gui:WaitForChild(name, 10)
 		end
@@ -187,23 +219,23 @@ function WorldTexts.start()
 		end
 		board(gui)
 	end)
-	-- Stany staví server při startu, klient se může připojit dřív i později.
-	for _, model in tents() do
-		tent(model)
-	end
-	-- Se streamingem dorazí štítky stanu až po modelu: text se dosadí při každém novém štítku.
-	Workspace.DescendantAdded:Connect(function(item: Instance)
-		noAutoLocalize(item)
-		if item:IsA("TextLabel") then
-			local model = item:FindFirstAncestorWhichIsA("Model")
-			while model and not string.match(model.Name, "^Stan%d$") do
-				model = model:FindFirstAncestorWhichIsA("Model")
-			end
-			if model then
-				task.defer(tent, model)
-			end
+	-- Tabule obtížností: štítky můžou se streamingem dorazit až po SurfaceGui.
+	watch(Config.TAG_LEVEL_BOARD, levelBoard, {}, function(gui: Instance)
+		gui:WaitForChild("Nazev", 10)
+		local row = gui:WaitForChild("Radek", 10)
+		if row then
+			row:WaitForChild("Nasobek", 10)
+		end
+		levelBoard(gui)
+	end)
+	-- Šipky rozcestníku: nápis obtížnosti jako na tabuli (Nazev, atribut Level modelu šipky).
+	watch(Config.TAG_SIGNPOST, levelBoard, {}, function(gui: Instance)
+		if gui:WaitForChild("Radek", 10) and gui:FindFirstChild("Radek"):WaitForChild("Nazev", 10) then
+			levelBoard(gui)
 		end
 	end)
+	watchStats()
+	Workspace.DescendantAdded:Connect(noAutoLocalize)
 	for _, item in Workspace:GetDescendants() do
 		noAutoLocalize(item)
 	end

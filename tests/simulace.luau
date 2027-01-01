@@ -717,17 +717,17 @@ return function(expect: Expect)
 		local world = World.new()
 		world.store.data["u3"] = { coins = 300 }
 		local p = world:join("Seat1", 3)
-		expect(`{name}: výchozí a načteno`, { p.summary.settings, p.summary.loaded }, { { effects = "all", view = "grid", language = "auto" }, true })
+		expect(`{name}: výchozí a načteno`, { p.summary.settings, p.summary.loaded }, { { effects = "all", view = "grid", language = "auto", music = "on" }, true })
 		expect(`{name}: přijato`, p:settings({ effects = "fewer", view = "table", language = "auto" }), true)
-		expect(`{name}: hned v souhrnu`, p.summary.settings, { effects = "fewer", view = "table", language = "auto" })
+		expect(`{name}: hned v souhrnu`, p.summary.settings, { effects = "fewer", view = "table", language = "auto", music = "on" })
 		expect(`{name}: zatím neuloženo`, world.store:saved("u3").settings, nil)
 		world:advance(Config.PROFILE_SAVE_SECONDS + 0.1)
-		expect(`{name}: uloženo nejpozději po minutě`, world.store:saved("u3").settings, { effects = "fewer", view = "table", language = "auto" })
+		expect(`{name}: uloženo nejpozději po minutě`, world.store:saved("u3").settings, { effects = "fewer", view = "table", language = "auto", music = "on" })
 		expect(`{name}: mince zůstaly`, world.store:saved("u3").coins, 300)
 		p:settings({ effects = "all", view = "table", language = "auto" })
 		world:quit(p)
 		local back = world:join("Seat1", 3)
-		expect(`{name}: jiný server`, back.summary.settings, { effects = "all", view = "table", language = "auto" })
+		expect(`{name}: jiný server`, back.summary.settings, { effects = "all", view = "table", language = "auto", music = "on" })
 	end
 	do
 		local name = "Nastavení, podvržené"
@@ -747,7 +747,7 @@ return function(expect: Expect)
 				accepted += 1
 			end
 		end
-		expect(`{name}: nic nepřijato`, { accepted, p.summary.settings, p.summary.coins }, { 0, { effects = "fewer", view = "grid", language = "auto" }, 100 })
+		expect(`{name}: nic nepřijato`, { accepted, p.summary.settings, p.summary.coins }, { 0, { effects = "fewer", view = "grid", language = "auto", music = "on" }, 100 })
 		world:quit(p)
 		expect(`{name}: uložené beze změny`, { world.store:saved("u4").settings, world.store:saved("u4").coins }, {
 			{ effects = "fewer", view = "grid", language = "auto" },
@@ -768,7 +768,7 @@ return function(expect: Expect)
 		expect(`{name}: zpracovaný jen první`, { accepted, p.summary.settings.effects }, { 1, "fewer" })
 		expect(`{name}: konečný stav po intervalu`, p:settings({ effects = "all", view = "grid", language = "auto" }, Config.SETTINGS_COOLDOWN), true)
 		world:quit(p)
-		expect(`{name}: uložen konečný stav`, world.store:saved("u5").settings, { effects = "all", view = "grid", language = "auto" })
+		expect(`{name}: uložen konečný stav`, world.store:saved("u5").settings, { effects = "all", view = "grid", language = "auto", music = "on" })
 	end
 	do
 		local name = "Nastavení před načtením"
@@ -781,7 +781,7 @@ return function(expect: Expect)
 		world:advance(Config.PROFILE_RETRY + 0.1)
 		expect(`{name}: změna vyhrála nad uloženým`, { p.summary.loaded, p.summary.settings, p.summary.coins }, {
 			true,
-			{ effects = "fewer", view = "grid", language = "auto" },
+			{ effects = "fewer", view = "grid", language = "auto", music = "on" },
 			70,
 		})
 	end

@@ -11,6 +11,7 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Progress = require(Shared:WaitForChild("Progress"))
 local ProfileCore = require(Shared:WaitForChild("ProfileCore"))
 local LeaderboardService = require(script.Parent.LeaderboardService)
+local MeasureService = require(script.Parent.MeasureService)
 
 local ProfileService = {}
 
@@ -104,17 +105,24 @@ function ProfileService.start()
 		onSaved = function(player: Player, state: Progress.State)
 			LeaderboardService.saved(player.UserId, state.wins, state.coins)
 		end,
+		-- Měření: příchod, trychtýř první hry jen u hráče s prázdným postupem.
+		onLoaded = function(player: Player, fresh: boolean)
+			MeasureService.get().joined(player, fresh)
+		end,
 	})
 	core = c
 	if startWarning then
 		warn(`[ProfileService] Úložiště postupu není k dispozici, hraje se bez ukládání: {startWarning}`)
 	end
 
-	-- Bez dat: klient si žádá svůj stav. "settings": změna nastavení. Jinak nákup nebo volba barvy.
+	-- Bez dat: klient si žádá svůj stav. "settings": změna nastavení. "album": otevření alba pro měření
+	-- (četnost hlídá Measure). Jinak nákup nebo volba barvy.
 	-- Vše se ověří v ProfileCore (typy, povolené hodnoty, četnost).
 	request.OnServerEvent:Connect(function(player: Player, action: any, data: any)
 		if action == nil then
 			c.request(player)
+		elseif action == "album" then
+			MeasureService.get().album(player)
 		elseif action == "settings" then
 			c.settings(player, data)
 		else

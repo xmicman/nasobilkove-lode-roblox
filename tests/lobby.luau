@@ -7,6 +7,7 @@ local ComputerCaptain = require("../src/shared/ComputerCaptain")
 local Config = require("../src/shared/Config")
 local LobbyLayout = require("../src/shared/LobbyLayout")
 local SpawnSpots = require("../src/shared/SpawnSpots")
+local SignStyle = require("../src/shared/SignStyle")
 local TableSign = require("../src/shared/TableSign")
 local Texts = require("../src/client/Texts")
 
@@ -89,6 +90,29 @@ local function hits(p: { number }, q: { number }, b: Box): boolean
 	return true
 end
 
+-- Díly tabule (SignStyle) jako kvádry na místě spot. Válce jako kvádry kolem nich.
+local function signBoxes(name: string, kind: any, spot: any): { Box }
+	local out = {}
+	for _, p in SignStyle.pieces(kind) do
+		local sx, sz = p.size[1], p.size[3]
+		if p.shape == "Cylinder" and p.facing then
+			sx, sz = p.size[2], p.size[1] -- kotouč osou dopředu: šířka = průměr
+		end
+		local x, z = rotate(spot.yaw, p.at[1], p.at[3])
+		table.insert(out, {
+			name = name,
+			x = spot.x + x,
+			z = spot.z + z,
+			yaw = spot.yaw,
+			hx = sx / 2,
+			hz = sz / 2,
+			y0 = p.at[2] - p.size[2] / 2,
+			y1 = p.at[2] + p.size[2] / 2,
+		})
+	end
+	return out
+end
+
 local function distance(ax: number, az: number, bx: number, bz: number): number
 	return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
 end
@@ -121,7 +145,7 @@ return function(expect: Expect)
 	})
 	expect("lobby: 12 mol", #layout.molos, 12)
 	expect("lobby: 6 cedulek", #layout.signs, 6)
-	expect("lobby: 3 stany", #layout.tents, 3)
+	expect("lobby: 3 tabule obtížnosti", #layout.boards, 3)
 	expect("lobby: 3 lávky", #layout.bridges, 3)
 
 	-- Ostrůvek, na kterém stůl stojí, podle obtížnosti.
@@ -191,27 +215,43 @@ return function(expect: Expect)
 		local h = 2.2 * lobby.moloScale
 		table.insert(solids, box(`molo {m.table}/{m.side}`, m, h, h, 0, 2.5 * lobby.moloScale))
 	end
-	for _, tent in layout.tents do
-		-- Stan: 13,6 × 18,75, střed o 0,075 před pivotem, výška 11,55.
-		local x, z = rotate(tent.yaw, 0, 0.075)
-		table.insert(solids, {
-			name = `stan {tent.level}`,
-			x = tent.x + x,
-			z = tent.z + z,
-			yaw = tent.yaw,
-			hx = 6.8,
-			hz = 9.375,
-			y0 = 0,
-			y1 = 11.55,
-		})
+	for _, b in layout.boards do
+		for _, piece in signBoxes(`tabule {b.level}`, "level", b) do
+			table.insert(solids, piece)
+		end
 	end
 	for _, s in layout.signs do
-		table.insert(solids, box(`cedulka {s.table}`, s, lobby.signSize[1] / 2, 0.2, 0, lobby.signY + lobby.signSize[2] / 2))
+		for _, piece in signBoxes(`cedulka {s.table}`, "small", s) do
+			table.insert(solids, piece)
+		end
+	end
+	-- Rozcestník: sloup a šipky (hrot natočený o 45° jako kvádr kolem něj).
+	local post = layout.signpost
+	local function pieceBox(name: string, p: any, yaw: number): Box
+		local sx, sy = p.size[1], p.size[2]
+		if p.roll then
+			local d = (sx + sy) / math.sqrt(2)
+			sx, sy = d, d
+		end
+		local x, z = rotate(yaw, p.at[1], p.at[3])
+		return { name = name, x = post.x + x, z = post.z + z, yaw = yaw, hx = sx / 2, hz = p.size[3] / 2, y0 = p.at[2] - sy / 2, y1 = p.at[2] + sy / 2 }
+	end
+	local signpostBoxes: { Box } = {}
+	for _, p in SignStyle.postPieces() do
+		table.insert(signpostBoxes, pieceBox("rozcestník", p, 0))
+	end
+	for _, a in post.arrows do
+		for _, p in SignStyle.arrowPieces(a.lift) do
+			table.insert(signpostBoxes, pieceBox("rozcestník", p, a.yaw))
+		end
+	end
+	for _, b in signpostBoxes do
+		table.insert(solids, b)
 	end
 	local clash = {}
 	for i = 1, #solids do
 		for j = i + 1, #solids do
-			if overlaps(solids[i], solids[j]) then
+			if solids[i].name ~= solids[j].name and overlaps(solids[i], solids[j]) then
 				table.insert(clash, `{solids[i].name} × {solids[j].name}`)
 			end
 		end
@@ -246,6 +286,200 @@ return function(expect: Expect)
 		end
 	end
 	expect("lobby: cesty ke stolům volné", stuck, {})
+
+	-- ---------- Rozcestník (rozcestnik) ----------
+	do
+		local data = serde.decode("json", fs.readFile("tests/scenare.json")).rozcestnik
+		-- Každá šipka míří k lávce své obtížnosti (střed lávky z prostředního ostrůvku).
+		local aims = {}
+		for _, a in post.arrows do
+			local bridge = nil
+			for _, b in layout.bridges do
+				if b.level == a.level then
+					bridge = b
+				end
+			end
+			local dx, dz = bridge.x - post.x, bridge.z - post.z
+			local len = math.sqrt(dx * dx + dz * dz)
+			local ax, az = rotate(a.yaw, 1, 0)
+			aims[a.level] = (ax * dx + az * dz) / len >= math.cos(math.rad(data.odchylka))
+		end
+		expect("rozcestník: šipka ke každé lávce", aims, { true, true, true })
+		-- Šipky nad hlavou a nad sebou bez překryvu (bez hrotů, ty míří jinam).
+		local lowest, ranges = math.huge, {}
+		for _, a in post.arrows do
+			local lo, hi = math.huge, -math.huge
+			for _, p in SignStyle.arrowPieces(a.lift) do
+				local b = pieceBox("šipka", p, a.yaw)
+				lowest = math.min(lowest, b.y0)
+				if p.name ~= "Hrot" then
+					lo, hi = math.min(lo, b.y0), math.max(hi, b.y1)
+				end
+			end
+			table.insert(ranges, { lo, hi })
+		end
+		table.sort(ranges, function(p, q)
+			return p[1] < q[1]
+		end)
+		local apart = true
+		for i = 2, #ranges do
+			apart = apart and ranges[i][1] >= ranges[i - 1][2]
+		end
+		expect("rozcestník: šipky nad hlavou", lowest >= data.spodek, true)
+		expect("rozcestník: šipky se nepřekrývají", apart, true)
+		local sloup = 0
+		for _, p in SignStyle.postPieces() do
+			sloup = math.max(sloup, p.at[2] + p.size[2] / 2)
+		end
+		expect("rozcestník: šipky nejsou nad vrcholem sloupu", ranges[#ranges][2] <= sloup, true)
+		-- Místa příchodu daleko od sloupu.
+		local near = math.huge
+		for _, spot in SpawnSpots.layout() do
+			near = math.min(near, distance(spot.x, spot.z, post.x, post.z))
+		end
+		expect("rozcestník: místa příchodu od sloupu", near >= data.odstup, true)
+		-- Šipky i s hrotem končí uvnitř kružnice míst příchodu: nad cestou k lávkám nic nevisí.
+		local farthest = 0
+		for _, b in signpostBoxes do
+			for _, c in corners(b) do
+				farthest = math.max(farthest, distance(c[1], c[3] or c[2], post.x, post.z))
+			end
+		end
+		expect("rozcestník: šipky nesahají nad místa příchodu", farthest <= Config.SPAWN_RADIUS - data.pred_mistem, true)
+		-- Nejdelší nápis s hvězdami se vejde na šipku (odhad šířky písma 0,62 výšky).
+		local a = Config.SIGNS.arrow
+		local longest = 0
+		for _, rows in data.nazvy do
+			for _, row in rows do
+				longest = math.max(longest, utf8.len(row[1]) + 1 + row[2])
+			end
+		end
+		expect("rozcestník: nápis se vejde na šipku", a.textSize * 0.62 * longest <= a.length * 0.88, true)
+		-- Vysoké díly modelu zátoky (strom, lampiony) mimo dosah šipek.
+		local reach = Config.SIGNS.arrow.gap + Config.SIGNS.arrow.length + 2
+		local model = serde.decode("json", fs.readFile("assets/models/zatoka.model.json"))
+		local inReach = {}
+		local function walk(node: any)
+			local cf = node.properties and node.properties.CFrame
+			if type(cf) == "table" and cf.CFrame then
+				local p = cf.CFrame.position
+				if p[2] > data.spodek - 1 and distance(p[1], p[3], post.x, post.z) < reach then
+					table.insert(inReach, node.name)
+				end
+			end
+			for _, child in node.children or {} do
+				walk(child)
+			end
+		end
+		walk(model)
+		expect("rozcestník: strom a lampiony mimo dosah šipek", inReach, {})
+		-- Výkon a texty.
+		local parts = #SignStyle.postPieces() + #post.arrows * #SignStyle.arrowPieces(0)
+		expect("rozcestník: nejvýš 24 dílů a 6 SurfaceGui", { parts <= data.dilu_nejvic, #post.arrows * 2 <= data.gui_nejvic }, { true, true })
+		for lang, rows in data.nazvy do
+			for level, row in rows do
+				expect(`rozcestník {lang}: šipka {level}`, { Texts.packs[lang].LEVEL_NAMES[Config.TABLES[level].id], level }, row)
+			end
+		end
+	end
+
+	-- ---------- Tabule (tabule-v-zatoce) ----------
+	do
+		local data = serde.decode("json", fs.readFile("tests/scenare.json")).tabule
+		-- Cedulky ani tabule nejsou nad deskou stolu (ani vysoko nad ní).
+		local over = {}
+		for _, t in layout.tables do
+			local column = box(t.name, t, 4, Config.CHAIR_DISTANCE + 1.3, 0, 40)
+			for _, s in solids do
+				if s.name ~= t.name and (string.find(s.name, "^cedulka") or string.find(s.name, "^tabule")) and overlaps(column, s) then
+					table.insert(over, `{s.name} nad {t.name}`)
+				end
+			end
+		end
+		expect("tabule: nic není nad deskou stolu", over, {})
+
+		-- Z lávky a chodníku se cedulky a tabule obtížnosti nepřekrývají: obrys tabule (bez nohou)
+		-- promítnutý z oka postavy nebo kamery leží nad obrysem cedulky, nebo vedle něj.
+		local function outline(kind: any): (number, number, number)
+			local half, low, high = 0, math.huge, -math.huge
+			for _, p in SignStyle.pieces(kind) do
+				if p.name ~= "Noha" and p.name ~= "Patka" then
+					half = math.max(half, math.abs(p.at[1]) + p.size[1] / 2)
+					low = math.min(low, p.at[2] - p.size[2] / 2)
+					high = math.max(high, p.at[2] + p.size[2] / 2)
+				end
+			end
+			return half, low, high
+		end
+		local signHalf, signLow, signHigh = outline("small")
+		local boardHalf, boardLow, boardHigh = outline("level")
+		local deck = lobby.deckRadius * lobby.scale
+		local clashView = {}
+		for _, eye in data.oci do
+			for _, vx in { -2, 0, 2 } do
+				for vz = 3, deck + 30, 1 do
+					local d2 = vz - lobby.boardZ
+					local bx0, bx1 = (-boardHalf - vx) / d2, (boardHalf - vx) / d2
+					local by0, by1 = (boardLow - eye) / d2, (boardHigh - eye) / d2
+					for _, sideX in { -1, 1 } do
+						local d1 = vz - 0.3 -- cedulka stojí v místním z = 0
+						local sx = sideX * lobby.signX
+						local sx0, sx1 = (sx - signHalf - vx) / d1, (sx + signHalf - vx) / d1
+						local sy0, sy1 = (signLow - eye) / d1, (signHigh - eye) / d1
+						if sx0 < bx1 and bx0 < sx1 and sy0 < by1 and by0 < sy1 then
+							table.insert(clashView, `oko {eye} v {vx},{vz} cedulka {sideX}`)
+							break
+						end
+					end
+				end
+			end
+		end
+		expect("tabule: z lávky se cedulky a tabule obtížnosti nepřekrývají", if #clashView > 0 then { clashView[1], #clashView } else {}, {})
+
+		-- Tabule obtížnosti čelem k lávce, žebříček čelem k místu Start.
+		local function faces(spot: any, tx: number, tz: number): boolean
+			local fx, fz = -math.sin(spot.yaw), -math.cos(spot.yaw)
+			local dx, dz = tx - spot.x, tz - spot.z
+			return (fx * dx + fz * dz) / math.sqrt(dx * dx + dz * dz) > 0.99
+		end
+		local facing = {}
+		for _, b in layout.boards do
+			local islet = isletOf[b.level]
+			facing[b.level] = faces(b, islet.x * 0.5, islet.z * 0.5) -- polovina cesty ke středu zátoky leží na lávce
+		end
+		expect("tabule: obtížnosti čelem k lávce", facing, { true, true, true })
+		local model = serde.decode("json", fs.readFile("assets/models/zatoka.model.json"))
+		local startAt = nil
+		for _, child in model.children do
+			if child.name == "Start" then
+				startAt = child.properties.CFrame.CFrame.position
+			end
+		end
+		expect("tabule: Config.LOBBY.start je místo Start v modelu", { lobby.start[1], lobby.start[2] }, { startAt[1], startAt[3] })
+		expect("tabule: žebříček čelem ke startu", faces(layout.board, lobby.start[1], lobby.start[2]), true)
+
+		-- Výkon: díly a SurfaceGui všech tabulí dohromady.
+		local parts = #layout.boards * #SignStyle.pieces("level") + #SignStyle.pieces("board") + #layout.signs * #SignStyle.pieces("small")
+		local guis = #layout.boards * SignStyle.guiCount("level") + SignStyle.guiCount("board") + #layout.signs * SignStyle.guiCount("small")
+		expect("tabule: nejvýš 200 dílů a 24 SurfaceGui", { parts <= data.dilu_nejvic, guis <= data.gui_nejvic }, { true, true })
+		expect("tabule: písmo nápisu 2,4 studu", SignStyle.TITLE_SIZE >= data.pismo, true)
+		expect("tabule: nápis se vejde na šířku", SignStyle.TITLE_SIZE * 0.62 * 7 <= SignStyle.KINDS.level.width - 1, true)
+		for code, color in data.lista do
+			expect(`tabule: lišta cedulky {code}`, TableSign.color(code), color)
+		end
+		expect("tabule: barvy existují", { SignStyle.COLORS.green ~= nil, SignStyle.COLORS.yellow ~= nil, SignStyle.COLORS.gray ~= nil }, { true, true, true })
+		for lang, rows in data.nazvy do
+			for level, row in rows do
+				local pack = Texts.packs[lang]
+				expect(`tabule {lang}: obtížnost {level}`, { pack.LEVEL_NAMES[Config.TABLES[level].id], pack.levelCoins(Config.TABLES[level].coins) }, row)
+			end
+		end
+		for lang, rows in data.mine do
+			for _, row in rows do
+				expect(`tabule {lang}: vlastní řádek {row[1]}/{row[2]}`, Texts.packs[lang].boardMine(row[1], row[2]), row[3])
+			end
+		end
+	end
 	-- Mola nestojí ve stěně ohrady.
 	local inWall = {}
 	for _, m in layout.molos do

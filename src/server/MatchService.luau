@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TableMatch = require(Shared:WaitForChild("TableMatch"))
+local MeasureService = require(script.Parent.MeasureService)
 local ProfileService = require(script.Parent.ProfileService)
 local TableService = require(script.Parent.TableService)
 
@@ -84,6 +85,7 @@ function MatchService.start()
 			win = ProfileService.win,
 			saveSoon = ProfileService.saveSoon,
 		},
+		measure = MeasureService.get(),
 	})
 
 	actionEvent.OnServerEvent:Connect(core.action)

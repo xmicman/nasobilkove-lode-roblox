@@ -6,47 +6,36 @@ Zátoka se třemi ostrůvky obtížností, stoly s cedulkou stavu a molem s lod�
 
 ## Requirements
 
-### Requirement: Ostrůvky obtížností
-Zátoka SHALL mít uprostřed ostrůvek se stromem, majákem a tabulí žebříčku a kolem něj tři ostrůvky: Lehký, Střední a Těžký. Každý je se středem spojený lávkou. Na každém MUST stát naproti lávce stan s nápisem obtížnosti, vidět už z lávky, a mezi lávkou a stanem dva stoly této obtížnosti. Střecha stanu MUST NOT být nad stolem.
-
-#### Scenario: Prázdná šablona
-- **WHEN** se hra spustí v prázdném Baseplate
-- **THEN** ve `Workspace` je 6 stolů, 2 s obtížností 1, 2 s obtížností 2 a 2 s obtížností 3, každý na ostrůvku se stanem své obtížnosti
-
-#### Scenario: Stan Těžký stůl
-- **WHEN** hráč dojde po lávce na ostrůvek Těžký
-- **THEN** před sebou vidí stan „Těžký stůl, mince 3×“ a po stranách chodníku k němu dva stoly
-
-#### Scenario: Pohled od stolu
-- **WHEN** hráč sedí u kteréhokoli ze 6 stolů na `Seat1` nebo `Seat2`
-- **THEN** stan ani jiný stůl nezakrývá desku a klepnutí na [6,5] zamíří na [6,5]
-
 ### Requirement: Cedulka u stolu
-U každého stolu SHALL být cedulka čitelná z lávky i z ostrůvku: „Volno“, když nikdo nesedí, „Čeká hráč. Přisedni si!“, když sedí jeden a nehraje, „Hraje s počítačem“, když sedí jeden a hraje s počítačem, a „Hraje se“, když sedí dva. Cedulka MUST NOT ukazovat jména. Hráči, který sedí u stolu, se cedulky MUST NOT ukazovat.
+U každého stolu SHALL být cedulka čitelná z lávky i z ostrůvku: „Volno“, když nikdo nesedí, „Čeká hráč. Přisedni si!“, když sedí jeden a nehraje, „Hraje s počítačem“, když sedí jeden a hraje s počítačem, a „Hraje se“, když sedí dva. Je to menší tabulka ve stylu tabulí zátoky bez medailonu, horní lišta „Volno“ zelená, „Čeká hráč“ žlutá, ostatní šedá. Cedulka MUST NOT ukazovat jména a hráči u stolu se MUST NOT ukazovat.
 
 #### Scenario: Nikdo nesedí
 - **WHEN** u stolu nikdo nesedí
-- **THEN** cedulka ukazuje „Volno“
+- **THEN** cedulka ukazuje „Volno“ se zelenou lištou
 
 #### Scenario: Jeden čeká
 - **WHEN** hráč si sedne na `Seat1` a partii nezačne
-- **THEN** do 1 sekundy ukazuje cedulka „Čeká hráč. Přisedni si!“
+- **THEN** do 1 sekundy ukazuje cedulka „Čeká hráč. Přisedni si!“ se žlutou lištou
 
 #### Scenario: Hra s počítačem
 - **WHEN** hráč na `Seat1` klepne na Hrát s počítačem
-- **THEN** cedulka ukazuje „Hraje s počítačem“
+- **THEN** cedulka ukazuje „Hraje s počítačem“ se šedou lištou
 
 #### Scenario: Dva hráči
 - **WHEN** na `Seat2` si sedne druhý hráč
-- **THEN** cedulka ukazuje „Hraje se“
+- **THEN** cedulka ukazuje „Hraje se“ se šedou lištou
 
 #### Scenario: Konec partie
 - **WHEN** partie skončí a oba odejdou
-- **THEN** cedulka ukazuje „Volno“
+- **THEN** cedulka ukazuje „Volno“ se zelenou lištou
 
 #### Scenario: Sedící hráč
 - **WHEN** hráč sedí u stolu
 - **THEN** žádnou cedulku nevidí a ostatní hráči na ostrůvku ji vidí dál
+
+#### Scenario: Cesta k židli
+- **WHEN** hráč jde od lávky k `Seat1` nebo `Seat2` kteréhokoli stolu
+- **THEN** cedulka ani její patky mu nestojí v cestě
 
 ### Requirement: Molo s loděmi
 U každé židle SHALL stát molo se třemi loděmi délek 3, 2 a 2, za stolem na straně dál od chodníku, srovnané s polovinou desky, kde je moře té strany. Lodě na obou molech stolu MUST mířit proti sobě. Molo MUST stát na zemi, nepřekrývat sloupky paluby, stůl, židli ani stan a jít jím projít. Před startem a během rozmísťování MUST na molu ubývat položené lodě. Mezi rozmístěním a koncem partie MUST být prázdné, potom zase plné. Molo MUST NOT prozradit, kde lodě na moři leží.
@@ -137,3 +126,37 @@ Efekty výstřelů, zvuky a animace desky SHALL běžet jen pro vlastní stůl h
 #### Scenario: Výstřel u vedlejšího stolu
 - **WHEN** hráč hraje u StulLehky1 a u StulLehky2 padne výstřel se superbombou
 - **THEN** hráč neuslyší zvuk ani neuvidí efekt a jeho partie se nezmění
+
+### Requirement: Ostrůvky obtížností s tabulemi
+Zátoka SHALL mít uprostřed ostrůvek se stromem, majákem a tabulí žebříčku a kolem něj tři ostrůvky: Lehký, Střední a Těžký. Každý je se středem spojený lávkou. Na každém MUST stát naproti lávce tabule obtížnosti čelem k lávce a mezi lávkou a tabulí dva stoly této obtížnosti. Tabule MUST NOT stát v cestě od lávky ke stolům ani zakrývat desku stolu.
+
+#### Scenario: Prázdná šablona
+- **WHEN** se hra spustí v prázdném Baseplate
+- **THEN** ve `Workspace` je 6 stolů, 2 s obtížností 1, 2 s obtížností 2 a 2 s obtížností 3, každý na ostrůvku s tabulí své obtížnosti a bez stanu
+
+#### Scenario: Tabule Těžký
+- **WHEN** hráč dojde po lávce na ostrůvek Těžký
+- **THEN** před sebou vidí tabuli „Těžký“ s mincí a „× 3“ a po stranách chodníku k ní dva stoly
+
+#### Scenario: Ze středního ostrůvku
+- **WHEN** hráč na počítači s oknem 1280 × 720 bodů stojí na konci lávky u středního ostrůvku a dívá se k ostrůvku Střední
+- **THEN** přečte na tabuli „Střední“ a „× 2“, písmena nápisu jsou vysoká aspoň 2,4 studu
+
+#### Scenario: Pohled od stolu
+- **WHEN** hráč sedí u kteréhokoli ze 6 stolů na `Seat1` nebo `Seat2`
+- **THEN** tabule ani jiný stůl nezakrývá desku a klepnutí na [6,5] zamíří na [6,5]
+
+### Requirement: Rozcestník u místa příchodu
+Uprostřed prostředního ostrůvku SHALL stát rozcestník se třemi šipkami, každá míří k lávce své obtížnosti. Šipka MUST mít barvu lišty tabule té obtížnosti, nápis obtížnosti a 1 až 3 hvězdy, čitelné z obou stran. Spodní hrana šipek MUST být aspoň 6,5 studu nad palubou. Rozcestník MUST NOT stát na místě příchodu ani v cestě k lávkám a přidá nejvýš 24 dílů a 6 SurfaceGui.
+
+#### Scenario: Směr k obtížnosti
+- **WHEN** hráč přijde na prostřední ostrůvek
+- **THEN** šipka „Lehký“ se zelenou lištou míří k lávce na Lehký ostrůvek s odchylkou nejvýš 5°, stejně „Střední“ a „Těžký“
+
+#### Scenario: Nápisy v jazyce hráče
+- **WHEN** hráč má angličtinu
+- **THEN** šipky ukazují „Easy“ s 1 hvězdou, „Medium“ se 2 a „Hard“ se 3
+
+#### Scenario: Nepřekáží
+- **WHEN** 12 hráčů přijde najednou
+- **THEN** žádné místo příchodu není blíž než 3 study od sloupu a postavy pod šipkami projdou

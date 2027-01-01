@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
+local ArrowHead = require(script.Parent.ArrowHead)
 local Texts = require(script.Parent.Texts)
 local UiTheme = require(script.Parent.UiTheme)
 
@@ -19,6 +20,8 @@ local ARROW = UiTheme.COLORS.text -- bílá šipka na modrém tlačítku
 local CAPTION_MIN_WIDTH = 150 -- název „Otočit“ jen na dost širokém tlačítku
 local CAPTION_WIDTH = 0.36 -- díl šířky tlačítka pro název
 local DISABLED = 0.6 -- průhlednost obrázku na neaktivním tlačítku
+local ARROW_TIP = { 0.6, 0.19 } -- špička hrotu: kousek za horním koncem kruhu (kruh 0,62 uprostřed)
+local ARROW_BAR = 0.2 -- délka čárky hrotu
 
 type Fields = {
 	root: Frame,
@@ -77,14 +80,14 @@ local function drawArrow(box: Frame)
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	gap.Parent = stroke
-	-- Hrot na horním konci kruhu, míří doprava (otáčení po směru hodinových ručiček).
-	for i, angle in { 45, -45 } do
+	-- Hrot „>“ na horním konci kruhu, míří doprava (otáčení po směru hodinových ručiček).
+	for i, spec in ArrowHead.bars(ARROW_TIP[1], ARROW_TIP[2], ARROW_BAR) do
 		local bar = Instance.new("Frame")
 		bar.Name = "Hrot" .. i
-		bar.AnchorPoint = Vector2.new(1, 0.5)
-		bar.Position = UDim2.fromScale(0.6, 0.19)
-		bar.Size = UDim2.fromScale(0.22, 0.07)
-		bar.Rotation = angle
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromScale(spec.x, spec.y)
+		bar.Size = UDim2.fromScale(ARROW_BAR, 0.07)
+		bar.Rotation = spec.rotation
 		bar.BackgroundColor3 = ARROW
 		bar.BorderSizePixel = 0
 		bar.Parent = box

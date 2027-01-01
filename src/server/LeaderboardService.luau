@@ -15,13 +15,13 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Leaderboard = require(Shared:WaitForChild("Leaderboard"))
+local LobbyLayout = require(Shared:WaitForChild("LobbyLayout"))
+local SignStyle = require(Shared:WaitForChild("SignStyle"))
+local SignBoard = require(script.Parent.SignBoard)
 
 local LeaderboardService = {}
 
 local BOARD_NAME = "Zebricek"
-local BOARD_SIZE = Vector3.new(12, 8, 0.4)
-local PANEL = Color3.fromHex("0b2f3f")
-local WOOD = Color3.fromHex("8a5a35")
 local TEXT = Color3.fromHex("ffffff")
 local GOLD = Color3.fromHex("ffd23f")
 
@@ -141,9 +141,9 @@ local function fillGui(gui: SurfaceGui)
 	local status = label(gui, "Stav", UDim2.fromScale(0.05, 0.45), UDim2.fromScale(0.9, 0.12), "", TEXT)
 	labels.status = status
 	local function column(name: string, x: number): TextLabel
-		local l = label(gui, name, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.44, 0.66), "", TEXT)
+		local l = label(gui, name, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.44, 0.54), "", TEXT)
 		l.TextScaled = false
-		l.TextSize = 24
+		l.TextSize = 20 -- 10 řádků se vejde nad řádek Vlastni
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		l.TextYAlignment = Enum.TextYAlignment.Top
 		l.TextTruncate = Enum.TextTruncate.AtEnd
@@ -153,7 +153,8 @@ local function fillGui(gui: SurfaceGui)
 	labels.coins = column("Mince", 0.52)
 end
 
--- Postaví tabuli na písku u stolu nebo uprostřed zátoky, otočenou ke středu. Ručně postavenou jen použije.
+-- Postaví tabuli ve stylu tabulí zátoky (SignBoard) s pohárem v medailonu na písku u stolu nebo
+-- uprostřed zátoky, čelem k místu Start (LobbyLayout). Ručně postavenou jen použije.
 local function buildBoard()
 	local existing = Workspace:FindFirstChild(BOARD_NAME)
 	if existing then
@@ -171,42 +172,22 @@ local function buildBoard()
 		return
 	end
 	local center = anchor:GetPivot().Position
-	local spot = Vector3.new(center.X + Config.LEADERBOARD_SPOT[1], center.Y, center.Z + Config.LEADERBOARD_SPOT[2])
-	-- Deska čelem ke stolu, spodní hrana 1,2 studu nad podlahou stolu.
-	local middleY = spot.Y + 1.2 + BOARD_SIZE.Y / 2
-	local frame = CFrame.lookAt(Vector3.new(spot.X, middleY, spot.Z), Vector3.new(center.X, middleY, center.Z))
-
-	local model = Instance.new("Model")
-	model.Name = BOARD_NAME
-	local board = Instance.new("Part")
-	board.Name = "Deska"
-	board.Anchored = true
-	board.Size = BOARD_SIZE
-	board.CFrame = frame
-	board.Color = PANEL
-	board.Material = Enum.Material.SmoothPlastic
-	board.TopSurface = Enum.SurfaceType.Smooth
-	board.BottomSurface = Enum.SurfaceType.Smooth
-	board.CastShadow = false
-	board.Parent = model
-	-- Dvě nohy za deskou, od písku (o 0,5 níž než podlaha stolu) do půlky desky.
-	local groundY = spot.Y - 0.5
-	for _, side in { -1, 1 } do
-		local base = frame.Position + frame.RightVector * side * (BOARD_SIZE.X / 2 - 0.5) - frame.LookVector * 0.45
-		local post = Instance.new("Part")
-		post.Name = "Noha"
-		post.Anchored = true
-		post.Size = Vector3.new(0.5, middleY - groundY, 0.5)
-		post.CFrame = CFrame.new(base.X, (middleY + groundY) / 2, base.Z) * frame.Rotation
-		post.Color = WOOD
-		post.Material = Enum.Material.Wood
-		post.Parent = model
+	local spot = LobbyLayout.build().board
+	-- Písek je o 0,5 níž než podlaha stolu.
+	local frame = CFrame.new(center.X + spot.x, center.Y - 0.5, center.Z + spot.z) * CFrame.Angles(0, spot.yaw, 0)
+	local built = SignBoard.build("board", BOARD_NAME, frame, Workspace, "yellow")
+	if built.medal then
+		SignBoard.cup(built.medal)
 	end
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.Parent = board
+	local gui = built.guis[1]
 	fillGui(gui)
-	model.Parent = Workspace
+	-- Zelený řádek s výsledkem hráče, který se dívá: text píše každý klient sám ze svých leaderstats.
+	local mine = SignBoard.label(gui, "Vlastni", UDim2.fromScale(0.04, 0.86), UDim2.fromScale(0.92, 0.11), nil)
+	mine.BackgroundTransparency = 0
+	mine.BackgroundColor3 = Color3.fromHex(SignStyle.COLORS.mine)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.3, 0)
+	corner.Parent = mine
 end
 
 local function render()

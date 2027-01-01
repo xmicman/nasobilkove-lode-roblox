@@ -13,23 +13,24 @@ HudLayout.LEAVE_W = 170 -- počítač: Odejít s ikonou a nápisem
 HudLayout.BUTTON_H = 56 -- počítač: výška Odejít a strana Nastavení
 HudLayout.PHONE_ROW = 44 -- telefon: výška řádku s Odejít a Nastavením (dotyková plocha)
 HudLayout.LEAVE_PHONE = 140 -- telefon: nejširší Odejít
--- Seznam hráčů Robloxu vpravo nahoře (počítač a tablet). Šířka není v API, je to odhad
--- s rezervou pro jméno a dva sloupce (🏆, 🪙). Mimo stůl leží Nastavení vlevo od něj, u stolu je
--- seznam skrytý a Nastavení je v rohu.
-HudLayout.PLAYER_LIST_W = 260
-HudLayout.LIST_GAP = 8
+HudLayout.SETTINGS = 44 -- počítač a tablet: Nastavení v řádku lišty Robloxu
 
 export type Desktop = { leave: Rect, settings: Rect }
 
--- Počítač a tablet (rozložení pro počítač): Odejít vlevo nahoře, Nastavení v pravém horním rohu.
--- besideList: mimo stůl, kde je vpravo nahoře seznam hráčů, je Nastavení vlevo od něj.
-function HudLayout.desktop(w: number, top: number, besideList: boolean?): Desktop
+-- Počítač a tablet (rozložení pro počítač): Odejít vlevo pod lištou, Nastavení vpravo v řádku lišty
+-- Robloxu (tabule-v-zatoce). Seznam hráčů začíná pod lištou, takže Nastavení nikdy nepřekryje.
+-- top: výška lišty (lišta leží od 0 do top), barRight: pravý okraj volné části lišty
+-- (GuiService.TopbarInset.Max.X, nil = šířka obrazovky). Bez lišty je Nastavení v pravém horním rohu.
+function HudLayout.desktop(w: number, top: number, barRight: number?): Desktop
 	local y = top + HudLayout.TOP_GAP
-	local size = HudLayout.BUTTON_H
-	local right = if besideList then HudLayout.PLAYER_LIST_W + HudLayout.LIST_GAP else 0
+	local size = HudLayout.SETTINGS
+	local right = barRight or w
+	local settings = if top >= size
+		then { x = right - HudLayout.MARGIN - size, y = math.floor((top - size) / 2), w = size, h = size }
+		else { x = w - HudLayout.MARGIN - size, y = y, w = size, h = size }
 	return {
-		leave = { x = HudLayout.MARGIN, y = y, w = HudLayout.LEAVE_W, h = size },
-		settings = { x = w - HudLayout.MARGIN - right - size, y = y, w = size, h = size },
+		leave = { x = HudLayout.MARGIN, y = y, w = HudLayout.LEAVE_W, h = HudLayout.BUTTON_H },
+		settings = settings,
 	}
 end
 
@@ -84,14 +85,16 @@ function HudLayout.phone(input: PhoneInput): Phone
 	}
 end
 
--- Mimo stůl: na telefonu na stejném místě jako u stolu, na počítači vlevo od seznamu hráčů.
--- Souřadnice jsou v ScreenGui alba, které leží pod lištou (top = 0).
-function HudLayout.offTable(w: number, h: number, phone: boolean, pad: number): Rect
+-- Mimo stůl na stejném místě jako u stolu. Souřadnice jsou v ScreenGui alba, které leží pod lištou:
+-- na počítači je proto y záporné (tlačítko je v řádku lišty nad ním). top a barRight jako u desktop.
+function HudLayout.offTable(w: number, h: number, phone: boolean, pad: number, top: number?, barRight: number?): Rect
 	if phone then
 		local size = HudLayout.PHONE_ROW
 		return { x = w - pad - size, y = pad, w = size, h = size }
 	end
-	return HudLayout.desktop(w, 0, true).settings
+	local t = top or 0
+	local r = HudLayout.desktop(w, t, barRight).settings
+	return { x = r.x, y = r.y - t, w = r.w, h = r.h }
 end
 
 -- Mezera mezi dvěma obdélníky (0, když se překrývají nebo dotýkají).

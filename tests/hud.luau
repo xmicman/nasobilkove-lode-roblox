@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Config = require("../src/shared/Config")
 local HudLayout = require("../src/client/HudLayout")
+local ArrowHead = require("../src/client/ArrowHead")
 
 type Rect = HudLayout.Rect
 
@@ -39,23 +40,50 @@ return function(expect: (string, any, any) -> ())
 			local off = HudLayout.offTable(w, h, true, pad)
 			expect(`hud {name}: Nastavení mimo stůl na stejném místě`, { off.x, off.y + top }, { settings.x, settings.y })
 		else
-			local r = HudLayout.desktop(w, top)
+			local barRight = s.lista or w
+			local r = HudLayout.desktop(w, top, barRight)
 			leave, settings = r.leave, r.settings
-			-- U stolu v rohu (seznam hráčů je skrytý), mimo stůl ve stejné výšce vlevo od seznamu.
-			expect(`hud {name}: Nastavení u stolu v rohu`, settings.x + settings.w, w - HudLayout.MARGIN)
-			local off = HudLayout.offTable(w, h, false, pad)
-			expect(`hud {name}: Nastavení mimo stůl ve stejné výšce`, off.y + top, settings.y)
-			expect(`hud {name}: Nastavení mimo stůl vlevo od seznamu hráčů`, off.x + off.w <= w - HudLayout.PLAYER_LIST_W, true)
+			-- Nastavení v řádku lišty u jejího pravého okraje, u stolu i mimo stůl na stejném místě.
+			-- Seznam hráčů začíná pod lištou, takže ho Nastavení nepřekryje.
+			expect(`hud {name}: Nastavení u pravého okraje lišty`, settings.x + settings.w, barRight - HudLayout.MARGIN)
+			expect(`hud {name}: Nastavení v řádku lišty`, settings.y >= 0 and settings.y + settings.h <= top, true)
+			expect(`hud {name}: Nastavení mimo tlačítka Robloxu vpravo`, settings.x + settings.w <= barRight, true)
+			local off = HudLayout.offTable(w, h, false, pad, top, barRight)
+			expect(`hud {name}: Nastavení mimo stůl na stejném místě`, { off.x, off.y + top }, { settings.x, settings.y })
 		end
 		expect(`hud {name}: Nastavení je čtverec`, settings.w, settings.h)
 		for label, b in { Odejit = leave, Nastaveni = settings } do
 			expect(`hud {name}: {label} aspoň {rules.nejmensi} bodů`, math.min(b.w, b.h) >= rules.nejmensi, true)
-			expect(`hud {name}: {label} pod lištou a na obrazovce`, b.y >= top and b.x >= 0 and b.x + b.w <= w and b.y + b.h <= screenH, true)
+			-- Na počítači je Nastavení v řádku lišty, ostatní pod lištou.
+			local below = s.telefon or label == "Odejit"
+			expect(`hud {name}: {label} na obrazovce`, (not below or b.y >= top) and b.y >= 0 and b.x >= 0 and b.x + b.w <= w and b.y + b.h <= screenH, true)
 			local low = b.y + b.h > screenH * (1 - rules.rohVyska)
 			local side = b.x < w * rules.rohSirka or b.x + b.w > w * (1 - rules.rohSirka)
 			expect(`hud {name}: {label} mimo dolní roh`, low and side, false)
 		end
 		expect(`hud {name}: Odejít a Nastavení nejsou vedle sebe`, HudLayout.gap(leave, settings) >= rules.mezera, true)
 		expect(`hud {name}: Odejít vlevo, Nastavení vpravo`, leave.x < settings.x, true)
+	end
+
+	-- Hrot šipky na tlačítku Otočit: „>“, ne křížek. Roblox otáčí čárku kolem jejího středu,
+	-- jeden konec každé čárky musí ležet ve špičce, druhé konce vlevo nad a pod ní.
+	do
+		local tipX, tipY, length = 0.6, 0.19, 0.2
+		local ends = {}
+		for _, bar in ArrowHead.bars(tipX, tipY, length) do
+			local a = math.rad(bar.rotation)
+			local dx, dy = length / 2 * math.cos(a), length / 2 * math.sin(a)
+			local near = { bar.x + dx, bar.y + dy }
+			local far = { bar.x - dx, bar.y - dy }
+			table.insert(ends, {
+				tip = math.abs(near[1] - tipX) < 1e-9 and math.abs(near[2] - tipY) < 1e-9,
+				left = far[1] < tipX - 0.1,
+				side = if far[2] < tipY then "nad" else "pod",
+			})
+		end
+		expect("hrot šipky: dvě čárky se potkají ve špičce a tvoří >", ends, {
+			{ tip = true, left = true, side = "nad" },
+			{ tip = true, left = true, side = "pod" },
+		})
 	end
 end

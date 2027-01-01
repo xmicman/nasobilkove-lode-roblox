@@ -17,6 +17,7 @@ local HEADER_H = 44 -- nadpis a křížek (dotyková plocha aspoň 44)
 local ROW_H = 52 -- řádek volby
 local ROW_MIN = 40 -- nejnižší řádek, když se okno nevejde na výšku (telefon na šířku)
 local LIMIT_H = 40 -- řádek s odpočtem nebo upozorněním na tah
+local GAP_MIN = 6 -- mezera mezi řádky, když se okno s řádky ROW_MIN jinak nevejde (telefon na šířku)
 local GAP = 12 -- mezi volbami je místo pro bílý rámeček vybrané
 local BLEED = 200 -- pozadí přesahuje do bezpečné oblasti (výřez telefonu)
 
@@ -24,6 +25,7 @@ export type Callbacks = {
 	onEffects: (fewer: boolean) -> (),
 	onView: (standard: boolean) -> (), -- true: 3D stůl, false: Mřížka
 	onLanguage: (code: string) -> (), -- „cs“ nebo „en“
+	onMusic: (on: boolean) -> (), -- hudba zapnutá, nebo vypnutá
 	onOpen: (open: boolean) -> (),
 }
 
@@ -36,11 +38,13 @@ type Fields = {
 	window: TextButton,
 	language: Choice,
 	effects: Choice,
+	music: Choice,
 	view: Choice,
 	title: TextLabel,
 	limit: TextLabel,
 	fewer: boolean,
 	standard: boolean,
+	musicOn: boolean,
 	touch: boolean,
 	limitText: string?,
 	callbacks: Callbacks,
@@ -190,6 +194,7 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	-- Názvy jazyků jsou v obou jazycích stejné, každý ve svém jazyce.
 	local language = choice(window, "Jazyk", Texts.SETTINGS_LANGUAGE, Texts.LANGUAGE_NAMES.cs, Texts.LANGUAGE_NAMES.en)
 	local effects = choice(window, "Efekty", Texts.SETTINGS_EFFECTS, Texts.EFFECTS_ALL, Texts.EFFECTS_FEWER)
+	local music = choice(window, "Hudba", Texts.SETTINGS_MUSIC, Texts.MUSIC_ON, Texts.MUSIC_OFF)
 	local view = choice(window, "Zobrazeni", Texts.SETTINGS_VIEW, Texts.VIEW_GRID, Texts.VIEW_3D)
 
 	local limit = UiTheme.label(window, "Limit", 20, true)
@@ -205,11 +210,13 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 		window = window,
 		language = language,
 		effects = effects,
+		music = music,
 		view = view,
 		title = title,
 		limit = limit,
 		fewer = false,
 		standard = false,
+		musicOn = true,
 		touch = false,
 		limitText = nil,
 		callbacks = callbacks,
@@ -245,6 +252,16 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 			callbacks.onEffects(true)
 		end
 	end)
+	music.a.Activated:Connect(function()
+		if not settingsView.musicOn then
+			callbacks.onMusic(true)
+		end
+	end)
+	music.b.Activated:Connect(function()
+		if settingsView.musicOn then
+			callbacks.onMusic(false)
+		end
+	end)
 	view.a.Activated:Connect(function()
 		if settingsView.standard then
 			callbacks.onView(false)
@@ -271,33 +288,43 @@ function SettingsView._layout(self: SettingsView)
 	end
 	local hasLimit = self.limitText ~= nil and self.limitText ~= ""
 	local w = math.min(WINDOW_W, abs.X - 2 * MARGIN)
-	local rows = { self.language, self.effects }
+	local rows = { self.language, self.effects, self.music }
 	if self.touch then
 		table.insert(rows, self.view)
 	end
 	self.view.row.Visible = self.touch
 	-- Řádky se sníží, když se okno nevejde (telefon na šířku), ale ne pod ROW_MIN.
-	local fixed = PAD + HEADER_H + GAP + #rows * GAP + (if hasLimit then LIMIT_H + GAP else 0) - GAP + PAD
-	local rowH = math.clamp(math.floor((abs.Y - 2 * MARGIN - fixed) / #rows), ROW_MIN, ROW_H)
-	local y = PAD + HEADER_H + GAP
+	-- Když ani to nestačí, zúží se mezery mezi řádky na GAP_MIN.
+	local lines = #rows + (if hasLimit then 1 else 0)
+	local function fixedFor(gap: number): number
+		return PAD + HEADER_H + gap + lines * gap + (if hasLimit then LIMIT_H else 0) - gap + PAD
+	end
+	local room = abs.Y - 2 * MARGIN
+	local gap = GAP
+	if room - fixedFor(GAP) < #rows * ROW_MIN then
+		gap = math.clamp(math.floor((room - #rows * ROW_MIN - PAD - HEADER_H - (if hasLimit then LIMIT_H else 0) - PAD) / lines), GAP_MIN, GAP)
+	end
+	local rowH = math.clamp(math.floor((room - fixedFor(gap)) / #rows), ROW_MIN, ROW_H)
+	local y = PAD + HEADER_H + gap
 	for _, c in rows do
 		c.row.Position = UDim2.fromOffset(PAD, y)
 		c.row.Size = UDim2.new(1, -2 * PAD, 0, rowH)
-		y += rowH + GAP
+		y += rowH + gap
 	end
 	self.limit.Visible = hasLimit
 	if hasLimit then
 		self.limit.Position = UDim2.fromOffset(PAD, y)
 		self.limit.Size = UDim2.new(1, -2 * PAD, 0, LIMIT_H)
-		y += LIMIT_H + GAP
+		y += LIMIT_H + gap
 	end
-	local h = math.min(y - GAP + PAD, abs.Y - 2 * MARGIN)
+	local h = math.min(y - gap + PAD, room)
 	self.window.Size = UDim2.fromOffset(w, h)
 end
 
 function SettingsView._render(self: SettingsView)
 	mark(self.language, Texts.language() == "en", "main")
 	mark(self.effects, self.fewer, "main")
+	mark(self.music, not self.musicOn, "main")
 	mark(self.view, self.standard, "helper")
 	self.limit.Text = self.limitText or ""
 end
@@ -312,6 +339,7 @@ function SettingsView.relabel(self: SettingsView)
 	end
 	set(self.language, Texts.SETTINGS_LANGUAGE, Texts.LANGUAGE_NAMES.cs, Texts.LANGUAGE_NAMES.en)
 	set(self.effects, Texts.SETTINGS_EFFECTS, Texts.EFFECTS_ALL, Texts.EFFECTS_FEWER)
+	set(self.music, Texts.SETTINGS_MUSIC, Texts.MUSIC_ON, Texts.MUSIC_OFF)
 	set(self.view, Texts.SETTINGS_VIEW, Texts.VIEW_GRID, Texts.VIEW_3D)
 	self:_render()
 end
@@ -322,9 +350,10 @@ function SettingsView.setSlot(self: SettingsView, slot: Instance?)
 	self.button.Visible = slot ~= nil
 end
 
-function SettingsView.setValues(self: SettingsView, fewer: boolean, standard: boolean)
+function SettingsView.setValues(self: SettingsView, fewer: boolean, standard: boolean, musicOn: boolean)
 	self.fewer = fewer
 	self.standard = standard
+	self.musicOn = musicOn
 	self:_render()
 end
 

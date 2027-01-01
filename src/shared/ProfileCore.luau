@@ -29,6 +29,8 @@ export type Env = {
 	send: (player: Player, summary: Progress.Summary) -> (),
 	-- Po načtení a po každém povedeném uložení (žebříček): stav, který je v úložišti.
 	onSaved: ((player: Player, state: Progress.State) -> ())?,
+	-- Po načtení postupu (mereni-hry): fresh = hráč přišel s prázdným postupem.
+	onLoaded: ((player: Player, fresh: boolean) -> ())?,
 }
 
 type Entry = {
@@ -182,9 +184,13 @@ function ProfileCore.new(env: Env): Core
 			end)
 			return
 		end
-		entry.state = Progress.merge(Progress.sanitize(data), entry.delta)
+		local stored = Progress.sanitize(data)
+		entry.state = Progress.merge(stored, entry.delta)
 		entry.loaded = true
 		push(player)
+		if env.onLoaded then
+			env.onLoaded(player, isEmpty(stored))
+		end
 		-- Hráč s postupem z dřívějška se do žebříčku dostane hned, ne až po další změně.
 		if env.onSaved then
 			env.onSaved(player, entry.state)
@@ -214,6 +220,9 @@ function ProfileCore.new(env: Env): Core
 			entries[player].loaded = true
 		end
 		push(player)
+		if not env.store and env.onLoaded then
+			env.onLoaded(player, true)
+		end
 		env.spawn(function()
 			load(player)
 		end)

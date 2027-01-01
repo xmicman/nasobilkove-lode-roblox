@@ -27,6 +27,7 @@ export type Settings = {
 	effects: string, -- "all" | "fewer"
 	view: string, -- "grid" | "table"
 	language: string, -- "auto" | "cs" | "en" (auto: hráč ještě nevolil)
+	music: string, -- "on" | "off" (hudba)
 }
 
 -- Co hráč získal jedním výstřelem, výhrou nebo za celou partii.
@@ -81,15 +82,16 @@ local SETTING_VALUES: { [string]: { any } } = {
 	effects = { "all", "fewer" },
 	view = { "grid", "table" },
 	language = { "auto", "cs", "en" },
+	music = { "on", "off" },
 }
 
 function Progress.defaultSettings(): Settings
 	local d = Config.SETTINGS_DEFAULT
-	return { effects = d.effects, view = d.view, language = d.language }
+	return { effects = d.effects, view = d.view, language = d.language, music = d.music }
 end
 
 -- Ověří nastavení od klienta nebo z úložiště: tabulka s klíči effects a view, volitelně language
--- (starší uložení ho nemá, doplní se „auto“), vše s povolenými hodnotami. Cokoli jiného vrátí nil.
+-- a music (starší uložení je nemá, doplní se „auto“ a „on“), vše s povolenými hodnotami. Cokoli jiného vrátí nil.
 function Progress.settings(raw: any): Settings?
 	if type(raw) ~= "table" then
 		return nil
@@ -102,10 +104,12 @@ function Progress.settings(raw: any): Settings?
 		end
 		count += 1
 	end
-	if raw.effects == nil or raw.view == nil or count ~= (if raw.language == nil then 2 else 3) then
+	local optional = (if raw.language == nil then 0 else 1) + (if raw.music == nil then 0 else 1)
+	if raw.effects == nil or raw.view == nil or count ~= 2 + optional then
 		return nil
 	end
-	return { effects = raw.effects, view = raw.view, language = raw.language or Config.SETTINGS_DEFAULT.language }
+	local d = Config.SETTINGS_DEFAULT
+	return { effects = raw.effects, view = raw.view, language = raw.language or d.language, music = raw.music or d.music }
 end
 
 function Progress.emptyGain(): Gain

@@ -44,6 +44,17 @@ function TableSign.code(status: Status): string
 	return "waiting"
 end
 
+-- Barva horní lišty cedulky (klíč do Config.SIGNS.colors): Volno zelená, Čeká hráč žlutá,
+-- hraje se šedá. Stav je poznat i z textu.
+function TableSign.color(code: string): string
+	if code == "free" then
+		return "green"
+	elseif code == "waiting" then
+		return "yellow"
+	end
+	return "gray"
+end
+
 -- Délky lodí, které na molu strany zůstanou. Před startem a při rozmísťování ubývají
 -- položené (status.placed), v souboji je molo prázdné.
 function TableSign.ships(status: Status, side: number): { number }

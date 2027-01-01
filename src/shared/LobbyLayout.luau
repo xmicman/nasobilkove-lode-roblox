@@ -1,6 +1,6 @@
 --!strict
 -- Rozložení zátoky bez Roblox API: prostřední ostrůvek se startem a tabulí žebříčku a kolem něj
--- tři ostrůvky obtížností spojené lávkami. Na každém je stan a dva stoly, u každé židle molo
+-- tři ostrůvky obtížností spojené lávkami. Na každém je tabule obtížnosti a dva stoly, u každé židle molo
 -- a u každého stolu cedulka. Vrací jen čísla ve studech vůči středu zátoky (výška 0 = paluba),
 -- server podle nich klonuje modely a testy kontrolují, že se nic nepřekrývá.
 --
@@ -16,13 +16,18 @@ export type Islet = { x: number, z: number, yaw: number, level: number, scale: n
 export type Bridge = { x: number, z: number, yaw: number, level: number, length: number, width: number }
 -- Neviditelná stěna: střed, místní osa X vede podél stěny.
 export type Wall = { x: number, z: number, yaw: number, length: number }
-export type Tent = { x: number, z: number, yaw: number, level: number }
+-- Tabule obtížnosti: přední strana (místní -Z jako u Part) míří k lávce.
+export type Board = { x: number, z: number, yaw: number, level: number }
 -- Stůl: strana 1 sedí na místní +Z (ke středu zátoky), stejně jako u stolu GameTable.
 export type TablePlan = { x: number, z: number, yaw: number, name: string, level: number }
 export type Molo = { x: number, z: number, yaw: number, table: string, side: number }
 -- Cedulka: deska kolmo na místní osu Z, text z obou stran.
 export type Sign = { x: number, z: number, yaw: number, table: string }
 export type Ring = { x: number, z: number, radius: number }
+-- Rozcestník: sloup v (x, z), šipka ke každé obtížnosti. Šipka míří podél místní +X natočené o yaw
+-- (rotate(yaw, 1, 0) je směr k lávce), spodní hrana lift.
+export type Arrow = { level: number, yaw: number, lift: number }
+export type Signpost = { x: number, z: number, arrows: { Arrow } }
 -- Úsek volné cesty k sedadlu: obdélník se středem (x, z), natočením yaw a polovičními rozměry hx, hz.
 export type PathPart = { x: number, z: number, yaw: number, hx: number, hz: number, table: string, side: number }
 
@@ -30,12 +35,13 @@ export type Layout = {
 	islets: { Islet },
 	bridges: { Bridge },
 	walls: { Wall },
-	tents: { Tent },
+	boards: { Board },
 	tables: { TablePlan },
 	molos: { Molo },
 	signs: { Sign },
 	rings: { Ring },
 	board: Spot,
+	signpost: Signpost,
 	lighthouseShift: { x: number, z: number },
 }
 
@@ -44,6 +50,11 @@ local function rotate(yaw: number, x: number, z: number): (number, number)
 	return x * c + z * s, -x * s + z * c
 end
 LobbyLayout.rotate = rotate
+
+-- Natočení, při kterém přední strana (místní -Z) v bodě (x, z) míří k bodu (tx, tz).
+function LobbyLayout.facing(x: number, z: number, tx: number, tz: number): number
+	return math.atan2(-(tx - x), -(tz - z))
+end
 
 -- Místní bod ostrůvku do souřadnic zátoky.
 local function place(islet: Islet, x: number, z: number): (number, number)
@@ -189,16 +200,17 @@ function LobbyLayout.build(): Layout
 		islets = {},
 		bridges = {},
 		walls = {},
-		tents = {},
+		boards = {},
 		tables = {},
 		molos = {},
 		signs = {},
 		rings = {},
 		board = { x = Config.LEADERBOARD_SPOT[1], z = Config.LEADERBOARD_SPOT[2], yaw = 0 },
+		signpost = { x = 0, z = 0, arrows = {} },
 		lighthouseShift = { x = lobby.lighthouseShift[1], z = lobby.lighthouseShift[2] },
 	}
-	-- Tabule je otočená ke středu (přední strana míří k němu).
-	layout.board.yaw = math.atan2(layout.board.x, layout.board.z)
+	-- Žebříček je čelem k místu Start (přední strana míří k němu).
+	layout.board.yaw = LobbyLayout.facing(layout.board.x, layout.board.z, lobby.start[1], lobby.start[2])
 
 	local centerRing: Ring = { x = lobby.ring.x, z = lobby.ring.z, radius = lobby.ring.radius }
 	table.insert(layout.rings, centerRing)
@@ -225,8 +237,9 @@ function LobbyLayout.build(): Layout
 			width = lobby.bridgeWidth,
 		})
 
-		local tx, tz = place(islet, 0, lobby.tentZ)
-		table.insert(layout.tents, { x = tx, z = tz, yaw = yaw, level = level })
+		-- Tabule obtížnosti čelem k lávce (místní +Z ostrůvku), tedy otočená o půl otáčky.
+		local tx, tz = place(islet, 0, lobby.boardZ)
+		table.insert(layout.boards, { x = tx, z = tz, yaw = yaw + math.pi, level = level })
 
 		for index, sideX in { -1, 1 } do
 			local name = LobbyLayout.tableName(level, index)
@@ -265,6 +278,12 @@ function LobbyLayout.build(): Layout
 				addWall(layout.walls, px + dx * t0, pz + dz * t0, px + dx * t1, pz + dz * t1)
 			end
 		end
+	end
+	-- Rozcestník uprostřed kružnice míst příchodu: šipka ze středu k ostrůvku (a jeho lávce).
+	local arrow = Config.SIGNS.arrow
+	for _, islet in layout.islets do
+		local dx, dz = islet.x - layout.signpost.x, islet.z - layout.signpost.z
+		table.insert(layout.signpost.arrows, { level = islet.level, yaw = math.atan2(-dz, dx), lift = arrow.lifts[islet.level] })
 	end
 	return layout
 end

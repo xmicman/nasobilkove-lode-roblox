@@ -10,6 +10,7 @@ local ComputerCaptain = require("./ComputerCaptain")
 local Config = require("./Config")
 local GameLogic = require("./GameLogic")
 local MathUtils = require("./MathUtils")
+local Measure = require("./Measure")
 local MatchView = require("./MatchView")
 local Placement = require("./Placement")
 local Progress = require("./Progress")
@@ -35,6 +36,7 @@ export type Env = {
 		win: (player: any, tableLevel: number) -> Progress.Gain,
 		saveSoon: (player: any) -> (),
 	},
+	measure: Measure.Measure?, -- měření hry (mereni-hry); nil = nic se neměří
 }
 
 type Side = {
@@ -57,9 +59,11 @@ type Match = {
 	turnStarted: number,
 	warned: boolean,
 	gains: { Progress.Gain }, -- co která strana v partii získala (jen výstřely člověka)
+	measured: boolean, -- konec partie už změřen
+	reported: { [number]: boolean }, -- strana už poslala počet chybných výsledků
 }
 
-type Timing = { fire: number, action: number }
+type Timing = { fire: number, action: number, report: number }
 
 -- Lodě před startem (lode-hned-po-usednuti): patří hráči i straně, drží je jen server.
 type Draft = {
@@ -419,6 +423,14 @@ function TableMatch.new(env: Env): Core
 					env.profile.saveSoon(s.player)
 				end
 			end
+			if env.measure and not match.measured then
+				match.measured = true
+				for _, s in match.sides do
+					if s.player then
+						env.measure.finished(s.player, match.state.tableLevel, not match.vsPlayer)
+					end
+				end
+			end
 			refreshOthers(match)
 			return
 		elseif match.state.phase ~= "battle" then
@@ -465,6 +477,8 @@ function TableMatch.new(env: Env): Core
 			turnStarted = env.now(),
 			warned = false,
 			gains = { Progress.emptyGain(), Progress.emptyGain() },
+			measured = false,
+			reported = {},
 		}
 		local list = drafts[tableId] or {}
 		for side, s in sides do
@@ -485,6 +499,13 @@ function TableMatch.new(env: Env): Core
 		end
 		drafts[tableId] = nil
 		matches[tableId] = match
+		if env.measure then
+			for _, s in sides do
+				if s.player then
+					env.measure.started(s.player, match.state.tableLevel, not match.vsPlayer)
+				end
+			end
+		end
 
 		-- Po vypršení času se chybějící lodě doplní každému, kdo ještě není hotový.
 		local generation = match.generation
@@ -592,6 +613,13 @@ function TableMatch.new(env: Env): Core
 		}
 	end
 
+	-- Měření: hráč položil lodě (první loď, celá flotila).
+	local function measureShips(player: any, ships: { { string } })
+		if env.measure then
+			env.measure.ships(player, #ships, GameLogic.validFleet(ships))
+		end
+	end
+
 	local handlers: { [string]: Handler } = {
 		sync = function(player: any, _data: any)
 			refresh(player)
@@ -620,6 +648,7 @@ function TableMatch.new(env: Env): Core
 			if code == "placed" or code == "lifted" then
 				target.set(ships)
 				target.reply({ kind = "placed" })
+				measureShips(player, ships)
 			else
 				target.reply({ kind = "error", code = code })
 			end
@@ -630,8 +659,10 @@ function TableMatch.new(env: Env): Core
 			if not target then
 				return
 			end
-			target.set(GameLogic.fillShips({}, target.rng))
+			local ships = GameLogic.fillShips({}, target.rng)
+			target.set(ships)
 			target.reply({ kind = "placed" })
+			measureShips(player, ships)
 		end,
 
 		-- Začít znovu: všechny lodě zpátky z moře, odpočet běží dál.
@@ -716,8 +747,28 @@ function TableMatch.new(env: Env): Core
 			if match.state.phase == "finished" and match.state.winner == side then
 				Progress.addGain(gains, env.profile.win(player, level))
 			end
+			if env.measure then
+				env.measure.fired(player, #shot.hit > 0)
+			end
 			send(match, { kind = "shot", by = side, number = shot.number })
 			afterTurnChange(match)
+		end,
+
+		-- Měření (mereni-hry): počet chybných výsledků za partii, jednou po konci partie.
+		-- Nic ve hře nemění (U2). Pole number (F3: žádné nové pole), celé číslo 0 až Config.MEASURE.maxMistakes, jinak se zahodí.
+		mistakes = function(player: any, data: any)
+			local match, side = matchOf(player)
+			if not match or match.state.phase ~= "finished" or match.reported[side] or type(data) ~= "table" then
+				return
+			end
+			local count = rawget(data, "number")
+			if type(count) ~= "number" or count ~= math.floor(count) or count < 0 or count > Config.MEASURE.maxMistakes then
+				return
+			end
+			match.reported[side] = true
+			if env.measure then
+				env.measure.mistakes(player, count, match.state.tableLevel)
+			end
 		end,
 
 		-- Tlačítko Odejít: server hráče zvedne. Co se stane s partií, řeší onSeatChange.
@@ -748,7 +799,7 @@ function TableMatch.new(env: Env): Core
 		local now = env.now()
 		local t = timing[player]
 		if not t then
-			t = { fire = -math.huge, action = -math.huge }
+			t = { fire = -math.huge, action = -math.huge, report = -math.huge }
 			timing[player] = t
 		end
 		if action == "fire" then
@@ -756,6 +807,12 @@ function TableMatch.new(env: Env): Core
 				return
 			end
 			t.fire = now
+		elseif action == "mistakes" then
+			-- Hlášení pro měření má vlastní časovač, ať nezdrží úkon hned po něm.
+			if now - t.report < Config.MEASURE.reportCooldown then
+				return
+			end
+			t.report = now
 		elseif now - t.action < Config.ACTION_COOLDOWN then
 			return
 		end
@@ -772,6 +829,9 @@ function TableMatch.new(env: Env): Core
 		local s = match.sides[side]
 		if s.player == nil then
 			return
+		end
+		if env.measure and (match.state.phase == "placing" or match.state.phase == "battle") then
+			env.measure.left(s.player, match.state.tableLevel, not match.vsPlayer, match.state.phase)
 		end
 		s.player = nil
 		local outcome = TableRules.onLeave(match.state.phase, not match.vsPlayer)
@@ -805,6 +865,9 @@ function TableMatch.new(env: Env): Core
 		end
 		local previous = sides[side]
 		sides[side] = player
+		if player ~= nil and player ~= previous and env.measure then
+			env.measure.seated(player)
+		end
 
 		if previous and previous ~= player then
 			-- Uvolněné nebo vyměněné sedadlo: kdo odešel, už hrát znovu nechce.

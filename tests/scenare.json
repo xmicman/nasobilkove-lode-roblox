@@ -3710,11 +3710,12 @@
 		]
 	},
 	"nastaveni": {
-		"popis": "Nastavení hráče (Progress.settings, SettingsSync). Bez zvuku, ten řídí nabídka Robloxu. effects: all | fewer, view: grid | table, language: auto | cs | en (starší uložení bez language dostane auto). overeni: co poslal klient -> čisté nastavení nebo null (zahodit). klepnuti: [čas, volba, hodnota] -> odeslano: [čas, nastavení] při odesílání nejvýš jednou za 0,5 s.",
+		"popis": "Nastavení hráče (Progress.settings, SettingsSync). Bez zvuku, ten řídí nabídka Robloxu. effects: all | fewer, view: grid | table, language: auto | cs | en, music: on | off (starší uložení bez language dostane auto, bez music on). overeni: co poslal klient -> čisté nastavení nebo null (zahodit). klepnuti: [čas, volba, hodnota] -> odeslano: [čas, nastavení] při odesílání nejvýš jednou za 0,5 s.",
 		"vychozi": {
 			"effects": "all",
 			"view": "grid",
-			"language": "auto"
+			"language": "auto",
+			"music": "on"
 		},
 		"overeni": [
 			{
@@ -3726,7 +3727,8 @@
 				"vysledek": {
 					"effects": "fewer",
 					"view": "table",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				}
 			},
 			{
@@ -3738,7 +3740,8 @@
 				"vysledek": {
 					"effects": "all",
 					"view": "grid",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				}
 			},
 			{
@@ -3794,6 +3797,54 @@
 					"table"
 				],
 				"vysledek": null
+			},
+			{
+				"nazev": "Hudba vypnutá",
+				"data": {
+					"effects": "all",
+					"view": "grid",
+					"language": "cs",
+					"music": "off"
+				},
+				"vysledek": {
+					"effects": "all",
+					"view": "grid",
+					"language": "cs",
+					"music": "off"
+				}
+			},
+			{
+				"nazev": "Hudba bez jazyka",
+				"data": {
+					"effects": "all",
+					"view": "grid",
+					"music": "off"
+				},
+				"vysledek": {
+					"effects": "all",
+					"view": "grid",
+					"language": "auto",
+					"music": "off"
+				}
+			},
+			{
+				"nazev": "Podvržená hudba loud",
+				"data": {
+					"effects": "all",
+					"view": "grid",
+					"language": "cs",
+					"music": "loud"
+				},
+				"vysledek": null
+			},
+			{
+				"nazev": "Hudba jiného typu",
+				"data": {
+					"effects": "all",
+					"view": "grid",
+					"music": false
+				},
+				"vysledek": null
 			}
 		],
 		"ulozene": [
@@ -3808,7 +3859,8 @@
 				"nastaveni": {
 					"effects": "all",
 					"view": "grid",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				},
 				"mince": 900
 			},
@@ -3823,7 +3875,8 @@
 				"nastaveni": {
 					"effects": "fewer",
 					"view": "table",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				},
 				"mince": 0
 			},
@@ -3839,9 +3892,28 @@
 				"nastaveni": {
 					"effects": "all",
 					"view": "grid",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				},
 				"mince": 50
+			},
+			{
+				"nazev": "Uložená vypnutá hudba",
+				"data": {
+					"settings": {
+						"effects": "all",
+						"view": "grid",
+						"language": "en",
+						"music": "off"
+					}
+				},
+				"nastaveni": {
+					"effects": "all",
+					"view": "grid",
+					"language": "en",
+					"music": "off"
+				},
+				"mince": 0
 			}
 		],
 		"slouceni": [
@@ -3862,7 +3934,8 @@
 				"nastaveni": {
 					"effects": "fewer",
 					"view": "grid",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				}
 			},
 			{
@@ -3880,7 +3953,8 @@
 				"nastaveni": {
 					"effects": "fewer",
 					"view": "table",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				}
 			}
 		],
@@ -3900,7 +3974,8 @@
 						{
 							"effects": "fewer",
 							"view": "grid",
-							"language": "auto"
+							"language": "auto",
+							"music": "on"
 						}
 					]
 				]
@@ -3930,7 +4005,8 @@
 						{
 							"effects": "fewer",
 							"view": "grid",
-							"language": "auto"
+							"language": "auto",
+							"music": "on"
 						}
 					],
 					[
@@ -3938,7 +4014,8 @@
 						{
 							"effects": "fewer",
 							"view": "grid",
-							"language": "auto"
+							"language": "auto",
+							"music": "on"
 						}
 					]
 				]
@@ -3963,7 +4040,8 @@
 						{
 							"effects": "fewer",
 							"view": "grid",
-							"language": "auto"
+							"language": "auto",
+							"music": "on"
 						}
 					],
 					[
@@ -3971,7 +4049,8 @@
 						{
 							"effects": "fewer",
 							"view": "table",
-							"language": "auto"
+							"language": "auto",
+							"music": "on"
 						}
 					]
 				]
@@ -3996,7 +4075,8 @@
 						{
 							"effects": "all",
 							"view": "table",
-							"language": "auto"
+							"language": "auto",
+							"music": "on"
 						}
 					],
 					[
@@ -4004,7 +4084,8 @@
 						{
 							"effects": "all",
 							"view": "grid",
-							"language": "auto"
+							"language": "auto",
+							"music": "on"
 						}
 					]
 				]
@@ -4191,7 +4272,8 @@
 				"vysledek": {
 					"effects": "all",
 					"view": "grid",
-					"language": "en"
+					"language": "en",
+					"music": "on"
 				}
 			},
 			{
@@ -4203,7 +4285,8 @@
 				"vysledek": {
 					"effects": "fewer",
 					"view": "table",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				}
 			},
 			{
@@ -4238,7 +4321,8 @@
 				"nastaveni": {
 					"effects": "all",
 					"view": "grid",
-					"language": "en"
+					"language": "en",
+					"music": "on"
 				}
 			},
 			{
@@ -4253,7 +4337,8 @@
 				"nastaveni": {
 					"effects": "fewer",
 					"view": "grid",
-					"language": "auto"
+					"language": "auto",
+					"music": "on"
 				}
 			}
 		],
@@ -4763,7 +4848,7 @@
 		"mezeraOdejit": 12
 	},
 	"hud": {
-		"popis": "Rozložení Odejít a Nastavení (HudLayout). obrazovky: šířka, výška celé obrazovky, lišta Robloxu (top), telefon (rozložení pro telefon, jinak pro počítač), need: kolik panel na telefonu na výšku potřebuje pod mřížkou. pravidla: nejmenší strana tlačítka, nejmenší mezera mezi Odejít a Nastavením, dolní rohy jsou dolní třetina výšky a krajní čtvrtina šířky.",
+		"popis": "Rozložení Odejít a Nastavení (HudLayout). obrazovky: šířka, výška celé obrazovky, lišta Robloxu (top), telefon (rozložení pro telefon, jinak pro počítač), lista: pravý okraj volné části lišty Robloxu (TopbarInset.Max.X, bez něj šířka obrazovky), need: kolik panel na telefonu na výšku potřebuje pod mřížkou. pravidla: nejmenší strana tlačítka, nejmenší mezera mezi Odejít a Nastavením, dolní rohy jsou dolní třetina výšky a krajní čtvrtina šířky.",
 		"pravidla": {
 			"nejmensi": 44,
 			"mezera": 88,
@@ -4815,6 +4900,14 @@
 				"h": 720,
 				"top": 58,
 				"telefon": false
+			},
+			{
+				"nazev": "počítač s tlačítky Robloxu vpravo v liště",
+				"w": 1280,
+				"h": 720,
+				"top": 58,
+				"telefon": false,
+				"lista": 1180
 			}
 		]
 	},
@@ -4867,5 +4960,256 @@
 			"fail",
 			"dumb"
 		]
+	},
+	"tabule": {
+		"popis": "Tabule v zátoce (SignStyle, tabule-v-zatoce). lista: barva horní lišty cedulky podle kódu (TableSign.color), dilu_nejvic a gui_nejvic: všechny tabule dohromady (3 tabule obtížnosti, žebříček, 6 cedulek), pismo: výška písma nápisu tabule obtížnosti ve studech, nazvy: nápis a násobek mincí na tabuli obtížnosti v češtině a angličtině, mine: řádek s vlastním výsledkem na žebříčku, oci: výšky oka postavy a kamery nad palubou, ze kterých se na lávce a chodníku cedulky a tabule obtížnosti nesmějí překrývat.",
+		"lista": {
+			"free": "green",
+			"waiting": "yellow",
+			"computer": "gray",
+			"busy": "gray"
+		},
+		"dilu_nejvic": 200,
+		"gui_nejvic": 24,
+		"pismo": 2.4,
+		"oci": [
+			4.5,
+			6,
+			8,
+			12,
+			20
+		],
+		"nazvy": {
+			"cs": [
+				[
+					"Lehký",
+					"× 1"
+				],
+				[
+					"Střední",
+					"× 2"
+				],
+				[
+					"Těžký",
+					"× 3"
+				]
+			],
+			"en": [
+				[
+					"Easy",
+					"× 1"
+				],
+				[
+					"Medium",
+					"× 2"
+				],
+				[
+					"Hard",
+					"× 3"
+				]
+			]
+		},
+		"mine": {
+			"cs": [
+				[
+					5,
+					120,
+					"Ty: 🏆 5 · 🪙 120"
+				],
+				[
+					0,
+					30,
+					"Ty: 🏆 0 · 🪙 30"
+				]
+			],
+			"en": [
+				[
+					5,
+					120,
+					"You: 🏆 5 · 🪙 120"
+				]
+			]
+		}
+	},
+	"mereni": {
+		"popis": "Měření hry (mereni-hry, Measure). kroky: trychtýř první hry v pořadí, udalosti: všechny názvy vlastních událostí, pole: jediné povolené hodnoty vlastních polí, nejvic_poli: limit Robloxu na událost, nejvic_nazvu: limit této hry, podvrzene: počty chybných výsledků, které server zahodí, album: tolikrát za tolik sekund otevřené album pošle jednu událost.",
+		"kroky": [
+			"Prichod",
+			"Usednuti",
+			"PrvniLod",
+			"VsechnyLode",
+			"PrvniVystrel",
+			"PrvniZasah",
+			"DohranaPartie",
+			"DruhaPartie"
+		],
+		"udalosti": [
+			"ZacatekPartie",
+			"KonecPartie",
+			"OdchodUprostred",
+			"ChybnyVysledek",
+			"OtevreniAlba"
+		],
+		"pole": [
+			"Obtížnost - 1",
+			"Obtížnost - 2",
+			"Obtížnost - 3",
+			"Soupeř - počítač",
+			"Soupeř - hráč",
+			"Fáze - rozmísťování",
+			"Fáze - souboj"
+		],
+		"nejvic_poli": 3,
+		"nejvic_nazvu": 5,
+		"podvrzene": [
+			-5,
+			"abc",
+			100000,
+			2.5
+		],
+		"album": {
+			"otevreni": 5,
+			"sekund": 2,
+			"udalosti": 1
+		}
+	},
+	"rozcestnik": {
+		"popis": "Rozcestník uprostřed prostředního ostrůvku (rozcestnik). odchylka: nejvýš o kolik stupňů šipka mine lávku své obtížnosti, spodek: nejnižší bod šipek nad palubou, odstup: nejmenší vzdálenost místa příchodu od osy sloupu, pred_mistem: o kolik šipky končí blíž ke sloupu než kružnice míst příchodu, dilu_nejvic a gui_nejvic: celý rozcestník, nazvy: nápis šipky a počet hvězd v češtině a angličtině.",
+		"odchylka": 5,
+		"spodek": 6.5,
+		"odstup": 3,
+		"dilu_nejvic": 24,
+		"gui_nejvic": 6,
+		"nazvy": {
+			"cs": [
+				[
+					"Lehký",
+					1
+				],
+				[
+					"Střední",
+					2
+				],
+				[
+					"Těžký",
+					3
+				]
+			],
+			"en": [
+				[
+					"Easy",
+					1
+				],
+				[
+					"Medium",
+					2
+				],
+				[
+					"Hard",
+					3
+				]
+			]
+		},
+		"pred_mistem": 1.5
+	},
+	"hudba": {
+		"popis": "Hudba (hudba, MusicPlan). stav: sedí u stolu, letí raketa, nastavení hudby, hraje vítězná písnička (vyhra) -> skladba (null = ticho) a hlasitost. prolnuti: sekundy prolnutí, ztlumeni: násobek hlasitosti při efektu, texty: popisek a volby v okně Nastavení.",
+		"stav": [
+			{
+				"nazev": "Zátoka",
+				"sedi": false,
+				"efekt": false,
+				"hudba": "on",
+				"skladba": "bay",
+				"hlasitost": 0.3,
+				"vyhra": false
+			},
+			{
+				"nazev": "U stolu",
+				"sedi": true,
+				"efekt": false,
+				"hudba": "on",
+				"skladba": "table",
+				"hlasitost": 0.3,
+				"vyhra": false
+			},
+			{
+				"nazev": "Letí raketa",
+				"sedi": true,
+				"efekt": true,
+				"hudba": "on",
+				"skladba": "table",
+				"hlasitost": 0.15,
+				"vyhra": false
+			},
+			{
+				"nazev": "Vypnutá v zátoce",
+				"sedi": false,
+				"efekt": false,
+				"hudba": "off",
+				"skladba": null,
+				"hlasitost": 0,
+				"vyhra": false
+			},
+			{
+				"nazev": "Vypnutá při výstřelu",
+				"sedi": true,
+				"efekt": true,
+				"hudba": "off",
+				"skladba": null,
+				"hlasitost": 0,
+				"vyhra": false
+			},
+			{
+				"nazev": "Výhra",
+				"sedi": true,
+				"efekt": false,
+				"hudba": "on",
+				"vyhra": true,
+				"skladba": "win",
+				"hlasitost": 0.45
+			},
+			{
+				"nazev": "Výhra během dopadu",
+				"sedi": true,
+				"efekt": true,
+				"hudba": "on",
+				"vyhra": true,
+				"skladba": "win",
+				"hlasitost": 0.45
+			},
+			{
+				"nazev": "Výhra s vypnutou hudbou",
+				"sedi": true,
+				"efekt": false,
+				"hudba": "off",
+				"vyhra": true,
+				"skladba": null,
+				"hlasitost": 0
+			},
+			{
+				"nazev": "Po vítězné písničce",
+				"sedi": true,
+				"efekt": false,
+				"hudba": "on",
+				"vyhra": false,
+				"skladba": "table",
+				"hlasitost": 0.3
+			}
+		],
+		"prolnuti": 1.5,
+		"ztlumeni": 0.5,
+		"texty": {
+			"cs": [
+				"Hudba",
+				"zapnutá",
+				"vypnutá"
+			],
+			"en": [
+				"Music",
+				"on",
+				"off"
+			]
+		}
 	}
 }

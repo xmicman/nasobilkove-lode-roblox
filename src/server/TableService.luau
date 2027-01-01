@@ -19,16 +19,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local LobbyLayout = require(Shared:WaitForChild("LobbyLayout"))
 local TableSign = require(Shared:WaitForChild("TableSign"))
+local SignStyle = require(Shared:WaitForChild("SignStyle"))
+local SignBoard = require(script.Parent.SignBoard)
 
 local MANUAL_TABLE = "GameTable"
 local SEAT_SIZE = Vector3.new(2, 0.2, 2)
 local RAY_TOP = 500 -- odkud se hledá podlaha
 local MOLO_RAY = 20 -- jak vysoko nad palubou začíná paprsek, který hledá zem pod molem
 local SHIP_GAP = 0.4 -- lodě na molu od sebe dělí aspoň taková mezera (podél osy Z modelu)
-local SIGN_PIXELS = 50
-local SIGN_BOARD = Color3.fromRGB(255, 247, 230)
-local SIGN_TEXT = Color3.fromRGB(40, 52, 74)
-local SIGN_POST = Color3.fromRGB(120, 84, 52)
 local COMPUTER_SKIN = Color3.fromRGB(234, 184, 146)
 local COMPUTER_COAT = Color3.fromRGB(33, 50, 92)
 local COMPUTER_SLEEVES = Color3.fromRGB(240, 240, 240)
@@ -51,7 +49,7 @@ type SeatInfo = {
 -- Loď na molu: díly, jejich průhlednost a nápisy, aby šla schovat a zase ukázat.
 type MoloShip = { length: number, parts: { [BasePart]: number }, guis: { SurfaceGui } }
 -- Ozdoby postaveného stolu: texty cedulky a lodě na molech obou stran.
-type Decor = { labels: { TextLabel }, molos: { [number]: { MoloShip } }, signature: string }
+type Decor = { labels: { TextLabel }, bar: BasePart?, molos: { [number]: { MoloShip } }, signature: string }
 
 local seats: { SeatInfo } = {}
 local tables: { [string]: Instance } = {}
@@ -245,57 +243,19 @@ local function buildMolo(frame: CFrame, parent: Instance): { MoloShip }
 	return ships
 end
 
--- Cedulka na sloupku: deska s textem z obou stran.
-local function buildSign(frame: CFrame, parent: Instance): { TextLabel }
-	local lobby = Config.LOBBY
-	local width: number, height: number = lobby.signSize[1], lobby.signSize[2]
-	local model = Instance.new("Model")
-	model.Name = "Cedulka"
-	local board = Instance.new("Part")
-	board.Name = "Deska"
-	board.Anchored = true
-	board.CanCollide = false
-	board.CastShadow = false
-	board.Size = Vector3.new(width, height, 0.2)
-	board.CFrame = frame * CFrame.new(0, lobby.signY, 0)
-	board.Color = SIGN_BOARD
-	board.Material = Enum.Material.SmoothPlastic
-	board.Parent = model
-	local post = Instance.new("Part")
-	post.Name = "Sloupek"
-	post.Anchored = true
-	post.Size = Vector3.new(0.4, lobby.signY - height / 2, 0.4)
-	post.CFrame = frame * CFrame.new(0, (lobby.signY - height / 2) / 2, 0)
-	post.Color = SIGN_POST
-	post.Material = Enum.Material.Wood
-	post.Parent = model
+local function buildSign(frame: CFrame, parent: Instance): ({ TextLabel }, BasePart)
+	-- Malá tabulka ve stylu tabulí zátoky (SignBoard), text z obou stran. Model se jmenuje Cedulka,
+	-- podle toho ji klient skryje hráči, který u stolu sedí (IdleSea).
+	local built = SignBoard.build("small", "Cedulka", frame, parent, TableSign.color("free"))
 	local labels: { TextLabel } = {}
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = SIGN_PIXELS
-		gui.LightInfluence = 0
-		gui.AutoLocalize = false
-		gui.Parent = board
-		local label = Instance.new("TextLabel")
-		label.Name = "Text"
-		label.BackgroundTransparency = 1
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.fromScale(0.5, 0.5)
-		label.Size = UDim2.fromScale(0.94, 0.8)
-		label.FontFace = Font.new(Config.FONT_TITLE.family, (Enum.FontWeight :: any)[Config.FONT_TITLE.weight])
-		label.TextColor3 = SIGN_TEXT
-		label.TextScaled = true
-		label.Text = ""
+	for _, gui in built.guis do
+		local label = SignBoard.label(gui, "Text", UDim2.fromScale(0.03, 0.08), UDim2.fromScale(0.94, 0.84), nil)
 		-- Text podle jazyka hráče dosadí klient (WorldTexts) podle atributu SignCode.
 		label:SetAttribute("SignCode", "free")
 		CollectionService:AddTag(label, Config.TAG_SIGN)
-		label.Parent = gui
 		table.insert(labels, label)
 	end
-	model.Parent = parent
-	return labels
+	return labels, built.bar
 end
 
 local function clearAttributes(info: SeatInfo, player: Player)
@@ -615,6 +575,10 @@ function TableService.setStatus(tableId: string, status: TableSign.Status)
 	for _, label in decor.labels do
 		label:SetAttribute("SignCode", code)
 	end
+	local bar = decor.bar
+	if bar then
+		bar.Color = Color3.fromHex(SignStyle.COLORS[TableSign.color(code)])
+	end
 	for side, ships in decor.molos do
 		local left = TableSign.ships(status, side)
 		for _, ship in ships do
@@ -677,7 +641,7 @@ local function buildLobby()
 		end
 		for _, sign in layout.signs do
 			if sign.table == plan.name then
-				decor.labels = buildSign(spotFrame(base, sign), model)
+				decor.labels, decor.bar = buildSign(spotFrame(base, sign), model)
 			end
 		end
 		decors[plan.name] = decor

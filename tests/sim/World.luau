@@ -7,11 +7,16 @@ local Client = require("./Client")
 local TableMatch = require("../../src/shared/TableMatch")
 local TableSign = require("../../src/shared/TableSign")
 local ProfileCore = require("../../src/shared/ProfileCore")
+local Measure = require("../../src/shared/Measure")
 
 local World = {}
 World.__index = World
 
-export type Options = { level: number?, noStore: boolean?, seed: number?, day: number? }
+-- measure: "record" zapisuje události měření do sent, "fail" při každém odeslání vyhodí chybu.
+export type Options = { level: number?, noStore: boolean?, seed: number?, day: number?, measure: string? }
+
+-- Jedno odeslání měření (mereni-hry), jak by šlo do AnalyticsService.
+export type Sent = { player: string, kind: string, name: string, number: number, fields: { string } }
 
 type Fields = {
 	clock: Clock.Clock,
@@ -28,6 +33,8 @@ type Fields = {
 	board: { [number]: { wins: number, coins: number } }, -- co by se zapsalo do žebříčku
 	seed: number,
 	nextId: number,
+	measure: Measure.Measure?,
+	sent: { Sent },
 }
 export type World = typeof(setmetatable({} :: Fields, World))
 
@@ -57,7 +64,23 @@ function World.new(options: Options?): World
 		board = {},
 		seed = opts.seed or 7,
 		nextId = 0,
+		sent = {},
 	} :: any, World) :: World
+	if opts.measure then
+		local fail = opts.measure == "fail"
+		self.measure = Measure.new({
+			send = function(player: any, kind: string, name: string, number: number, fields: { string })
+				if fail then
+					error("AnalyticsService nedostupná")
+				end
+				table.insert(self.sent, { player = player.name, kind = kind, name = name, number = number, fields = fields })
+			end,
+			now = function(): number
+				return clock:now()
+			end,
+		})
+	end
+	local measure = self.measure
 	self.tables[self.tableId] = self.seats
 
 	self.profile = ProfileCore.new({
@@ -96,6 +119,11 @@ function World.new(options: Options?): World
 		onSaved = function(player: any, state: any)
 			self.board[player.id] = { wins = state.wins, coins = state.coins }
 		end,
+		onLoaded = if measure
+			then function(player: any, fresh: boolean)
+				measure.joined(player, fresh)
+			end
+			else nil,
 	})
 
 	self.match = TableMatch.new({
@@ -144,6 +172,7 @@ function World.new(options: Options?): World
 			win = self.profile.win,
 			saveSoon = self.profile.saveSoon,
 		},
+		measure = measure,
 	})
 	return self
 end
@@ -200,6 +229,9 @@ function World.quit(self: World, client: Client.Client)
 	self.match.playerRemoving(player)
 	self:stand(player)
 	self.profile.removing(player)
+	if self.measure then
+		self.measure.removing(player)
+	end
 	player.connected = false
 end
 

@@ -81,7 +81,7 @@ return function(expect: (string, any, any) -> ())
 	do
 		local sync = SettingsSync.new()
 		SettingsSync.change(sync, "language", "en")
-		expect("jazyk odeslání: volba se pošle", SettingsSync.due(sync, 0), { effects = "all", view = "grid", language = "en" })
+		expect("jazyk odeslání: volba se pošle", SettingsSync.due(sync, 0), { effects = "all", view = "grid", language = "en", music = "on" })
 		local old = SettingsSync.new()
 		SettingsSync.received(old, { effects = "fewer", view = "grid" } :: any, true)
 		expect("jazyk převzetí: starší bez jazyka", old.current.language, "auto")
@@ -90,7 +90,7 @@ return function(expect: (string, any, any) -> ())
 	-- Převzetí uloženého nastavení ze serveru
 	do
 		local sync = SettingsSync.new()
-		local fewer = { effects = "fewer", view = "table", language = "auto" }
+		local fewer = { effects = "fewer", view = "table", language = "auto", music = "on" }
 		expect("převzetí: nenačtený postup ne", SettingsSync.received(sync, fewer, false), false)
 		expect("převzetí: načtený ano", { SettingsSync.received(sync, fewer, true), sync.current }, { true, fewer })
 		expect("převzetí: jen jednou", SettingsSync.received(sync, { effects = "all", view = "grid", language = "auto" }, true), false)
@@ -99,7 +99,7 @@ return function(expect: (string, any, any) -> ())
 		expect(
 			"převzetí: hráč už změnil",
 			{ SettingsSync.received(changed, { effects = "all", view = "table", language = "auto" }, true), changed.current },
-			{ false, { effects = "fewer", view = "grid", language = "auto" } }
+			{ false, { effects = "fewer", view = "grid", language = "auto", music = "on" } }
 		)
 	end
 end

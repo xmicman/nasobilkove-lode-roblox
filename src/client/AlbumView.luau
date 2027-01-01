@@ -3,6 +3,7 @@
 -- Album: 42 karet, objevy, denní úkol, splněné dny a výhry. Barvy moře: nabídka s náhledem,
 -- nákup s potvrzením a volba barvy. Ukazuje souhrn ze serveru (Remotes.Progress); nákup a volbu
 -- jen pošle (onColor), rozhodne server. U stolu se neukazuje (řídí Main.client přes setVisible).
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -165,7 +166,7 @@ local function book(parent: Instance)
 	end
 end
 
-function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
+function AlbumView.new(onColor: (action: string, id: string) -> (), onOpen: (() -> ())?): AlbumView
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "NasobilkoveLodeAlbum"
 	gui.ResetOnSpawn = false
@@ -480,6 +481,9 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		view.connections,
 		albumButton.Activated:Connect(function()
 			view:setOpen(not view.window.Visible)
+			if view.window.Visible and onOpen then
+				onOpen()
+			end
 		end)
 	)
 	table.insert(
@@ -521,6 +525,13 @@ function AlbumView.new(onColor: (action: string, id: string) -> ()): AlbumView
 		view.connections,
 		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 			view:_layout(close)
+			view:_layoutTop()
+		end)
+	)
+	-- Nastavení je na počítači v řádku lišty Robloxu: při změně lišty se posune.
+	table.insert(
+		view.connections,
+		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function()
 			view:_layoutTop()
 		end)
 	)
@@ -663,7 +674,7 @@ function AlbumView._layout(self: AlbumView, close: TextButton)
 end
 
 -- Horní řada mimo stůl: vlevo ikona Album a za ní pilulka s mincemi, Nastavení vpravo nahoře
--- na stejném místě jako u stolu (HudLayout.offTable), u seznamu hráčů Robloxu.
+-- na stejném místě jako u stolu (HudLayout.offTable), na počítači v řádku lišty Robloxu.
 function AlbumView._layoutTop(self: AlbumView)
 	local area = self.gui.AbsoluteSize
 	local size = if area.Y > 0 and area.Y < PHONE_HEIGHT then ICON_PHONE else ICON
@@ -673,8 +684,14 @@ function AlbumView._layoutTop(self: AlbumView)
 	self.coinsPill.Position = UDim2.fromOffset(12 + size + 14, top + math.floor((size - BUTTON_H) / 2))
 	-- Telefon stejně jako v Main (dotyk a kratší strana pod PHONE_SHORT_SIDE).
 	local phone = UserInputService.TouchEnabled and math.min(area.X, area.Y) < Config.PHONE_SHORT_SIDE
-	local r = HudLayout.offTable(area.X, area.Y, phone, Config.FLAT_PADDING)
-	self.settingsSlot.Position = UDim2.fromOffset(r.x, r.y)
+	-- Lišta v bodech obrazovky; ScreenGui alba začíná pod ní (GetGuiInset), proto se y přepočítá.
+	local inset = GuiService.TopbarInset
+	local guiInset = GuiService:GetGuiInset()
+	local origin = self.gui.AbsolutePosition + guiInset
+	local barTop = inset.Max.Y
+	local r = HudLayout.offTable(area.X, area.Y, phone, Config.FLAT_PADDING, barTop, inset.Max.X - origin.X)
+	local y = if phone then r.y else r.y + barTop - origin.Y
+	self.settingsSlot.Position = UDim2.fromOffset(r.x, y)
 	self.settingsSlot.Size = UDim2.fromOffset(r.w, r.h)
 end
 

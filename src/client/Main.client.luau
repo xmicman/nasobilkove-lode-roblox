@@ -16,6 +16,7 @@ local Language = require(Shared:WaitForChild("Language"))
 local MathUtils = require(Shared:WaitForChild("MathUtils"))
 local Placement = require(Shared:WaitForChild("Placement"))
 local SettingsSync = require(Shared:WaitForChild("SettingsSync"))
+local MusicPlan = require(Shared:WaitForChild("MusicPlan"))
 local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
 local ShotTimeline = require(Shared:WaitForChild("ShotTimeline"))
 local Targets = require(Shared:WaitForChild("Targets"))
@@ -32,6 +33,7 @@ local MatchPanel = require(script.Parent.MatchPanel)
 local SettingsView = require(script.Parent.SettingsView)
 local ShotFx = require(script.Parent.ShotFx)
 local SoundFx = require(script.Parent.SoundFx)
+local Music = require(script.Parent.Music)
 local Texts = require(script.Parent.Texts)
 local WorldTexts = require(script.Parent.WorldTexts)
 
@@ -96,6 +98,10 @@ local standardView = false
 local fewerEffects = false -- méně efektů: bez letu, otřesu, záblesků, zrcadla a mlhy
 -- Zvuk hraje vždy, hlasitost řídí nabídka Robloxu.
 local sounds = SoundFx.new()
+-- Hudba: skladba zátoky, nebo stolu, ztlumená během letu rakety (MusicPlan). Nastavení doplní níž.
+local music = Music.new()
+local musicState = { seated = false, effect = false, victory = false }
+local updateMusic: () -> () = function() end
 -- Den a noc a pohyb okolí. Mimo stůl je vždy den.
 local environment = EnvironmentController.new()
 -- Album a mince mimo stůl. Postup posílá server jen tomuto hráči.
@@ -103,6 +109,9 @@ local environment = EnvironmentController.new()
 local progressRequest = remotes:WaitForChild("ProgressRequest") :: RemoteEvent
 local album = AlbumView.new(function(action: string, id: string)
 	progressRequest:FireServer(action, id)
+end, function()
+	-- Měření: otevření alba (četnost hlídá server).
+	progressRequest:FireServer("album")
 end)
 -- Prázdné moře na stolech, u kterých hráč nesedí.
 local idleSea = IdleSea.new()
@@ -158,13 +167,29 @@ local function sendSettings()
 		end)
 	end
 end
+updateMusic = function()
+	music:apply(MusicPlan.target({
+		seated = musicState.seated,
+		effect = musicState.effect,
+		music = settingsSync.current.music,
+		victory = musicState.victory,
+	}))
+end
+-- Vítězná písnička dohrála: zpět hudba stolu.
+music.onWinEnded = function()
+	if musicState.victory then
+		musicState.victory = false
+		updateMusic()
+	end
+end
 -- Použije platné nastavení: okolí, okno a rozehraná partie.
 local function useSettings(effectsChanged: boolean)
 	fewerEffects = settingsSync.current.effects == "fewer"
 	standardView = settingsSync.current.view == "table"
 	environment:setFewerEffects(fewerEffects)
 	Texts.setLanguage(chosenLanguage(settingsSync.current.language))
-	settingsView:setValues(fewerEffects, standardView)
+	settingsView:setValues(fewerEffects, standardView, settingsSync.current.music ~= "off")
+	updateMusic()
 	local current = session
 	if current then
 		current.settingsChanged(effectsChanged)
@@ -183,6 +208,11 @@ settingsView = SettingsView.new({
 	end,
 	onLanguage = function(code: string)
 		SettingsSync.change(settingsSync, "language", code)
+		useSettings(false)
+		sendSettings()
+	end,
+	onMusic = function(on: boolean)
+		SettingsSync.change(settingsSync, "music", if on then "on" else "off")
 		useSettings(false)
 		sendSettings()
 	end,
@@ -311,6 +341,8 @@ local function start(tableId: string, side: number)
 	local function phase(): string?
 		return if payload then payload.phase else nil
 	end
+	-- Chybné výsledky v této partii (jen pro měření, hra je nijak nepočítá).
+	local mistakes = 0
 
 	-- Smí hráč pokládat lodě: při rozmísťování před Hotovo, nebo před startem (lode-hned-po-usednuti).
 	local function canPlace(): boolean
@@ -662,6 +694,8 @@ local function start(tableId: string, side: number)
 			return
 		end
 		effect = nil
+		musicState.effect = false
+		updateMusic()
 		fx:cancel()
 		board3d:setAnimate(false)
 		if e.text then
@@ -675,6 +709,11 @@ local function start(tableId: string, side: number)
 	local function endingSound()
 		if payload and payload.phase == "finished" then
 			sounds:play(if payload.won then "win" else "lose")
+			if payload.won then
+				-- Vítězná písnička jednou, hudba stolu mezitím mlčí (hudba).
+				musicState.victory = true
+				updateMusic()
+			end
 		end
 	end
 
@@ -714,6 +753,8 @@ local function start(tableId: string, side: number)
 			message = nil
 		end
 		effect = { by = by, number = shot.number, started = os.clock(), text = text, make = make }
+		musicState.effect = true
+		updateMusic()
 		board3d:setAnimate(true)
 		local desk: Board3D.Desk = if by == "you" then "enemy" else "own"
 		fx:play(shot.number, shot.hit, {
@@ -756,6 +797,20 @@ local function start(tableId: string, side: number)
 		local p = phase()
 		if p == "battle" then
 			sawBattle = true
+		end
+		-- Měření (mereni-hry): počet chybných výsledků za partii, po konci jedno hlášení serveru.
+		if (p == "placing" or p == "battle") and before ~= "placing" and before ~= "battle" then
+			mistakes = 0
+		elseif p == "finished" and before == "battle" then
+			if mistakes > 0 then
+				actionEvent:FireServer("mistakes", { number = mistakes })
+			end
+			mistakes = 0
+		end
+		if before == "finished" and p ~= "finished" and musicState.victory then
+			-- Hrát znovu: vítězná písnička končí.
+			musicState.victory = false
+			updateMusic()
 		end
 		if p ~= before then
 			-- Nová fáze: míření, rozepsané číslo a stará zpráva neplatí.
@@ -892,6 +947,7 @@ local function start(tableId: string, side: number)
 		typed = ""
 		-- Míří na políčko a číslo nesedí: nic se neposílá, tah zůstává.
 		if row and col and n ~= row * col then
+			mistakes += 1
 			message = Texts.WRONG_ANSWER
 			remake = function(): string?
 				return Texts.WRONG_ANSWER
@@ -1199,6 +1255,8 @@ local function start(tableId: string, side: number)
 			flat:destroy()
 			effectGeneration += 1
 			effect = nil
+			musicState.effect = false
+			musicState.victory = false
 			fx:destroy()
 			banner:destroy()
 			-- Po odchodu od stolu je vždy den.
@@ -1244,6 +1302,8 @@ local function update()
 	end
 	local tableId = player:GetAttribute("TableId")
 	idleSea:setSeated(if typeof(tableId) == "string" then tableId else nil)
+	musicState.seated = session ~= nil
+	updateMusic()
 	-- Album jen mimo stůl; usednutí ho zavře.
 	album:setVisible(session == nil and typeof(player:GetAttribute("TableId")) ~= "string")
 	busy = false

@@ -13,6 +13,9 @@ local L = {
 	SETTINGS_EFFECTS = "Effects",
 	EFFECTS_ALL = "all",
 	EFFECTS_FEWER = "fewer",
+	SETTINGS_MUSIC = "Music",
+	MUSIC_ON = "on",
+	MUSIC_OFF = "off",
 	SETTINGS_VIEW = "View",
 	AIM_PROMPT = "Tap a square in your opponent's sea.",
 	AIM_PROMPT_MOUSE = "Click a square in your opponent's sea.",
@@ -336,7 +339,11 @@ L.LANGUAGE_NAMES = { cs = "Čeština", en = "English" } :: { [string]: string }
 
 -- ---------- Texts in the world ----------
 L.TABLE_NAMES = { lehky = "Easy table", stredni = "Medium table", tezky = "Hard table" } :: { [string]: string }
-L.TENT_NOTES = { lehky = "numbers are shown", stredni = "coins 2×", tezky = "coins 3×" } :: { [string]: string }
+-- Difficulty board on the islet: title and coin multiplier next to the coin icon.
+L.LEVEL_NAMES = { lehky = "Easy", stredni = "Medium", tezky = "Hard" } :: { [string]: string }
+function L.levelCoins(coins: number): string
+	return `× {coins}`
+end
 L.SIGN = {
 	free = "Free",
 	waiting = "A player is waiting. Sit down!",
@@ -364,6 +371,10 @@ L.BOARD_COINS = "Coins"
 L.BOARD_LOADING = "Loading the leaderboard."
 L.BOARD_NOBODY = "Nobody yet."
 L.BOARD_UNKNOWN = "Player"
+-- Green row at the bottom of the leaderboard: the viewing player's own result (their leaderstats).
+function L.boardMine(wins: number, coins: number): string
+	return `You: 🏆 {L.formatNumber(wins)} · 🪙 {L.formatNumber(coins)}`
+end
 
 -- 1240 → "1,240".
 function L.formatNumber(n: number): string
