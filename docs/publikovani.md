@@ -23,7 +23,7 @@ Rozhodnuto 2026-12-31: odznaky jsou zatím jen ve hře, jako obrázek u objevu v
 - Po publikování restartovat servery. Starší server by při uložení smazal koupené barvy.
 - Vypnout komunikaci (chat je vypnutý i ve hře).
 - Dotazník obsahu neměnit: „Mild“ a „Violence (Repeated/Mild)“ odpovídají hře, pro Evropu vychází PEGI 3. Hra má lodě, rakety a kreslené výbuchy bez krve a bez postav, které by se zranily.
-- Limit serveru je 12 hráčů (6 stolů po 2 místech). Při změně počtu stolů se mění i tady.
+- Limit serveru je 12 hráčů. Stolů je 7 se 14 místy (3 lehké, 2 střední, 2 těžké), takže i na plném serveru zbývají dvě volná místa. Při změně počtu stolů se mění i tady.
 - Globální žebříček v seznamu hráčů: zaregistrovat `Wins_v1` nebo `Coins_v1` (Active leaderboard).
 - Měření hry je popsané v `docs/mereni.md`.
 

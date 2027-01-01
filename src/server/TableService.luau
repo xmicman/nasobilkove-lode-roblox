@@ -1,5 +1,5 @@
 --!strict
--- Hrací stoly ve světě: šest stolů na ostrůvcích zátoky podle LobbyLayout (dva od každé obtížnosti,
+-- Hrací stoly ve světě: sedm stolů na ostrůvcích zátoky podle LobbyLayout (tři lehké, dva střední a dva těžké,
 -- obtížnost v atributu Level), nebo jeden ručně postavený GameTable, který se nemění.
 -- Každý stůl má sedadla Seat1 a Seat2, postavené stoly i molo u každé židle a cedulku.
 -- Hráčům u stolu nastaví atributy TableId (jméno stolu) a Side (1 nebo 2).
@@ -608,7 +608,7 @@ local function watchTable(tableModel: Instance)
 	end
 end
 
--- Šest stolů na ostrůvcích zátoky. Stůl, který už ve Workspace je, se jen použije.
+-- Stoly na ostrůvcích zátoky podle LobbyLayout. Stůl, který už ve Workspace je, se jen použije.
 local function buildLobby()
 	local cove = Workspace:FindFirstChild("Zatoka")
 	local base: CFrame

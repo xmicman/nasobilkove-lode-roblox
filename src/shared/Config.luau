@@ -258,8 +258,28 @@ return table.freeze({
 	-- Zátoka se čtyřmi ostrůvky (LobbyLayout). Délky ve studech, střed zátoky je pivot modelu Zatoka,
 	-- výška 0 je paluba. Ostrůvek obtížnosti má místní osu +Z mířící po lávce ke středu.
 	LOBBY = {
-		-- yaw ve stupních: Lehký na západě, Střední na severu, Těžký na východě (od startu zleva doprava)
-		islets = { { level = 1, yaw = 90 }, { level = 2, yaw = 0 }, { level = 3, yaw = -90 } },
+		-- yaw ve stupních: Lehký na západě, Střední na severu, Těžký na východě (od startu zleva doprava).
+		-- Ostrůvek může přepsat distance, scale, tableX, moloX, signX a boardZ níže a mít víc stolů (tables).
+		-- Třetí stůl stojí na ose za dvojicí, natočený napříč: střed v místním z = backZ, cedulka u jeho
+		-- židle strany 1 v místním x = backSignX. Jeho mola jsou za ním (o moloX - tableX dál od lávky).
+		islets = {
+			{
+				level = 1,
+				yaw = 90,
+				tables = 3,
+				distance = 77,
+				scale = 1.8,
+				tableX = 17.4,
+				moloX = 31.5,
+				signX = 7.4,
+				boardZ = -37,
+				backZ = -16.5,
+				backSignX = 14.5,
+			},
+			{ level = 2, yaw = 0 },
+			{ level = 3, yaw = -90 },
+		},
+		tables = 2, -- stolů na ostrůvku, pokud ostrůvek neurčí jinak (nejvýš 3)
 		distance = 66, -- vzdálenost středu ostrůvku obtížnosti od středu zátoky
 		scale = 1.4, -- ostrůvek obtížnosti je zvětšený prostřední ostrůvek (písek a paluba)
 		deckRadius = 14.2, -- poloměr paluby prostředního ostrůvku (u ostrůvku obtížnosti krát scale)

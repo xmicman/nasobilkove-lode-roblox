@@ -1,7 +1,7 @@
 --!strict
 -- Rozložení zátoky bez Roblox API: prostřední ostrůvek se startem a tabulí žebříčku a kolem něj
--- tři ostrůvky obtížností spojené lávkami. Na každém je tabule obtížnosti a dva stoly, u každé židle molo
--- a u každého stolu cedulka. Vrací jen čísla ve studech vůči středu zátoky (výška 0 = paluba),
+-- tři ostrůvky obtížností spojené lávkami. Na každém je tabule obtížnosti a dva stoly (na Lehkém tři),
+-- u každé židle molo a u každého stolu cedulka. Vrací jen čísla ve studech vůči středu zátoky (výška 0 = paluba),
 -- server podle nich klonuje modely a testy kontrolují, že se nic nepřekrývá.
 --
 -- Natočení yaw je v radiánech jako CFrame.Angles(0, yaw, 0): místní bod (x, z) leží ve světě
@@ -11,7 +11,23 @@ local Config = require("./Config")
 local LobbyLayout = {}
 
 export type Spot = { x: number, z: number, yaw: number }
-export type Islet = { x: number, z: number, yaw: number, level: number, scale: number }
+-- Ostrůvek i s rozměry, které může v Config.LOBBY.islets přepsat (deck = poloměr paluby).
+export type Islet = {
+	x: number,
+	z: number,
+	yaw: number,
+	level: number,
+	scale: number,
+	distance: number,
+	deck: number,
+	tables: number,
+	tableX: number,
+	moloX: number,
+	signX: number,
+	boardZ: number,
+	backZ: number,
+	backSignX: number,
+}
 -- Lávka: střed, místní osa Z vede podél lávky ke středu zátoky.
 export type Bridge = { x: number, z: number, yaw: number, level: number, length: number, width: number }
 -- Neviditelná stěna: střed, místní osa X vede podél stěny.
@@ -68,26 +84,55 @@ function LobbyLayout.tableName(level: number, index: number): string
 	return "Stul" .. string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2) .. index
 end
 
--- Volná cesta od lávky ke každému sedadlu: po ose chodníku od okraje paluby k řadě židle
--- a pak napříč k okraji stolu s židlí. Dva úseky na sedadlo.
+-- Stůl index na ostrůvku v místních souřadnicích: střed, natočení vůči ostrůvku a směr „ven“
+-- (místní x stolu, na které straně jsou mola). Stoly 1 a 2 stojí vlevo a vpravo od chodníku,
+-- stůl 3 na ose za nimi natočený o čtvrt otáčky: strana 1 na místním +x ostrůvku, mola dál od lávky.
+local function tableSpot(islet: Islet, index: number): (number, number, number, number)
+	if index <= 2 then
+		local sideX = if index == 1 then -1 else 1
+		return sideX * islet.tableX, 0, 0, sideX
+	end
+	return 0, islet.backZ, math.pi / 2, 1
+end
+
+-- Volná cesta od lávky ke každému sedadlu. Ke stolům 1 a 2 po ose chodníku od okraje paluby k řadě
+-- židle a pak napříč k okraji stolu (dva úseky). Ke stolu 3 po chodníku před stůl, napříč k řadě
+-- židle a podél k židli (tři úseky).
 function LobbyLayout.seatPaths(layout: Layout): { PathPart }
 	local lobby = Config.LOBBY
 	local half: number = lobby.pathWidth / 2
-	local deck: number = lobby.deckRadius * lobby.scale
-	local stop: number = lobby.tableX - 4 -- okraj desky stolu
 	local out: { PathPart } = {}
+	local function add(islet: Islet, x0: number, x1: number, z0: number, z1: number, name: string, side: number)
+		local cx, cz = place(islet, (x0 + x1) / 2, (z0 + z1) / 2)
+		table.insert(out, {
+			x = cx,
+			z = cz,
+			yaw = islet.yaw,
+			hx = math.abs(x1 - x0) / 2,
+			hz = math.abs(z1 - z0) / 2,
+			table = name,
+			side = side,
+		})
+	end
 	for _, islet in layout.islets do
-		for index, sideX in { -1, 1 } do
+		for index = 1, islet.tables do
 			local name = LobbyLayout.tableName(islet.level, index)
+			local tx, tz = tableSpot(islet, index)
 			for side = 1, 2 do
-				local z = (if side == 1 then 1 else -1) * Config.CHAIR_DISTANCE
-				-- Po chodníku: od okraje paluby až za řadu židle (o půl šířky, aby se úseky potkaly).
-				local z0, z1 = deck, z - half
-				local ax, az = place(islet, 0, (z0 + z1) / 2)
-				table.insert(out, { x = ax, z = az, yaw = islet.yaw, hx = half, hz = (z0 - z1) / 2, table = name, side = side })
-				-- Napříč ke stolu.
-				local bx, bz = place(islet, sideX * stop / 2, z)
-				table.insert(out, { x = bx, z = bz, yaw = islet.yaw, hx = stop / 2, hz = half, table = name, side = side })
+				local sign = if side == 1 then 1 else -1
+				if index <= 2 then
+					local z = sign * Config.CHAIR_DISTANCE
+					-- Po chodníku: od okraje paluby až za řadu židle (o půl šířky, aby se úseky potkaly).
+					add(islet, -half, half, islet.deck, z - half, name, side)
+					-- Napříč ke stolu (k okraji desky).
+					add(islet, 0, tx - (if tx > 0 then 4 else -4), z - half, z + half, name, side)
+				else
+					local row = tz + 4 + half -- řada před deskou stolu
+					local x = sign * Config.CHAIR_DISTANCE
+					add(islet, -half, half, islet.deck, row - half, name, side)
+					add(islet, 0, x + sign * half, row - half, row + half, name, side)
+					add(islet, x - half, x + half, row + half, tz, name, side)
+				end
 			end
 		end
 	end
@@ -195,7 +240,6 @@ end
 
 function LobbyLayout.build(): Layout
 	local lobby = Config.LOBBY
-	local scale: number = lobby.scale
 	local layout: Layout = {
 		islets = {},
 		bridges = {},
@@ -218,15 +262,32 @@ function LobbyLayout.build(): Layout
 	for _, plan in lobby.islets do
 		local yaw = math.rad(plan.yaw)
 		local level: number = plan.level
+		local distance: number = plan.distance or lobby.distance
+		local scale: number = plan.scale or lobby.scale
 		-- Střed zátoky leží v místních souřadnicích ostrůvku na (0, distance).
-		local ox, oz = rotate(yaw, 0, lobby.distance)
-		local islet: Islet = { x = -ox, z = -oz, yaw = yaw, level = level, scale = scale }
+		local ox, oz = rotate(yaw, 0, distance)
+		local islet: Islet = {
+			x = -ox,
+			z = -oz,
+			yaw = yaw,
+			level = level,
+			scale = scale,
+			distance = distance,
+			deck = lobby.deckRadius * scale,
+			tables = plan.tables or lobby.tables,
+			tableX = plan.tableX or lobby.tableX,
+			moloX = plan.moloX or lobby.moloX,
+			signX = plan.signX or lobby.signX,
+			boardZ = plan.boardZ or lobby.boardZ,
+			backZ = plan.backZ or 0,
+			backSignX = plan.backSignX or 0,
+		}
 		table.insert(layout.islets, islet)
 
 		-- Lávka od okraje prostřední paluby k okraji paluby ostrůvku.
 		local fromCenter = lobby.deckRadius - lobby.bridgeOverlap
-		local fromIslet = lobby.deckRadius * scale - lobby.bridgeOverlap
-		local length = lobby.distance - fromCenter - fromIslet
+		local fromIslet = islet.deck - lobby.bridgeOverlap
+		local length = distance - fromCenter - fromIslet
 		local bx, bz = place(islet, 0, fromIslet + length / 2)
 		table.insert(layout.bridges, {
 			x = bx,
@@ -238,20 +299,30 @@ function LobbyLayout.build(): Layout
 		})
 
 		-- Tabule obtížnosti čelem k lávce (místní +Z ostrůvku), tedy otočená o půl otáčky.
-		local tx, tz = place(islet, 0, lobby.boardZ)
+		local tx, tz = place(islet, 0, islet.boardZ)
 		table.insert(layout.boards, { x = tx, z = tz, yaw = yaw + math.pi, level = level })
 
-		for index, sideX in { -1, 1 } do
+		for index = 1, islet.tables do
 			local name = LobbyLayout.tableName(level, index)
-			local x, z = place(islet, sideX * lobby.tableX, 0)
-			table.insert(layout.tables, { x = x, z = z, yaw = yaw, name = name, level = level })
+			local lx, lz, turnTable, out = tableSpot(islet, index)
+			local x, z = place(islet, lx, lz)
+			local tableYaw = yaw + turnTable
+			table.insert(layout.tables, { x = x, z = z, yaw = tableYaw, name = name, level = level })
 			for side = 1, 2 do
-				local mx, mz = place(islet, sideX * lobby.moloX, (if side == 1 then 1 else -1) * Config.PLATE_Z)
+				-- Molo za stolem (místní x stolu směrem ven), naproti polovině desky s mořem své strany.
+				local dx, dz = rotate(turnTable, out * (islet.moloX - islet.tableX), (if side == 1 then 1 else -1) * Config.PLATE_Z)
+				local mx, mz = place(islet, lx + dx, lz + dz)
 				-- Lodě na obou molech stolu míří proti sobě: molo strany 2 je otočené o půl otáčky.
 				local turn = if side == 1 then math.pi / 2 else -math.pi / 2
-				table.insert(layout.molos, { x = mx, z = mz, yaw = yaw + turn, table = name, side = side })
+				table.insert(layout.molos, { x = mx, z = mz, yaw = tableYaw + turn, table = name, side = side })
 			end
-			local sx, sz = place(islet, sideX * lobby.signX, 0)
+			-- Cedulka čelem k lávce: u stolů 1 a 2 nad krajem chodníku, u stolu 3 vedle židle strany 1.
+			local sx, sz
+			if index <= 2 then
+				sx, sz = place(islet, out * islet.signX, 0)
+			else
+				sx, sz = place(islet, islet.backSignX, lz)
+			end
 			table.insert(layout.signs, { x = sx, z = sz, yaw = yaw, table = name })
 		end
 

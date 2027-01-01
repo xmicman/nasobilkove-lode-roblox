@@ -88,7 +88,7 @@ Výhra nad počítačem se odměňuje stejně jako nad hráčem.
 | Otázka | Rozhodnutí |
 |---|---|
 | Limit na tah, aby nikdo neblokoval stůl | jen v partii dvou hráčů: bez odpočtu, po 60 sekundách upozornění, po dalších 60 tah propadne, po třetím propadnutí dohraje počítač (`openspec/specs/prubeh-partie`) |
-| Počet stolů | dva od každé obtížnosti, 6 stolů a 12 hráčů na server (`openspec/specs/lobby`) |
+| Počet stolů | tři lehké, dva střední a dva těžké, 7 stolů se 14 místy, limit 12 hráčů na server (`openspec/specs/lobby`) |
 | Angličtina | čeština a angličtina, volba v Nastavení, texty v `src/client/lang` (`openspec/specs/jazyk`) |
 
 ## 10. K rozhodnutí

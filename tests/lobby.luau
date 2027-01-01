@@ -127,41 +127,110 @@ return function(expect: Expect)
 	local layout = LobbyLayout.build()
 
 	-- ---------- Stoly ----------
-	expect("lobby: 6 stolů", #layout.tables, 6)
+	expect("lobby: 7 stolů", #layout.tables, 7)
 	local perLevel = { 0, 0, 0 }
 	local names = {}
 	for _, t in layout.tables do
 		perLevel[t.level] += 1
 		names[t.name] = true
 	end
-	expect("lobby: dva stoly od každé obtížnosti", perLevel, { 2, 2, 2 })
+	expect("lobby: tři lehké, dva střední a dva těžké stoly", perLevel, { 3, 2, 2 })
 	expect("lobby: jména stolů", names, {
 		StulLehky1 = true,
 		StulLehky2 = true,
+		StulLehky3 = true,
 		StulStredni1 = true,
 		StulStredni2 = true,
 		StulTezky1 = true,
 		StulTezky2 = true,
 	})
-	expect("lobby: 12 mol", #layout.molos, 12)
-	expect("lobby: 6 cedulek", #layout.signs, 6)
+	expect("lobby: 14 mol", #layout.molos, 14)
+	expect("lobby: 7 cedulek", #layout.signs, 7)
 	expect("lobby: 3 tabule obtížnosti", #layout.boards, 3)
 	expect("lobby: 3 lávky", #layout.bridges, 3)
+
+	-- Střední a Těžký ostrůvek zůstávají jako před změnou vic-lehkych-stolu (x, z, yaw, u ostrůvku měřítko).
+	do
+		local function r(v: number): number
+			return math.round(v * 1000) / 1000 + 0
+		end
+		local function lehky(name: string): boolean
+			return string.find(name, "Lehky", 1, true) ~= nil
+		end
+		local seen = {}
+		local function add(kind: string, key: string, x: number, z: number, third: number)
+			table.insert(seen, `{kind} {key} {r(x)} {r(z)} {r(third)}`)
+		end
+		for _, t in layout.tables do
+			if not lehky(t.name) then
+				add("stul", t.name, t.x, t.z, t.yaw)
+			end
+		end
+		for _, m in layout.molos do
+			if not lehky(m.table) then
+				add("molo" .. m.side, m.table, m.x, m.z, m.yaw)
+			end
+		end
+		for _, c in layout.signs do
+			if not lehky(c.table) then
+				add("cedulka", c.table, c.x, c.z, c.yaw)
+			end
+		end
+		for _, b in layout.boards do
+			if b.level > 1 then
+				add("tabule", tostring(b.level), b.x, b.z, b.yaw)
+			end
+		end
+		for _, b in layout.bridges do
+			if b.level > 1 then
+				add("lavka", tostring(b.level), b.x, b.z, b.length)
+			end
+		end
+		for _, i in layout.islets do
+			if i.level > 1 then
+				add("ostruvek", tostring(i.level), i.x, i.z, i.scale)
+			end
+		end
+		expect("lobby: Střední a Těžký beze změny", seen, {
+			"stul StulStredni1 -13.5 -66 0",
+			"stul StulStredni2 13.5 -66 0",
+			"stul StulTezky1 66 -13.5 -1.571",
+			"stul StulTezky2 66 13.5 -1.571",
+			"molo1 StulStredni1 -24.5 -62.4 1.571",
+			"molo2 StulStredni1 -24.5 -69.6 -1.571",
+			"molo1 StulStredni2 24.5 -62.4 1.571",
+			"molo2 StulStredni2 24.5 -69.6 -1.571",
+			"molo1 StulTezky1 62.4 -24.5 0",
+			"molo2 StulTezky1 69.6 -24.5 -3.142",
+			"molo1 StulTezky2 62.4 24.5 0",
+			"molo2 StulTezky2 69.6 24.5 -3.142",
+			"cedulka StulStredni1 -5.75 -66 0",
+			"cedulka StulStredni2 5.75 -66 0",
+			"cedulka StulTezky1 66 -5.75 -1.571",
+			"cedulka StulTezky2 66 5.75 -1.571",
+			"tabule 2 0 -89 3.142",
+			"tabule 3 89 0 1.571",
+			"lavka 2 0 -30.16 34.32",
+			"lavka 3 30.16 0 34.32",
+			"ostruvek 2 0 -66 1.4",
+			"ostruvek 3 66 0 1.4",
+		})
+	end
 
 	-- Ostrůvek, na kterém stůl stojí, podle obtížnosti.
 	local isletOf = {}
 	for _, islet in layout.islets do
 		isletOf[islet.level] = islet
 	end
-	expect("lobby: Lehký na západě", { math.round(isletOf[1].x) + 0, math.round(isletOf[1].z) + 0 }, { -lobby.distance, 0 })
+	expect("lobby: Lehký na západě", { math.round(isletOf[1].x) + 0, math.round(isletOf[1].z) + 0 }, { -isletOf[1].distance, 0 })
 	expect("lobby: Střední na severu", { math.round(isletOf[2].x) + 0, math.round(isletOf[2].z) + 0 }, { 0, -lobby.distance })
 	expect("lobby: Těžký na východě", { math.round(isletOf[3].x) + 0, math.round(isletOf[3].z) + 0 }, { lobby.distance, 0 })
 
 	-- ---------- Na palubě ----------
-	local deck = lobby.deckRadius * lobby.scale
 	local half = Config.PLATE_SIZE / 2
 	for _, t in layout.tables do
 		local islet = isletOf[t.level]
+		local deck = islet.deck
 		-- Rohy stolu a obě židle (o půl židle dál než sedadlo).
 		local points = {}
 		for _, s in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
@@ -187,22 +256,27 @@ return function(expect: Expect)
 		tableOf[t.name] = t
 	end
 	for _, m in layout.molos do
-		local islet = isletOf[string.find(m.table, "Lehky") and 1 or string.find(m.table, "Stredni") and 2 or 3]
+		local t = tableOf[m.table]
+		local islet = isletOf[t.level]
+		local deck = islet.deck
 		local h = 2.2 * lobby.moloScale
 		local nearest, farthest = math.huge, 0
 		for _, c in corners(box("molo", m, h, h, 0, 1)) do
 			local lx, lz = localTo(islet, c[1], c[2])
 			nearest = math.min(nearest, distance(lx, lz, 0, 0))
-			farthest = math.max(farthest, distance(lx, lz, lobby.ring.x * lobby.scale, lobby.ring.z * lobby.scale))
+			farthest = math.max(farthest, distance(lx, lz, lobby.ring.x * islet.scale, lobby.ring.z * islet.scale))
 		end
 		expect(`lobby: molo {m.table}/{m.side} mimo okraj paluby`, nearest >= deck + 1, true)
-		expect(`lobby: molo {m.table}/{m.side} uvnitř ohrady`, farthest <= lobby.ring.radius * lobby.scale - 0.5, true)
-		local t = tableOf[m.table]
-		local mx, mz = localTo(islet, m.x, m.z)
-		local tx = localTo(islet, t.x, t.z)
+		expect(`lobby: molo {m.table}/{m.side} uvnitř ohrady`, farthest <= lobby.ring.radius * islet.scale - 0.5, true)
+		-- V souřadnicích stolu: molo u poloviny desky s mořem své strany, za okrajem desky.
+		local mx, mz = rotate(-t.yaw, m.x - t.x, m.z - t.z)
 		local seaZ = (if m.side == 1 then 1 else -1) * Config.PLATE_Z
 		expect(`lobby: molo {m.table}/{m.side} naproti moři své strany`, math.abs(mz - seaZ) < 0.01, true)
-		expect(`lobby: molo {m.table}/{m.side} vně od stolu`, mx * tx > 0 and math.abs(mx) - h > math.abs(tx) + 4, true)
+		-- Za stolem na straně dál od chodníku: dál od konce lávky než stůl a za okrajem desky.
+		local entryX, entryZ = rotate(islet.yaw, 0, deck)
+		local ex, ez = islet.x + entryX, islet.z + entryZ
+		local farther = distance(m.x, m.z, ex, ez) > distance(t.x, t.z, ex, ez) + 4
+		expect(`lobby: molo {m.table}/{m.side} vně od stolu`, farther and math.abs(mx) - h > 4, true)
 	end
 
 	-- ---------- Nic se nepřekrývá ----------
@@ -270,7 +344,19 @@ return function(expect: Expect)
 	expect("lobby: lávky volné", blocked, {})
 	-- Volná cesta od lávky ke každému sedadlu (stůl s cílovou židlí cesta jen doplní k okraji).
 	local paths = LobbyLayout.seatPaths(layout)
-	expect("lobby: 24 úseků cest k 12 sedadlům", #paths, 24)
+	local seats = {}
+	for _, part in paths do
+		local key = `{part.table}/{part.side}`
+		seats[key] = (seats[key] or 0) + 1
+	end
+	local seatCount, tooLong = 0, {}
+	for key, n in seats do
+		seatCount += 1
+		if n > 3 then
+			table.insert(tooLong, key)
+		end
+	end
+	expect("lobby: cesty ke 14 sedadlům, nejvýš tři úseky", { seatCount, tooLong }, { 14, {} })
 	local stuck = {}
 	for _, part in paths do
 		local lane = box(`cesta {part.table}/{part.side}`, part, part.hx, part.hz, 0, 6)
@@ -413,22 +499,30 @@ return function(expect: Expect)
 		end
 		local signHalf, signLow, signHigh = outline("small")
 		local boardHalf, boardLow, boardHigh = outline("level")
-		local deck = lobby.deckRadius * lobby.scale
 		local clashView = {}
-		for _, eye in data.oci do
-			for _, vx in { -2, 0, 2 } do
-				for vz = 3, deck + 30, 1 do
-					local d2 = vz - lobby.boardZ
-					local bx0, bx1 = (-boardHalf - vx) / d2, (boardHalf - vx) / d2
-					local by0, by1 = (boardLow - eye) / d2, (boardHigh - eye) / d2
-					for _, sideX in { -1, 1 } do
-						local d1 = vz - 0.3 -- cedulka stojí v místním z = 0
-						local sx = sideX * lobby.signX
-						local sx0, sx1 = (sx - signHalf - vx) / d1, (sx + signHalf - vx) / d1
-						local sy0, sy1 = (signLow - eye) / d1, (signHigh - eye) / d1
-						if sx0 < bx1 and bx0 < sx1 and sy0 < by1 and by0 < sy1 then
-							table.insert(clashView, `oko {eye} v {vx},{vz} cedulka {sideX}`)
-							break
+		for _, islet in layout.islets do
+			-- Cedulky ostrůvku v jeho místních souřadnicích (lávka přichází od +z).
+			local own = {}
+			for _, c in layout.signs do
+				if tableOf[c.table].level == islet.level then
+					local lx, lz = localTo(islet, c.x, c.z)
+					table.insert(own, { x = lx, z = lz, name = c.table })
+				end
+			end
+			for _, eye in data.oci do
+				for _, vx in { -2, 0, 2 } do
+					for vz = 3, islet.deck + 30, 1 do
+						local d2 = vz - islet.boardZ
+						local bx0, bx1 = (-boardHalf - vx) / d2, (boardHalf - vx) / d2
+						local by0, by1 = (boardLow - eye) / d2, (boardHigh - eye) / d2
+						for _, c in own do
+							local d1 = vz - c.z - 0.3 -- oko před deskou cedulky
+							local sx0, sx1 = (c.x - signHalf - vx) / d1, (c.x + signHalf - vx) / d1
+							local sy0, sy1 = (signLow - eye) / d1, (signHigh - eye) / d1
+							if sx0 < bx1 and bx0 < sx1 and sy0 < by1 and by0 < sy1 then
+								table.insert(clashView, `oko {eye} v {vx},{vz} cedulka {c.name}`)
+								break
+							end
 						end
 					end
 				end
@@ -509,7 +603,7 @@ return function(expect: Expect)
 		local nearCenter = distance(bridge.x + ax, bridge.z + az, 0, 0)
 		local nearIslet = distance(bridge.x + bx, bridge.z + bz, islet.x, islet.z)
 		expect(`lobby: lávka {bridge.level} začíná na prostřední palubě`, nearCenter < lobby.deckRadius, true)
-		expect(`lobby: lávka {bridge.level} končí na palubě ostrůvku`, nearIslet < deck, true)
+		expect(`lobby: lávka {bridge.level} končí na palubě ostrůvku`, nearIslet < islet.deck, true)
 	end
 
 	-- Žádná stěna nevede přes lávku a kolem každé lávky jsou stěny z obou stran.
@@ -623,14 +717,14 @@ return function(expect: Expect)
 	expect("lobby: od stolu je vidět celá deska", blockedViews, {})
 
 	-- ---------- Okolí ----------
-	-- Písek ostrůvku sahá nejvýš 33 studů od středu (poloměr 23,6 a výběžky krát scale).
-	local sand = 24.5 * lobby.scale + 3
+	-- Písek ostrůvku sahá nejvýš 24,5 · scale + 3 studů od středu (poloměr 23,6 a výběžky krát scale).
 	local hills = {
 		{ x = -15 + layout.lighthouseShift.x, z = -90 + layout.lighthouseShift.z, r = 18, name = "maják" },
 		{ x = -105, z = -78, r = 20, name = "kopec na západě" },
 		{ x = 30, z = 88, r = 17, name = "kopec na jihu" },
 	}
 	for _, islet in layout.islets do
+		local sand = 24.5 * islet.scale + 3
 		for _, hill in hills do
 			local gap = distance(islet.x, islet.z, hill.x, hill.z) - sand - hill.r
 			expect(`lobby: ostrůvek {islet.level} daleko od: {hill.name}`, gap > 5, true)
