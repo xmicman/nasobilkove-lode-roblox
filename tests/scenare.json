@@ -4093,30 +4093,12 @@
 		]
 	},
 	"album": {
-		"popis": "Vysvětlení v albu a detail karty (zadání srozumitelne-album).",
+		"popis": "Úvodní věta alba a detail karty (zadání srozumitelne-album, vysvětlivku vzácností odebrala ikony-dny-vyhry).",
 		"uvod": [
 			{
 				"mam": 3,
 				"celkem": 42,
 				"text": "Tref loď číslem a získáš jeho kartu. Máš 3 ze 42."
-			}
-		],
-		"vzacnosti": [
-			{
-				"vzacnost": "bezna",
-				"text": "běžná: 4 místa"
-			},
-			{
-				"vzacnost": "neobvykla",
-				"text": "neobvyklá: 3 místa"
-			},
-			{
-				"vzacnost": "epicka",
-				"text": "epická: 2 místa"
-			},
-			{
-				"vzacnost": "legendarni",
-				"text": "legendární: 1 místo"
 			}
 		],
 		"detail": [
@@ -5014,19 +4996,19 @@
 				[
 					5,
 					120,
-					"Ty: 🏆 5 · 🪙 120"
+					"🏆 5    💰 120"
 				],
 				[
 					0,
 					30,
-					"Ty: 🏆 0 · 🪙 30"
+					"🏆 0    💰 30"
 				]
 			],
 			"en": [
 				[
 					5,
 					120,
-					"You: 🏆 5 · 🪙 120"
+					"🏆 5    💰 120"
 				]
 			]
 		}
@@ -5243,5 +5225,44 @@
 				"tmave": true
 			}
 		]
+	},
+	"stitky_alba": {
+		"popis": "Splněné dny a výhry v albu jako štítky (ikony-dny-vyhry). popisky: text pod číslem, cisla: počet a jak se ukáže, obojí v češtině a angličtině (tisíce jako u mincí).",
+		"popisky": {
+			"cs": {
+				"dny": "splněné dny",
+				"vyhry": "výhry"
+			},
+			"en": {
+				"dny": "days done",
+				"vyhry": "wins"
+			}
+		},
+		"cisla": {
+			"cs": [
+				[
+					4,
+					"4"
+				],
+				[
+					12,
+					"12"
+				],
+				[
+					1250,
+					"1 250"
+				]
+			],
+			"en": [
+				[
+					4,
+					"4"
+				],
+				[
+					1250,
+					"1,250"
+				]
+			]
+		}
 	}
 }

@@ -34,6 +34,8 @@ UiTheme.COLORS = {
 	calm = hex("bfe6ff"),
 	tableCell = hex("1d5468"), -- políčko malé tabulky v detailu karty
 	gear = hex("ffffff"), -- ozubené kolo a kniha na ikonách
+	check = hex("5fc52e"), -- fajfka na kalendáři splněných dnů
+	calendarTop = hex("f2675f"), -- pruh kalendáře splněných dnů
 }
 
 -- Barvy karet podle vzácnosti (album a detail karty).

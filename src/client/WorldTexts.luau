@@ -42,33 +42,42 @@ local function setText(gui: Instance, name: string, text: string)
 end
 
 -- Sloupec tabule: řádky z atributu Rows (JSON od serveru), prázdný = „Zatím nikdo.“
+-- Pořadí a jména jdou do label, čísla do vedlejšího label.Name .. "Cisla" (zarovnaného doprava).
 local function column(label: Instance)
 	if not label:IsA("TextLabel") then
 		return
 	end
+	local numbers = label.Parent and label.Parent:FindFirstChild(label.Name .. "Cisla")
+	local function show(names: string, values: string)
+		label.Text = names
+		if numbers and numbers:IsA("TextLabel") then
+			numbers.Text = values
+		end
+	end
 	local raw = label:GetAttribute("Rows")
 	if type(raw) ~= "string" then
-		label.Text = ""
+		show("", "")
 		return
 	end
 	local ok, rows = pcall(function()
 		return HttpService:JSONDecode(raw)
 	end)
 	if not ok or type(rows) ~= "table" then
-		label.Text = ""
+		show("", "")
 		return
 	end
 	if #rows == 0 then
-		label.Text = Texts.BOARD_NOBODY
+		show(Texts.BOARD_NOBODY, "")
 		return
 	end
-	local lines = {}
+	local names, values = {}, {}
 	for rank, row in rows do
 		local name = if type(row) == "table" and type(row.name) == "string" then row.name else ""
 		local value = if type(row) == "table" and type(row.value) == "number" then row.value else 0
-		table.insert(lines, Texts.boardRow(rank, name, value))
+		table.insert(names, Texts.boardName(rank, name))
+		table.insert(values, Texts.formatNumber(value))
 	end
-	label.Text = table.concat(lines, "\n")
+	show(table.concat(names, "\n"), table.concat(values, "\n"))
 end
 
 -- Vlastní výhry a mince podle leaderstats hráče, který se dívá (jako v seznamu hráčů).

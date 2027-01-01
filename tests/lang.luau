@@ -53,14 +53,14 @@ local function call(pack: any, name: string, n: number): { any }
 			table.insert(out, f(code, n, "computer"))
 		end
 		return out
-	elseif name == "rarityReason" or name == "rarityWithPlaces" then
+	elseif name == "rarityWithPlaces" then
 		return { f("legendarni"), f("bezna") }
 	elseif name == "cardWhy" then
 		return { f(49, 1, "legendarni"), f(24, 4, "bezna") }
 	elseif name == "captain" then
 		return { f("kosatka"), f("chobotnice") }
-	elseif name == "boardRow" then
-		return { f(1, "Ema", n), f(10, "", n) }
+	elseif name == "boardName" then
+		return { f(1, "Ema"), f(10, "") }
 	elseif name == "confirmBuy" then
 		return { f("X", n) }
 	elseif name == "equation" then

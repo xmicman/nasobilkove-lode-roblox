@@ -97,7 +97,30 @@ return function(expect: (string, any, any) -> ())
 	expect("denní úkol v albu", Texts.daily(5, 2, 3, false), "Dnes: vystřel 3 různá čísla z násobilky 5. Máš 2 ze 3.")
 	expect("denní úkol splněn", Texts.daily(5, 3, 3, true), "Dnešní úkol je splněný.")
 	expect("popis zrcadla", Texts.FIND_DESCRIPTIONS.zrcadlo, "3 × 8 je stejně jako 8 × 3.")
-	expect("dny a výhry", { Texts.days(4), Texts.wins(12) }, { "Splněné dny: 4", "Výhry: 12" })
+	-- Štítky dnů a výher v albu (scénáře stitky_alba)
+	do
+		local sc = serde.decode("json", fs.readFile("tests/scenare.json")).stitky_alba
+		for lang, want in sc.popisky do
+			local pack = Texts.packs[lang]
+			expect(`štítky {lang}: popisky`, { pack.STAT_DAYS, pack.STAT_WINS }, { want.dny, want.vyhry })
+			for _, c in sc.cisla[lang] do
+				expect(`štítky {lang}: číslo {c[1]}`, pack.formatNumber(c[1]), c[2])
+			end
+		end
+		expect("štítky: staré věty pryč", { (Texts :: any).days, (Texts :: any).wins }, { nil, nil })
+		expect("album bez vysvětlivky vzácností", {
+			(Texts :: any).rarityReason,
+			string.find(fs.readFile("src/client/AlbumView.luau"), "legend", 1, true),
+		}, { nil, nil })
+		local album = fs.readFile("src/client/AlbumView.luau")
+		expect("štítky: album je používá", {
+			string.find(album, 'StatBadge.new(stats, "days"', 1, true) ~= nil,
+			string.find(album, 'StatBadge.new(stats, "wins"', 1, true) ~= nil,
+			string.find(album, "Texts.formatNumber(s.wins)", 1, true) ~= nil,
+		}, { true, true, true })
+		local badge = fs.readFile("src/client/StatBadge.luau")
+		expect("štítky: modrý dny, zlatý výhry", string.find(badge, 'days = "helper", wins = "coin"', 1, true) ~= nil, true)
+	end
 	expect("přepnout na 3D stůl", Texts.VIEW_3D, "3D stůl")
 	expect("přepnout na mřížku", Texts.VIEW_GRID, "Mřížka")
 	expect("nastavení", Texts.SETTINGS, "Nastavení")
@@ -108,12 +131,9 @@ return function(expect: (string, any, any) -> ())
 	-- Zpráva po výstřelu (scénáře zprava)
 	local data = serde.decode("json", fs.readFile("tests/scenare.json"))
 
-	-- Album: úvod, důvody vzácností, detail karty, souhrn (scénáře album)
+	-- Album: úvod, detail karty, souhrn (scénáře album)
 	for _, c in data.album.uvod do
 		expect(`album: {c.text}`, Texts.albumIntro(c.mam, c.celkem), c.text)
-	end
-	for _, c in data.album.vzacnosti do
-		expect(`vzácnost: {c.text}`, Texts.rarityReason(c.vzacnost), c.text)
 	end
 	local function examples(n: number): ({ string }, { string })
 		local cells = MathUtils.cellsFor(n)

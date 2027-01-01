@@ -233,13 +233,9 @@ function L.daily(row: number, count: number, needed: number, done: boolean): str
 	return `Today: fire {needed} different numbers from the {row} times table. You have {count} of {needed}.`
 end
 
-function L.days(n: number): string
-	return `Days done: {n}`
-end
-
-function L.wins(n: number): string
-	return `Wins: {n}`
-end
+-- Album badges under the big number.
+L.STAT_DAYS = "days done"
+L.STAT_WINS = "wins"
 
 -- Album: why a card is rare.
 L.RARITY_PLACES = { legendarni = 1, epicka = 2, neobvykla = 3, bezna = 4 } :: { [string]: number }
@@ -251,11 +247,6 @@ end
 
 function L.places(count: number): string
 	return plural(count, "place", "places")
-end
-
--- Legend: "common: 4 places".
-function L.rarityReason(rarity: string): string
-	return `{L.RARITY[rarity] or rarity}: {L.places(L.RARITY_PLACES[rarity] or 0)}`
 end
 
 -- Summary: "legendary (only 1 place)", "common (4 places)".
@@ -373,7 +364,7 @@ L.BOARD_NOBODY = "Nobody yet."
 L.BOARD_UNKNOWN = "Player"
 -- Green row at the bottom of the leaderboard: the viewing player's own result (their leaderstats).
 function L.boardMine(wins: number, coins: number): string
-	return `You: 🏆 {L.formatNumber(wins)} · 🪙 {L.formatNumber(coins)}`
+	return `🏆 {L.formatNumber(wins)}    💰 {L.formatNumber(coins)}`
 end
 
 -- 1240 → "1,240".
@@ -383,8 +374,9 @@ function L.formatNumber(n: number): string
 	return (string.gsub(out, "^,", ""))
 end
 
-function L.boardRow(rank: number, name: string, value: number): string
-	return `{rank}. {if name ~= "" then name else L.BOARD_UNKNOWN}  {L.formatNumber(value)}`
+-- Board row on the left: "1. Name" (the number is in its own right-aligned column).
+function L.boardName(rank: number, name: string): string
+	return `{rank}. {if name ~= "" then name else L.BOARD_UNKNOWN}`
 end
 
 -- Why a number is not in the table. reason from MathUtils.missingReason: small == 1: the number is only 1 × n.

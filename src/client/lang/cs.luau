@@ -256,13 +256,9 @@ function L.daily(row: number, count: number, needed: number, done: boolean): str
 	return `Dnes: vystřel {needed} různá čísla z násobilky {row}. Máš {count} ze {needed}.`
 end
 
-function L.days(n: number): string
-	return `Splněné dny: {n}`
-end
-
-function L.wins(n: number): string
-	return `Výhry: {n}`
-end
+-- Štítky v albu pod velkým číslem (ikony-dny-vyhry).
+L.STAT_DAYS = "splněné dny"
+L.STAT_WINS = "výhry"
 
 -- Album: proč je karta vzácná (zadání srozumitelne-album).
 -- Počet míst podle vzácnosti, jen kde číslo neznáme (legenda). Jinak #MathUtils.cellsFor(n).
@@ -280,11 +276,6 @@ function L.places(count: number): string
 		return `{count} místa`
 	end
 	return `{count} míst`
-end
-
--- Legenda: „běžná: 4 místa“.
-function L.rarityReason(rarity: string): string
-	return `{L.RARITY[rarity] or rarity}: {L.places(L.RARITY_PLACES[rarity] or 0)}`
 end
 
 -- Souhrn: „legendární (jen 1 místo)“, „běžná (4 místa)“.
@@ -411,7 +402,7 @@ L.BOARD_NOBODY = "Zatím nikdo."
 L.BOARD_UNKNOWN = "Hráč"
 -- Zelený řádek dole na žebříčku: výsledek hráče, který se dívá (jeho leaderstats).
 function L.boardMine(wins: number, coins: number): string
-	return `Ty: 🏆 {L.formatNumber(wins)} · 🪙 {L.formatNumber(coins)}`
+	return `🏆 {L.formatNumber(wins)}    💰 {L.formatNumber(coins)}`
 end
 
 -- 1240 → „1 240“.
@@ -421,9 +412,10 @@ function L.formatNumber(n: number): string
 	return (string.gsub(out, "^ ", ""))
 end
 
--- Řádek tabule: „1. Jméno  1 240“. Prázdné jméno (neznámý účet) → „Hráč“.
-function L.boardRow(rank: number, name: string, value: number): string
-	return `{rank}. {if name ~= "" then name else L.BOARD_UNKNOWN}  {L.formatNumber(value)}`
+-- Řádek tabule vlevo: „1. Jméno“ (číslo je ve zvláštním sloupci zarovnaném doprava).
+-- Prázdné jméno (neznámý účet) → „Hráč“.
+function L.boardName(rank: number, name: string): string
+	return `{rank}. {if name ~= "" then name else L.BOARD_UNKNOWN}`
 end
 
 -- Proč číslo v tabulce není. reason z MathUtils.missingReason: small == 1: číslo jde jen jako 1 × n.

@@ -140,14 +140,19 @@ local function fillGui(gui: SurfaceGui)
 	-- Dokud se žebříček nenačte, jedna věta přes celou tabuli místo sloupců.
 	local status = label(gui, "Stav", UDim2.fromScale(0.05, 0.45), UDim2.fromScale(0.9, 0.12), "", TEXT)
 	labels.status = status
+	-- Sloupec: vlevo pořadí a jméno (dlouhé se zkrátí), vpravo čísla zarovnaná doprava (name .. "Cisla").
 	local function column(name: string, x: number): TextLabel
-		local l = label(gui, name, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.44, 0.54), "", TEXT)
-		l.TextScaled = false
-		l.TextSize = 20 -- 10 řádků se vejde nad řádek Vlastni
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		l.TextYAlignment = Enum.TextYAlignment.Top
-		l.TextTruncate = Enum.TextTruncate.AtEnd
-		return l
+		local function lines(n: string, w: number, align: Enum.TextXAlignment): TextLabel
+			local l = label(gui, n, UDim2.fromScale(x, 0.3), UDim2.fromScale(w, 0.5), "", TEXT)
+			l.TextScaled = false
+			l.TextSize = 20 -- 10 řádků se vejde nad řádek Vlastni
+			l.TextXAlignment = align
+			l.TextYAlignment = Enum.TextYAlignment.Top
+			l.TextTruncate = Enum.TextTruncate.AtEnd
+			return l
+		end
+		lines(name .. "Cisla", 0.42, Enum.TextXAlignment.Right)
+		return lines(name, 0.3, Enum.TextXAlignment.Left)
 	end
 	labels.wins = column("Vyhry", 0.04)
 	labels.coins = column("Mince", 0.52)
@@ -182,7 +187,12 @@ local function buildBoard()
 	local gui = built.guis[1]
 	fillGui(gui)
 	-- Zelený řádek s výsledkem hráče, který se dívá: text píše každý klient sám ze svých leaderstats.
-	local mine = SignBoard.label(gui, "Vlastni", UDim2.fromScale(0.04, 0.86), UDim2.fromScale(0.92, 0.11), nil)
+	-- Pruh nad spodním rámem; vnitřní odsazení drží text uprostřed (TextScaled počítá i s místem pod řádkem).
+	local mine = SignBoard.label(gui, "Vlastni", UDim2.fromScale(0.04, 0.81), UDim2.fromScale(0.92, 0.14), nil)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0.2, 0)
+	pad.PaddingBottom = UDim.new(0.12, 0)
+	pad.Parent = mine
 	mine.BackgroundTransparency = 0
 	mine.BackgroundColor3 = Color3.fromHex(SignStyle.COLORS.mine)
 	local corner = Instance.new("UICorner")

@@ -20,6 +20,7 @@ local UserInputService = game:GetService("UserInputService")
 local Texts = require(script.Parent.Texts)
 local HudLayout = require(script.Parent.HudLayout)
 local UiTheme = require(script.Parent.UiTheme)
+local StatBadge = require(script.Parent.StatBadge)
 
 -- Barvy z UiTheme (zadání vzhled-ui).
 local C = UiTheme.COLORS
@@ -34,7 +35,6 @@ local FONT_TEXT = UiTheme.FONT_TEXT
 
 -- Barva karty podle vzácnosti; vzácnost se ukáže jen u získané karty.
 local RARITY_COLORS = UiTheme.RARITY
-local RARITY_ORDER = { "bezna", "neobvykla", "epicka", "legendarni" }
 local FIND_ORDER = FindBadges.ORDER
 local BADGE_MIN = 28 -- odznak v albu aspoň tak velký, i na telefonu
 
@@ -83,12 +83,12 @@ type Fields = {
 	cards: { [number]: TextLabel },
 	hits: { [number]: TextButton }, -- dotyková plocha karty včetně poloviny mezery
 	intro: TextLabel,
-	legend: Frame,
 	detail: CardDetail.CardDetail,
 	side: Frame,
 	findRows: { [string]: FindRow },
 	daily: TextLabel,
-	stats: TextLabel,
+	statDays: StatBadge.StatBadge,
+	statWins: StatBadge.StatBadge,
 	summary: any,
 	shown: boolean,
 	connections: { RBXScriptConnection },
@@ -279,30 +279,6 @@ function AlbumView.new(onColor: (action: string, id: string) -> (), onOpen: (() 
 	local intro = label(window, "Uvod", FONT_TEXT, WHITE, 18)
 	intro.TextScaled = true
 
-	-- Vysvětlivka vzácností s důvodem (na kolika místech tabulky číslo je), 2 × 2.
-	local legend = Instance.new("Frame")
-	legend.Name = "Vzacnost"
-	legend.BackgroundTransparency = 1
-	legend.Parent = window
-	local legendGrid = Instance.new("UIGridLayout")
-	legendGrid.CellPadding = UDim2.fromOffset(6, 4)
-	legendGrid.CellSize = UDim2.new(0.5, -3, 0.5, -2)
-	legendGrid.SortOrder = Enum.SortOrder.LayoutOrder
-	legendGrid.Parent = legend
-	for i, rarity in RARITY_ORDER do
-		local tag = Instance.new("TextLabel")
-		tag.Name = rarity
-		tag.LayoutOrder = i
-		tag.BackgroundColor3 = RARITY_COLORS[rarity]
-		tag.FontFace = FONT_TEXT
-		tag.TextColor3 = INK
-		tag.TextScaled = true
-		tag.Text = Texts.rarityReason(rarity)
-		tag.Parent = legend
-		corner(tag, 6)
-		sizeLimit(tag, 16)
-	end
-
 	-- Objevy, denní úkol, dny a výhry.
 	local side = Instance.new("Frame")
 	side.Name = "Objevy"
@@ -339,10 +315,21 @@ function AlbumView.new(onColor: (action: string, id: string) -> (), onOpen: (() 
 	end
 	local daily = label(side, "DenniUkol", FONT_TEXT, WHITE, 18)
 	daily.LayoutOrder = 10
-	daily.Size = UDim2.new(1, 0, 0.15, 0)
-	local stats = label(side, "Statistika", FONT_TEXT, WHITE, 18)
+	daily.Size = UDim2.new(1, 0, 0.13, 0)
+	-- Splněné dny a výhry: dva štítky vedle sebe (ikona, číslo, popisek).
+	local stats = Instance.new("Frame")
+	stats.Name = "Statistika"
+	stats.BackgroundTransparency = 1
 	stats.LayoutOrder = 11
-	stats.Size = UDim2.new(1, 0, 0.075, 0)
+	stats.Size = UDim2.new(1, 0, 0.11, 0)
+	stats.Parent = side
+	local statsList = Instance.new("UIListLayout")
+	statsList.FillDirection = Enum.FillDirection.Horizontal
+	statsList.Padding = UDim.new(0, 6)
+	statsList.SortOrder = Enum.SortOrder.LayoutOrder
+	statsList.Parent = stats
+	local statDays = StatBadge.new(stats, "days", 1)
+	local statWins = StatBadge.new(stats, "wins", 2)
 
 	-- Barvy moře: karta s názvem, náhledem, cenou, tlačítkem a tím, kolik mincí chybí.
 	local colorsBox = Instance.new("Frame")
@@ -466,12 +453,12 @@ function AlbumView.new(onColor: (action: string, id: string) -> (), onOpen: (() 
 		cards = cards,
 		hits = hits,
 		intro = intro,
-		legend = legend,
 		detail = CardDetail.new(gui.DisplayOrder + 1, RARITY_COLORS),
 		side = side,
 		findRows = findRows,
 		daily = daily,
-		stats = stats,
+		statDays = statDays,
+		statWins = statWins,
 		summary = nil,
 		shown = false,
 		connections = {},
@@ -563,48 +550,34 @@ function AlbumView._layout(self: AlbumView, close: TextButton)
 	close.Size = UDim2.fromOffset(CLOSE_SIZE * 2.4, headerH)
 	close.Position = UDim2.fromOffset(w - CLOSE_SIZE * 2.4 - pad, pad)
 	-- Volné místo v záhlaví mezi záložkami a Zavřít.
-	local gapX = pad * 3 + tabW * 2
-	local gapW = w - CLOSE_SIZE * 2.4 - pad * 2 - gapX
 
-	local top = pad + headerH + (if h < 400 then 6 else 8)
+	local top = pad + headerH + (if h < 400 then 8 else 14)
 	local wide = w >= h
-	local introH = 20
-	local legendH = 2 * 18 + 4 -- vzácnosti 2 × 2
+	local introH = 22
+	local introGap = if h < 400 then 8 else 12 -- mezera mezi úvodní větou a kartami
 	local columns = if wide then COLUMNS_WIDE else COLUMNS
 	local cardsW, cardsH, sideX, sideY, sideW, sideH
 	if wide then
-		-- Na šířku: úvodní věta a karty 9 × 5 vlevo, vzácnosti a objevy vpravo.
+		-- Na šířku: úvodní věta a karty 9 × 5 vlevo, objevy vpravo.
 		-- Sloupec karet aspoň tak široký, aby karta i s mezerou měla TOUCH bodů.
 		local avail = w - pad * 3
 		cardsW = math.max(math.floor(avail * 0.58), math.min(columns * TOUCH, math.floor(avail * 0.68)))
-		cardsH = h - top - introH - 4 - pad
+		cardsH = h - top - introH - introGap - pad
 		sideX = pad * 2 + cardsW
 		sideW = w - sideX - pad
 		self.intro.Position = UDim2.fromOffset(pad, top)
 		self.intro.Size = UDim2.fromOffset(cardsW, introH)
-		if gapW >= 220 then
-			-- Vzácnosti v záhlaví, objevům zůstane celá výška.
-			local legendW = math.min(gapW, 360)
-			self.legend.Position = UDim2.fromOffset(gapX + math.floor((gapW - legendW) / 2), pad)
-			self.legend.Size = UDim2.fromOffset(legendW, headerH)
-			sideY = top
-		else
-			self.legend.Position = UDim2.fromOffset(sideX, top)
-			self.legend.Size = UDim2.fromOffset(sideW, legendH)
-			sideY = top + legendH + 6
-		end
+		sideY = top
 		sideH = h - sideY - pad
 	else
-		-- Na výšku: úvodní věta, karty 7 × 6, vzácnosti 2 × 2 a objevy pod sebou.
+		-- Na výšku: úvodní věta, karty 7 × 6 a objevy pod sebou.
 		cardsW = w - pad * 2
 		local rowsTall = math.ceil(42 / COLUMNS)
-		local avail = h - top - introH - 4
+		local avail = h - top - introH - introGap
 		cardsH = math.max(math.floor(avail * 0.45), math.min(rowsTall * TOUCH, math.floor(avail * 0.55)))
 		self.intro.Position = UDim2.fromOffset(pad, top)
 		self.intro.Size = UDim2.fromOffset(cardsW, introH)
-		self.legend.Position = UDim2.fromOffset(pad, top + introH + 4 + cardsH + 6)
-		self.legend.Size = UDim2.fromOffset(cardsW, legendH)
-		sideX, sideY = pad, top + introH + 4 + cardsH + legendH + 12
+		sideX, sideY = pad, top + introH + introGap + cardsH + 12
 		sideW, sideH = w - pad * 2, h - sideY - pad
 	end
 	local rows = math.ceil(42 / columns)
@@ -612,7 +585,7 @@ function AlbumView._layout(self: AlbumView, close: TextButton)
 	-- Rozteč karet; dotyková plocha je celá rozteč (karta i polovina mezery z každé strany).
 	local stepX = (cardsW + gap) / columns
 	local stepY = (cardsH + gap) / rows
-	self.cardsBox.Position = UDim2.fromOffset(pad - gap / 2, top + introH + 4 - gap / 2)
+	self.cardsBox.Position = UDim2.fromOffset(pad - gap / 2, top + introH + introGap - gap / 2)
 	self.cardsBox.Size = UDim2.fromOffset(cardsW + gap, cardsH + gap)
 	for i, n in MathUtils.tableNumbers() do
 		local col = (i - 1) % columns
@@ -702,7 +675,6 @@ function AlbumView._setTab(self: AlbumView, tab: string)
 	local album = tab == "album"
 	self.cardsBox.Visible = album
 	self.intro.Visible = album
-	self.legend.Visible = album
 	self.side.Visible = album
 	self.colorsBox.Visible = not album
 	for _, pair in { { self.tabAlbum, album }, { self.tabColors, not album } } :: { any } do
@@ -807,24 +779,21 @@ function AlbumView._render(self: AlbumView)
 	end
 	if s then
 		self.daily.Text = Texts.daily(s.dailyRow, s.dailyCount, s.dailyNeeded, s.dailyDone)
-		self.stats.Text = `{Texts.days(s.completedDays)} · {Texts.wins(s.wins)}`
+		self.statDays:set(Texts.formatNumber(s.completedDays), Texts.STAT_DAYS)
+		self.statWins:set(Texts.formatNumber(s.wins), Texts.STAT_WINS)
 	else
 		self.daily.Text = ""
-		self.stats.Text = ""
+		self.statDays:set("", Texts.STAT_DAYS)
+		self.statWins:set("", Texts.STAT_WINS)
 	end
 end
 
--- Po změně jazyka: stálé popisky, vysvětlivka vzácností a vše, co skládá _render.
+-- Po změně jazyka: stálé popisky a vše, co skládá _render.
 function AlbumView.relabel(self: AlbumView)
 	UiTheme.setText(self.button, Texts.ALBUM)
 	UiTheme.setText(self.tabAlbum, Texts.ALBUM)
 	UiTheme.setText(self.tabColors, Texts.TAB_COLORS)
 	UiTheme.setText(self.window:FindFirstChild("Zavrit") :: GuiButton, Texts.CLOSE)
-	for _, tag in self.legend:GetChildren() do
-		if tag:IsA("TextLabel") then
-			tag.Text = Texts.rarityReason(tag.Name)
-		end
-	end
 	local dialog = self.confirm:FindFirstChild("Otazka", true)
 	if dialog then
 		UiTheme.setText(dialog:FindFirstChild("Koupit") :: GuiButton, Texts.BUY)

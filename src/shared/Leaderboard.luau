@@ -1,6 +1,6 @@
 --!strict
 -- Řádky žebříčku: řazení a výběr. Bez Roblox API, testuje se v Lune.
--- Texty (nadpisy, formát čísel) skládá klient podle jazyka hráče (Texts.boardRow).
+-- Texty (nadpisy, formát čísel) skládá klient podle jazyka hráče (Texts.boardName, Texts.formatNumber).
 -- Server (LeaderboardService) sem dá záznamy z OrderedDataStore a zobrazovaná jména.
 local Config = require("./Config")
 
@@ -8,7 +8,7 @@ local Leaderboard = {}
 
 -- Názvy sloupců v seznamu hráčů Robloxu: společné pro celý server, proto bez jazyka.
 Leaderboard.WINS = "🏆"
-Leaderboard.COINS = "🪙"
+Leaderboard.COINS = "💰" -- ne 🪙: to písmo Robloxu neumí nakreslit
 
 export type Entry = { key: any, value: any }
 
