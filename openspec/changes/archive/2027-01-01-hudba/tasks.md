@@ -39,7 +39,7 @@
 
 ## 6. Ruční zkouška ve Studiu
 
-- [ ] 6.1 Na počítači:
+- [x] 6.1 Na počítači:
   - v zátoce hraje skladba zátoky, po usednutí se prolne do skladby stolu;
   - při výstřelu je hudba tišší;
   - vypínač hudbu ztiší, ale zvuky výstřelů zůstanou;

@@ -1193,6 +1193,12 @@ local function start(tableId: string, side: number)
 			render()
 		end)
 	)
+	-- Panel se po otočení přerovná později než okno kamery: pak zarámovat znovu.
+	flat.onFreeChanged = function()
+		if alive then
+			render()
+		end
+	end
 	-- Odpočet rozmístění.
 	task.spawn(function()
 		local shown: number? = nil

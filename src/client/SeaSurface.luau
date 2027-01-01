@@ -33,8 +33,9 @@ local BAND_PX = 3 -- žlutý okraj pruhu v bodech
 local RADAR_RINGS = { 0.35, 0.65, 0.95 } -- kruhy radaru jako díl moře
 local FOLLOW_PX = 5 -- lehký stůl: obrys políčka, kde může loď pokračovat
 local RECT_PX = 3 -- lehký stůl: obrys obdélníku od rohu k zamířenému políčku
-local TEXT_MAX = 30 -- největší písmo čísla na hladině, se zesvětlením roste
-local TEXT_GROW = 5 -- o kolik bodů roste písmo s každým stupněm zesvětlení
+local TEXT = Config.CELL_TEXT
+local TEXT_MAX = TEXT.surfaceMax -- největší písmo čísla na hladině, se zesvětlením roste
+local TEXT_GROW = TEXT.surfaceGrow -- o kolik bodů roste písmo s každým stupněm zesvětlení
 
 export type State = "water" | "miss" | "hit" | "sunk" | "goal" | "run" | "ship" | "block"
 -- glow: lehký stůl, zesvětlení vody 0 až 3 podle dosahu čísla. follow: obrys, kde může loď pokračovat.
@@ -277,7 +278,7 @@ function SeaSurface.new(
 			label.Name = "Cislo"
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
 			label.Position = UDim2.fromScale(0.5, 0.5)
-			label.Size = UDim2.fromScale(0.86, 0.62)
+			label.Size = UDim2.fromScale(0.86, TEXT.height)
 			label.BackgroundTransparency = 1
 			label.Font = FONT_NUM
 			label.TextScaled = true
@@ -452,7 +453,9 @@ function SeaSurface.setCell(self: SeaSurface, row: number, col: number, look: Lo
 	local state = look.state
 
 	local fill: string? = nil
-	local textColor, strokeColor, strokeT = t.text, t.textStroke, 0.35
+	-- Na zesvětlení čitelnější barva čísla (bílé na bílém splývá).
+	local plainText, plainStroke = SeaTheme.label(t, if state == "water" then glowLevel else 0)
+	local textColor, strokeColor, strokeT = plainText, plainStroke, 0.35
 	if state == "miss" then
 		fill = t.miss
 	elseif state == "hit" then
@@ -499,7 +502,7 @@ function SeaSurface.setCell(self: SeaSurface, row: number, col: number, look: Lo
 		ui.glow.BackgroundTransparency = glowT
 	end
 	local grow = if state == "water" then glowLevel else 0
-	ui.label.Size = UDim2.fromScale(0.86, 0.62 + 0.08 * grow)
+	ui.label.Size = UDim2.fromScale(0.86, TEXT.height + TEXT.grow * grow)
 	ui.labelSize.MaxTextSize = TEXT_MAX + TEXT_GROW * grow
 	ui.follow.Visible = state == "water" and look.follow == true
 	ui.followStroke.Color = hex(t.follow)

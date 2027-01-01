@@ -104,7 +104,22 @@ return table.freeze({
 	CAMERA_TARGET = { 0, 3.1, -1 }, -- kam
 	CAMERA_OWN_OFFSET = { 0, 9.5, 9.5 }, -- pohled na vlastní moře (rozmísťování, střílí soupeř)
 	CAMERA_OWN_TARGET = { 0, 3.1, 6 },
-	CAMERA_FILL = 0.9, -- jakou část volné plochy obrazovky deska zabere
+	-- Zorný úhel kamery u stolu (svisle, stupně). Běžná kamera má 70.
+	-- Deska mimo střed obrazovky (telefon na šířku: vlevo vedle panelu) se v perspektivě zkosí
+	-- o úhel úměrný zornému úhlu, proto tam ještě užší: při 12° je zkosení asi 3° (při 70° asi 17°).
+	CAMERA_FOV = 30,
+	CAMERA_FOV_SIDE = 12,
+	CAMERA_SIDE_OFFSET = 0.05, -- od jakého posunu středu volné plochy (podíl šířky) je deska „mimo střed“
+	CAMERA_FILL = 1, -- jakou část volné plochy obrazovky deska zabere (deska je i s okrajovými čísly)
+	-- Číslo na políčku moře: podíl výšky políčka a největší písmo, se zesvětlením roste.
+	CELL_TEXT = {
+		height = 0.74, -- výška čísla bez zesvětlení (podíl políčka)
+		grow = 0.06, -- o kolik výška roste s každým stupněm zesvětlení
+		surfaceMax = 38, -- největší písmo na 3D stole
+		surfaceGrow = 5,
+		flatMax = 22, -- největší písmo na ploché mřížce
+		flatGrow = 3,
+	},
 	HALO_SIZE = 1.05, -- obrys políček posledního výstřelu jako díl políčka (hladina i telefon)
 	HALO_BLINK = 0.3, -- délka jednoho bliknutí po dopadu v sekundách
 	HALO_BLINKS = 3, -- kolikrát svatozář po dopadu blikne

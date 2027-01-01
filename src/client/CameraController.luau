@@ -63,7 +63,17 @@ local function humanoidOf(): Humanoid?
 end
 
 -- Běžná kamera za postavou. Když postava zrovna není, nastaví ji Roblox sám, až se objeví.
+-- Zorný úhel před usednutím, vrátí se při vstání.
+local savedFov: number? = nil
+local function restoreFov(camera: Camera)
+	if savedFov then
+		camera.FieldOfView = savedFov
+		savedFov = nil
+	end
+end
+
 local function release(camera: Camera)
+	restoreFov(camera)
 	camera.CameraType = Enum.CameraType.Custom
 	local humanoid = humanoidOf()
 	if humanoid then
@@ -121,7 +131,7 @@ local function framed(own: boolean, free: Rect, camera: Camera): CFrame
 	local fill = Config.CAMERA_FILL
 	local freeW, freeH = free.x1 - free.x0, free.y1 - free.y0
 
-	local near, far = 1, 80
+	local near, far = 1, 150 -- při úzkém zorném úhlu je kamera až asi 40 studů od desky
 	for _ = 1, 24 do
 		local dist = (near + far) / 2
 		local x0, y0, x1, y1 = bounds(centered(center, dir, dist, corners, free, tanV, aspect), corners, tanV, aspect)
@@ -165,6 +175,12 @@ function CameraController.sit(tableModel: Model, side: number, view: View?, free
 		frame *= CFrame.Angles(0, math.pi, 0)
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
+	-- Úzký zorný úhel: deska mimo střed obrazovky se nezkosí (kamera je dál a míří skoro kolmo).
+	if savedFov == nil then
+		savedFov = camera.FieldOfView
+	end
+	local aside = math.abs((rect.x0 + rect.x1) / 2 - 0.5) > Config.CAMERA_SIDE_OFFSET
+	camera.FieldOfView = if aside then Config.CAMERA_FOV_SIDE else Config.CAMERA_FOV
 	play(camera, frame * framed(which == "own", rect, camera))
 end
 
@@ -211,6 +227,7 @@ function CameraController.stand()
 		release(camera)
 		return
 	end
+	restoreFov(camera)
 	local focus = root.Position + Vector3.new(0, 1.5, 0)
 	local back = root.CFrame.LookVector * -BEHIND + Vector3.new(0, ABOVE, 0)
 	play(camera, CFrame.lookAt(focus + back, focus), function()

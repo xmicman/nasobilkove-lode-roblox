@@ -2,6 +2,9 @@
 -- Testy barev moře. Spouští je tests/run.luau.
 local Config = require("../src/shared/Config")
 local SeaTheme = require("../src/shared/SeaTheme")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local scenarios = serde.decode("json", fs.readFile("tests/scenare.json"))
 
 -- Dvojice text a jeho výplň nebo obrys, které musí být čitelné (kontrast aspoň 4,5).
 local READABLE = {
@@ -65,6 +68,26 @@ return function(expect: (string, any, any) -> ())
 	expect("těžký stůl", SeaTheme.forLevel(3).id, "radar")
 	expect("neznámý stůl", SeaTheme.forLevel(7).id, "more")
 	expect("bez stolu", SeaTheme.forLevel(nil).id, "more")
+	-- Čitelná čísla na zesvětlení (citelna-cisla): na stupních 1 až 3 kontrast čísla proti políčku.
+	local sc = scenarios.citelna_cisla
+	for _, theme in all do
+		for level = 1, 3 do
+			local text = SeaTheme.label(theme, level)
+			local c = SeaTheme.contrast(text, SeaTheme.glowColor(theme, level))
+			expect(`{theme.id}: číslo na zesvětlení {level} ({string.format("%.1f", c)})`, c >= sc.kontrast_min, true)
+		end
+		expect(`{theme.id}: bez zesvětlení beze změny`, { SeaTheme.label(theme, 0) }, { theme.text, theme.textStroke })
+	end
+	for _, case in sc.pripady do
+		local theme = SeaTheme.forLevel(1, case.more)
+		local text = SeaTheme.label(theme, case.stupen)
+		local dark = SeaTheme.contrast(text, "000000") < SeaTheme.contrast(text, "ffffff")
+		expect(`čísla: {case.nazev}`, dark, case.tmave)
+	end
+	expect("čísla: zabírají aspoň 70 % výšky políčka", Config.CELL_TEXT.height >= sc.vyska_min, true)
+	expect("čísla: na stupni 3 se vejdou do políčka", Config.CELL_TEXT.height + 3 * Config.CELL_TEXT.grow <= 1, true)
+	expect("čísla: deska vyplní volnou plochu", Config.CAMERA_FILL, sc.fill)
+	expect("míchání barev", SeaTheme.blend("000000", "ffffff", 0.5), "808080")
 	expect("kontrast bílé a černé", math.floor(SeaTheme.contrast("ffffff", "000000")), 21)
 	expect("neplatná barva", SeaTheme.isColor("#fff"), false)
 end

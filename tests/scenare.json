@@ -5211,5 +5211,37 @@
 				"off"
 			]
 		}
+	},
+	"citelna_cisla": {
+		"popis": "Čitelná čísla na moři: kontrast čísla proti políčku se zesvětlením, velikost čísla a přiblížení desky (citelna-cisla).",
+		"kontrast_min": 4.5,
+		"vyska_min": 0.7,
+		"fill": 1,
+		"pripady": [
+			{
+				"nazev": "Bonbony, nejsvětlejší zesvětlení: tmavé číslo",
+				"more": "bonbony",
+				"stupen": 3,
+				"tmave": true
+			},
+			{
+				"nazev": "Modré moře, stupeň 1: tmavé číslo",
+				"more": "modre",
+				"stupen": 1,
+				"tmave": true
+			},
+			{
+				"nazev": "Bonbony bez zesvětlení: bílé číslo jako dnes",
+				"more": "bonbony",
+				"stupen": 0,
+				"tmave": false
+			},
+			{
+				"nazev": "Perleť, stupeň 2: tmavé číslo zůstane",
+				"more": "perlet",
+				"stupen": 2,
+				"tmave": true
+			}
+		]
 	}
 }

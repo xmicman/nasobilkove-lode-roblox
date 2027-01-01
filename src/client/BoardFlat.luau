@@ -47,8 +47,9 @@ local DESKTOP_PANEL_WIDTH = 340
 local DESKTOP_ACTIONS_WIDTH = 380
 local GAP = 6
 local BACKDROP_BLEED = 200 -- telefon: o kolik pozadí přesahuje okraj ScreenGui do bezpečné oblasti
-local TEXT_MAX = 18 -- největší písmo čísla v políčku, se zesvětlením roste
-local TEXT_GROW = 3 -- o kolik bodů roste písmo s každým stupněm zesvětlení
+local TEXT = Config.CELL_TEXT
+local TEXT_MAX = TEXT.flatMax -- největší písmo čísla v políčku, se zesvětlením roste
+local TEXT_GROW = TEXT.flatGrow -- o kolik bodů roste písmo s každým stupněm zesvětlení
 
 export type Mode = "enemy" | "own" | "hidden"
 
@@ -99,6 +100,8 @@ type Fields = {
 	infoHeight: number, -- potřebná výška info (na telefonu nejvýš zbytek panelu)
 	infoMax: number, -- největší výška info na počítači (zpráva a dva výstřely)
 	free: { x0: number, y0: number, x1: number, y1: number }, -- volná plocha v bodech ScreenGui
+	onFreeChanged: (() -> ())?,
+	lastFree: { x0: number, y0: number, x1: number, y1: number }?, -- volná plocha se změnila (otočení telefonu): kamera znovu zarámuje desku
 	leave: TextButton,
 	settingsSlot: Frame, -- místo pro tlačítko Nastavení (vkládá ho SettingsView)
 	backdrop: Frame, -- telefon: pevné pozadí pod panelem, ať pod ním neprosvítá stůl
@@ -202,6 +205,8 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 	gui.Name = "BoardFlat"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	-- Pozadí panelu přesahuje bezpečnou oblast až k okraji displeje (BACKDROP_BLEED), proto se neořezává.
+	gui.ClipToDeviceSafeArea = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 5
 
@@ -317,6 +322,8 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 		infoHeight = 72,
 		infoMax = 72,
 		free = { x0 = 0, y0 = 0, x1 = 1, y1 = 1 },
+		lastFree = nil,
+		onFreeChanged = nil,
 		leave = nil :: any,
 		settingsSlot = nil :: any,
 		backdrop = nil :: any,
@@ -403,7 +410,7 @@ function BoardFlat.new(callbacks: Callbacks): BoardFlat
 			label.Name = "Text"
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
 			label.Position = UDim2.fromScale(0.5, 0.5)
-			label.Size = UDim2.fromScale(0.86, 0.62)
+			label.Size = UDim2.fromScale(0.86, TEXT.height)
 			label.BackgroundTransparency = 1
 			label.Font = FONT_NUM
 			label.TextColor3 = WHITE
@@ -821,6 +828,15 @@ function BoardFlat._layout(self: BoardFlat)
 		end
 	end
 	self:_sizeEquations()
+	-- Po otočení telefonu přijde nová velikost ScreenGui až po změně okna kamery.
+	-- Kamera proto musí desku zarámovat znovu, jinak použije volnou plochu z minulé polohy.
+	local f, last = self.free, self.lastFree
+	if not last or last.x0 ~= f.x0 or last.y0 ~= f.y0 or last.x1 ~= f.x1 or last.y1 ~= f.y1 then
+		self.lastFree = table.clone(f)
+		if last and self.onFreeChanged then
+			task.defer(self.onFreeChanged)
+		end
+	end
 end
 
 -- Odejít a Nastavení podle HudLayout (body v ScreenGui stolu).
@@ -926,7 +942,9 @@ local function look(self: BoardFlat, cell: Cell, state: State, text: string?, di
 	cell.signature = signature
 	local t = self.theme
 	local fill: Color3? = nil
-	local textColor, strokeColor, strokeT = t.text, t.textStroke, 0.35
+	-- Na zesvětlení čitelnější barva čísla (bílé na bílém splývá).
+	local plainText, plainStroke = SeaTheme.label(t, g)
+	local textColor, strokeColor, strokeT = plainText, plainStroke, 0.35
 	if state == "miss" then
 		fill = Color3.fromHex(t.miss)
 	elseif state == "hit" then
@@ -969,7 +987,7 @@ local function look(self: BoardFlat, cell: Cell, state: State, text: string?, di
 		cell.glow.BackgroundColor3 = Color3.fromHex(t.glow)
 		cell.glow.BackgroundTransparency = t.glowTransparency[g]
 	end
-	cell.label.Size = UDim2.fromScale(0.86, 0.62 + 0.08 * g)
+	cell.label.Size = UDim2.fromScale(0.86, TEXT.height + TEXT.grow * g)
 	cell.labelSize.MaxTextSize = TEXT_MAX + TEXT_GROW * g
 	cell.follow.Enabled = state == "water" and follow == true
 	cell.follow.Color = Color3.fromHex(t.follow)

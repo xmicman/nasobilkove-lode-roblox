@@ -44,7 +44,8 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13v | `postava-po-dopadu` | postava počítače zmizí až po dopadu poslední rakety | hotovo |
 | 13w | `mereni-hry` | trychtýř první hry a události partie přes AnalyticsService | hotovo |
 | 13x | `rozcestnik` | rozcestník se třemi šipkami k obtížnostem u místa příchodu | hotovo |
-| 13y | `hudba` | hudba v zátoce a u stolu, ztlumení při výstřelu, vypínač v Nastavení | návrh |
+| 13y | `hudba` | hudba v zátoce a u stolu, ztlumení při výstřelu, vítězná písnička, vypínač v Nastavení | hotovo |
+| 13z | `citelna-cisla` | čitelná čísla na zesvětlení, větší čísla a bližší kamera u stolu | hotovo |
 | 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.

@@ -27,6 +27,8 @@ export type Theme = {
 	-- Lehký stůl: zesvětlení vody podle dosahu čísla a obrys políček, kde může loď pokračovat.
 	glow: string,
 	glowTransparency: { number }, -- průhlednost zesvětlení pro stupeň 1, 2 a 3 (0 = bez zesvětlení)
+	glowText: string, -- číslo na zesvětlení, když je čitelnější než text (SeaTheme.label)
+	glowStroke: string,
 	follow: string,
 }
 
@@ -53,6 +55,8 @@ local MORE: Theme = table.freeze({
 	shipOutline = nil,
 	glow = "ffffff",
 	glowTransparency = table.freeze({ 0.82, 0.68, 0.52 }),
+	glowText = "0b2f3f",
+	glowStroke = "ffffff",
 	follow = "ffffff",
 })
 
@@ -116,6 +120,8 @@ local RADAR: Theme = table.freeze({
 	shipOutline = "d64bff",
 	glow = "46f0e6",
 	glowTransparency = table.freeze({ 0.82, 0.68, 0.52 }),
+	glowText = "02141b",
+	glowStroke = "b8fff8",
 	follow = "ffffff",
 })
 
@@ -144,6 +150,8 @@ local SeaTheme = {
 		"blockText",
 		"blockStroke",
 		"glow",
+		"glowText",
+		"glowStroke",
 		"follow",
 	}),
 }
@@ -171,6 +179,36 @@ function SeaTheme.contrast(a: string, b: string): number
 	local la, lb = luminance(a), luminance(b)
 	local hi, lo = math.max(la, lb), math.min(la, lb)
 	return (hi + 0.05) / (lo + 0.05)
+end
+
+-- Barva a přes ni barva b s podílem share (0 = jen a, 1 = jen b).
+function SeaTheme.blend(a: string, b: string, share: number): string
+	local out = ""
+	for i = 1, 5, 2 do
+		local x = tonumber(string.sub(a, i, i + 1), 16) :: number
+		local y = tonumber(string.sub(b, i, i + 1), 16) :: number
+		out ..= string.format("%02x", math.round(x + (y - x) * share))
+	end
+	return out
+end
+
+-- Barva políčka vody se zesvětlením stupně level (0 = bez zesvětlení).
+function SeaTheme.glowColor(theme: Theme, level: number): string
+	local t = theme.glowTransparency[level]
+	return if t then SeaTheme.blend(theme.water, theme.glow, 1 - t) else theme.water
+end
+
+-- Číslo na vodě: písmo a obrys. Bez zesvětlení vždy text a textStroke, na zesvětlení
+-- ta dvojice, jejíž písmo má proti políčku vyšší kontrast (bílé číslo na bílém zesvětlení splývá).
+function SeaTheme.label(theme: Theme, level: number): (string, string)
+	if not theme.glowTransparency[level] then
+		return theme.text, theme.textStroke
+	end
+	local bg = SeaTheme.glowColor(theme, level)
+	if SeaTheme.contrast(theme.glowText, bg) > SeaTheme.contrast(theme.text, bg) then
+		return theme.glowText, theme.glowStroke
+	end
+	return theme.text, theme.textStroke
 end
 
 -- Platná barva: přesně šest hexadecimálních znaků.
