@@ -48,6 +48,7 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13z | `citelna-cisla` | čitelná čísla na zesvětlení, větší čísla a bližší kamera u stolu | hotovo |
 | 13za | `ikony-dny-vyhry` | splněné dny a výhry v albu jako štítky s ikonou a číslem | hotovo |
 | 13zb | `ikona-minci` | žebříček: mince jako 💰, řádek hráče bez „Ty:“, čísla zarovnaná doprava | hotovo |
+| 13zc | `tutorial` | tutoriál v první partii: jedna věta a jedna šipka, střílí se číslem na všechna jeho místa | hotovo |
 | 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.

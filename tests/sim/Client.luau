@@ -149,6 +149,12 @@ function Client.settings(self: Client, raw: any, pause: number?): boolean
 	return self.world.profile.settings(self.player, raw)
 end
 
+-- Hlášení tutoriálu jako ProgressRequest("tutorial", data).
+function Client.tutorial(self: Client, data: any, pause: number?): boolean
+	self.world:advance(pause or 0.6)
+	return self.world.profile.tutorial(self.player, data)
+end
+
 -- Při prohlížení vlastního moře se jako ve hře nic nepošle.
 function Client.fire(self: Client, n: any, pause: number?)
 	if self:isViewing() then

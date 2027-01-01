@@ -26,7 +26,7 @@ Server SHALL posílat přes `AnalyticsService` kroky první hry hráče s prázd
 - **THEN** neodejde žádný krok trychtýře, události partie ano
 
 ### Requirement: Události partie
-Server SHALL posílat vlastní události: `ZacatekPartie` a `KonecPartie` s obtížností a soupeřem (počítač, nebo hráč), `OdchodUprostred` s obtížností, soupeřem a fází (rozmísťování, nebo souboj), `ChybnyVysledek` s počtem za partii a obtížností a `OtevreniAlba`. Událostí MUST být nejvýš 5 názvů a každá nejvýš 3 vlastní pole. Počet chybných výsledků a otevření alba hlásí klient a server je MUST ověřit.
+Server SHALL posílat vlastní události: `ZacatekPartie` a `KonecPartie` s obtížností a soupeřem (počítač, nebo hráč), `OdchodUprostred` s obtížností, soupeřem a fází (rozmísťování, nebo souboj), `ChybnyVysledek` s počtem za partii a obtížností, `OtevreniAlba` a `Tutorial` s tím, jak skončil a odkud se spustil. Událostí MUST být nejvýš 6 názvů a každá nejvýš 3 vlastní pole. Počet chybných výsledků a otevření alba hlásí klient a server je MUST ověřit.
 
 #### Scenario: Partie s počítačem
 - **WHEN** hráč u středního stolu začne hru s počítačem a dohraje ji
@@ -48,12 +48,24 @@ Server SHALL posílat vlastní události: `ZacatekPartie` a `KonecPartie` s obt�
 - **WHEN** hráč 5× za 2 sekundy otevře album
 - **THEN** odejde nejvýš jedna událost `OtevreniAlba`
 
+#### Scenario: Dokončený tutoriál
+- **WHEN** nový hráč dokončí tutoriál krokem s trefou
+- **THEN** odejde jedna událost `Tutorial` s poli „Konec - dokončený“ a „Spuštění - nový hráč“ a trychtýř první hry má stejné kroky jako bez tutoriálu
+
+#### Scenario: Zavřený z Nastavení
+- **WHEN** hráč zapne tutoriál v Nastavení a pak ho zavře křížkem
+- **THEN** odejde `Tutorial` s poli „Konec - zavřený“ a „Spuštění - Nastavení“
+
+#### Scenario: Nedokončený
+- **WHEN** nový hráč dohraje první partii bez zásahu lodě
+- **THEN** odejde `Tutorial` s poli „Konec - nedokončený“ a „Spuštění - nový hráč“
+
 ### Requirement: Soukromí měření
-Události MUST NOT obsahovat jména, ID, čísla výstřelů, mince, výhry ani jiné výsledky hráče. Pole mají jen kódy obtížnosti, soupeře a fáze. Nic MUST NOT odejít mimo Roblox.
+Události MUST NOT obsahovat jména, ID, čísla výstřelů, mince, výhry ani jiné výsledky hráče. Pole mají jen kódy obtížnosti, soupeře, fáze a konce a spuštění tutoriálu. Nic MUST NOT odejít mimo Roblox.
 
 #### Scenario: Obsah polí
-- **WHEN** se projdou všechny události ze simulace 6 partií
-- **THEN** každé pole je jedna z hodnot „Obtížnost - 1/2/3“, „Soupeř - počítač/hráč“, „Fáze - rozmísťování/souboj“
+- **WHEN** se projdou všechny události ze simulace 6 partií a tří tutoriálů
+- **THEN** každé pole je jedna z hodnot „Obtížnost - 1/2/3“, „Soupeř - počítač/hráč“, „Fáze - rozmísťování/souboj“, „Konec - dokončený/zavřený/nedokončený“ a „Spuštění - nový hráč/Nastavení“
 
 ### Requirement: Měření neovlivní hru
 Chyba nebo výpadek `AnalyticsService` MUST NOT zastavit ani zdržet hru. Ve Studiu a v testech se MUST NOT nic odeslat.

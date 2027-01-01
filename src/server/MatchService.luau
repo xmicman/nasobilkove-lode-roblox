@@ -44,6 +44,17 @@ function MatchService.start()
 	local actionEvent = remote("MatchAction")
 	local stateEvent = remote("MatchState")
 
+	-- Měření a k němu začátek a konec partie pro tutoriál (ProfileService), aby ho dohraná partie ukončila.
+	local base = MeasureService.get()
+	local measure = table.clone(base)
+	measure.started = function(player: any, level: number, vsComputer: boolean)
+		base.started(player, level, vsComputer)
+		ProfileService.matchStarted(player)
+	end
+	measure.finished = function(player: any, level: number, vsComputer: boolean)
+		base.finished(player, level, vsComputer)
+		ProfileService.matchFinished(player)
+	end
 	local core = TableMatch.new({
 		now = os.clock,
 		delay = function(seconds: number, fn: () -> ())
@@ -85,7 +96,7 @@ function MatchService.start()
 			win = ProfileService.win,
 			saveSoon = ProfileService.saveSoon,
 		},
-		measure = MeasureService.get(),
+		measure = measure,
 	})
 
 	actionEvent.OnServerEvent:Connect(core.action)

@@ -114,7 +114,7 @@ Dokud hráč sedí u stolu, tlačítko Album ani okno alba se MUST NOT ukazovat.
 - **THEN** vidí všechny čtyři barvy s náhledem a tlačítky aspoň 44 bodů velkými bez posouvání stránky
 
 ### Requirement: Uložení postupu
-Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, objevy, dnešní úkol, počet splněných dnů, koupené barvy, zvolenou barvu a nastavení (Jazyk, Efekty, Zobrazení) tak, aby přežily odpojení i nový server. Ukládá se po konci partie, po nákupu, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
+Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, objevy, dnešní úkol, počet splněných dnů, koupené barvy, zvolenou barvu, nastavení (Jazyk, Efekty, Zobrazení, Hudba) a stav tutoriálu tak, aby přežily odpojení i nový server. Ukládá se po konci partie, po nákupu, při odchodu hráče ze hry, při vypínání serveru a průběžně nejpozději po 60 sekundách od poslední změny. Nic jiného se MUST NOT ukládat.
 
 #### Scenario: Odpojení uprostřed partie
 - **WHEN** hráč v partii získal 30 mincí a kartu 24 a pak se odpojí
@@ -143,6 +143,10 @@ Server SHALL uložit mince získané celkem, utracené mince, výhry, karty, obj
 #### Scenario: Nastavení bez jazyka
 - **WHEN** se připojí hráč s uloženým nastavením Efekty „méně“ z doby před volbou jazyka
 - **THEN** má Efekty „méně“ a jazyk podle Robloxu a zařízení
+
+#### Scenario: Tutoriál na jiném serveru
+- **WHEN** nový hráč splní v tutoriálu kroky až po výstřel a připojí se na jiný server téže hry
+- **THEN** tutoriál běží dál a splněné kroky se neukážou
 
 ### Requirement: Výpadek ukládání
 Když uložený stav nejde načíst nebo uložit, hra SHALL běžet dál beze změny a hráči MUST NOT nic hlásit. Odměny se drží v paměti serveru a načtení i uložení se zkouší znovu. Uložený stav MUST NOT přepsat prázdným nebo starším stavem. Co hráč získal během výpadku, se po úspěšném načtení přičte.

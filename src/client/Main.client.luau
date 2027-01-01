@@ -6,6 +6,7 @@ local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -20,6 +21,7 @@ local MusicPlan = require(Shared:WaitForChild("MusicPlan"))
 local SeaTheme = require(Shared:WaitForChild("SeaTheme"))
 local ShotTimeline = require(Shared:WaitForChild("ShotTimeline"))
 local Targets = require(Shared:WaitForChild("Targets"))
+local Tutorial = require(Shared:WaitForChild("Tutorial"))
 local BoardModel = require(script.Parent.BoardModel)
 local AlbumView = require(script.Parent.AlbumView)
 local Board3D = require(script.Parent.Board3D)
@@ -35,6 +37,7 @@ local ShotFx = require(script.Parent.ShotFx)
 local SoundFx = require(script.Parent.SoundFx)
 local Music = require(script.Parent.Music)
 local Texts = require(script.Parent.Texts)
+local TutorialView = require(script.Parent.TutorialView)
 local WorldTexts = require(script.Parent.WorldTexts)
 
 -- Žádný chat. TextChatService je vypnutý v projektu, tohle je pojistka.
@@ -81,6 +84,10 @@ type Session = {
 	settingsChanged: (effectsChanged: boolean) -> (), -- volba z okna Nastavení
 	limitLine: () -> string?, -- odpočet nebo upozornění na tah pro okno Nastavení
 	relabel: () -> (), -- po změně jazyka: popisky, zpráva a nápis konce partie znovu
+	-- Tutoriál: pohled ze serveru a místní stav pro Tutorial.input.
+	tutorialInput: () -> (any, Tutorial.Local),
+	-- Tutoriál: krok (nil = nic) a jeho věta. Věta jde do panelu, šipka k cíli, políčka svítí.
+	showTutorial: (step: Tutorial.Step?, text: string?, dt: number) -> (),
 }
 local session: Session? = nil
 -- Jazyk: ruční volba z nastavení, jinak podle Robloxu a zařízení. Hned při startu, ať se pohledy
@@ -115,6 +122,39 @@ end, function()
 end)
 -- Prázdné moře na stolech, u kterých hráč nesedí.
 local idleSea = IdleSea.new()
+-- Tutoriál (tutorial): běží podle souhrnu ze serveru. Splněné kroky počítá klient (Shared/Tutorial)
+-- a hlásí je serveru po jednom, server je uloží. Kroky se jen přidávají.
+local tutorial = {
+	running = false,
+	steps = 0, -- splněné kroky: uložené na serveru a k nim místní
+	server = 0, -- kroky podle posledního souhrnu
+	sent = 0, -- nahlášené kroky
+	doneSent = false,
+	lastReport = -math.huge,
+}
+local tutorialView = TutorialView.new(player:WaitForChild("PlayerGui"), function()
+	-- Křížek: tutoriál končí jako zavřený.
+	if tutorial.running then
+		tutorial.running = false
+		progressRequest:FireServer("tutorial", { kind = "close" })
+	end
+end)
+local function adoptTutorial(summary: any)
+	if type(summary) ~= "table" then
+		return
+	end
+	local running = summary.tutorial == true
+	local steps = if type(summary.tutorialSteps) == "number" then summary.tutorialSteps else 0
+	if running and not tutorial.running then
+		-- Nově spuštěný (nový hráč nebo Nastavení): začíná se od uložených kroků.
+		tutorial.steps, tutorial.sent, tutorial.doneSent = steps, steps, false
+	end
+	tutorial.running = running
+	tutorial.server = steps
+	tutorial.steps = bit32.bor(tutorial.steps, steps)
+	tutorial.sent = bit32.bor(tutorial.sent, steps)
+end
+
 -- Zvolená barva moře ze souhrnu postupu. U stolu se nemění (album je skryté).
 local seaColor: string? = nil
 local progressEvent = remotes:WaitForChild("Progress") :: RemoteEvent
@@ -123,6 +163,7 @@ local adoptSettings: (summary: any) -> () = function() end
 progressEvent.OnClientEvent:Connect(function(summary: any)
 	album:setSummary(summary)
 	adoptSettings(summary)
+	adoptTutorial(summary)
 	if type(summary) == "table" and type(summary.color) == "string" then
 		seaColor = summary.color
 		idleSea:setColor(summary.color)
@@ -187,6 +228,7 @@ local function useSettings(effectsChanged: boolean)
 	fewerEffects = settingsSync.current.effects == "fewer"
 	standardView = settingsSync.current.view == "table"
 	environment:setFewerEffects(fewerEffects)
+	tutorialView:setFewerEffects(fewerEffects)
 	Texts.setLanguage(chosenLanguage(settingsSync.current.language))
 	settingsView:setValues(fewerEffects, standardView, settingsSync.current.music ~= "off")
 	updateMusic()
@@ -216,6 +258,12 @@ settingsView = SettingsView.new({
 		useSettings(false)
 		sendSettings()
 	end,
+	onTutorial = function()
+		-- Ukázat, jak se hraje: od začátku, server ho znovu zapne.
+		tutorial.running, tutorial.steps, tutorial.sent, tutorial.doneSent = false, 0, 0, false
+		progressRequest:FireServer("tutorial", { kind = "restart" })
+		settingsView:setOpen(false)
+	end,
 	onOpen = function(open: boolean)
 		-- Album a Nastavení nejsou otevřené naráz.
 		if open then
@@ -231,6 +279,7 @@ settingsView:setTouch(isPhone())
 Texts.onChanged(function()
 	album:relabel()
 	settingsView:relabel()
+	tutorialView:relabel()
 	WorldTexts.refresh()
 	local current = session
 	if current then
@@ -322,6 +371,13 @@ local function start(tableId: string, side: number)
 	local viewStart = 0 -- os.clock() klepnutí na Moje moře
 	local viewToken = 0 -- číslo zapnutí: starý odklad návratu pozná, že už neplatí
 	local message: string? = nil -- zpráva po události, zmizí při dalším míření
+	-- Zpráva, která vysvětluje odmítnutý úkon: má přednost před větou tutoriálu (MatchMessages).
+	local noticeMessage: string? = nil
+	-- Tutoriál: věta, svítící políčka a kdy dopadl první vlastní výstřel partie.
+	local tutorialText: string? = nil
+	local tutorialGlow: { string } = {}
+	local firstLanded: number? = nil
+	local afterFirst = false
 	-- Jak zprávu složit znovu po změně jazyka (zpráva se pamatuje jako událost, ne jako text).
 	local remake: (() -> string?)? = nil
 	local deadline: number? = nil -- os.clock() konce rozmístění
@@ -517,6 +573,7 @@ local function start(tableId: string, side: number)
 		local blocked = if canPlace() then Placement.blocked(ships) else {}
 		local foeMarks = BoardModel.marks(foeShots, SIZE)
 		BoardModel.setShots(aim, myShots)
+		BoardModel.setTutorial(aim, tutorialGlow)
 		-- Lehký stůl během souboje: dosah čísel a kam střílet po zásahu, jen z dopadlých výstřelů.
 		if aim.tapToFire and p == "battle" then
 			local landed = landedShots(allShots, "you")
@@ -598,6 +655,8 @@ local function start(tableId: string, side: number)
 			fired = aim.fired,
 			viewingOwn = viewingOwn,
 			viewSeconds = os.clock() - viewStart,
+			tutorial = tutorialText,
+			notice = message ~= nil and message == noticeMessage,
 		}
 		local view = MatchMessages.panel(payload, ctx)
 		-- Okno Nastavení ukazuje odpočet rozmísťování a upozornění na tah samo.
@@ -843,6 +902,9 @@ local function start(tableId: string, side: number)
 			elseif text then
 				message = text
 				remake = make
+				if event.kind == "error" then
+					noticeMessage = text
+				end
 			end
 			if event.kind == "shot" and event.by == "you" then
 				BoardModel.clear(aim)
@@ -869,6 +931,7 @@ local function start(tableId: string, side: number)
 		if p == "idle" and payload.placing then
 			-- Před startem se na moře soupeře nemíří, jen se řekne proč.
 			message = Texts.FOE_SEA_LATER
+			noticeMessage = message
 			remake = function(): string?
 				return Texts.FOE_SEA_LATER
 			end
@@ -949,6 +1012,7 @@ local function start(tableId: string, side: number)
 		if row and col and n ~= row * col then
 			mistakes += 1
 			message = Texts.WRONG_ANSWER
+			noticeMessage = message
 			remake = function(): string?
 				return Texts.WRONG_ANSWER
 			end
@@ -1232,9 +1296,64 @@ local function start(tableId: string, side: number)
 		limitLine = function(): string?
 			return limitText
 		end,
+		tutorialInput = function(): (any, Tutorial.Local)
+			local landed = #landedShots(if payload and payload.shots then payload.shots else {}, "you")
+			if landed == 0 then
+				firstLanded, afterFirst = nil, false
+			elseif not firstLanded then
+				firstLanded = os.clock()
+			elseif aim.row ~= nil or typed ~= "" or (effect ~= nil and effect.by == "you") then
+				-- Po dopadu prvního výstřelu hráč míří nebo střílí dál.
+				afterFirst = true
+			end
+			return payload, {
+				seated = true,
+				aimed = aim.row ~= nil,
+				typed = typed ~= "",
+				landed = landed,
+				firstAgo = if firstLanded then os.clock() - firstLanded else nil,
+				afterFirst = afterFirst,
+			}
+		end,
+		showTutorial = function(step: Tutorial.Step?, text: string?, dt: number)
+			local glow = if step then step.glow else {}
+			if text ~= tutorialText or table.concat(glow, ";") ~= table.concat(tutorialGlow, ";") then
+				tutorialText, tutorialGlow = text, glow
+				render()
+			end
+			-- Šipka jen k viditelnému cíli, při letu střely žádná.
+			local target = if step and effect == nil then step.target else nil
+			local aimAt: TutorialView.Aim? = nil
+			if target == "random" then
+				aimAt = { gui = panel.random }
+			elseif target == "start" then
+				aimAt = { gui = panel.start }
+			elseif target == "ready" then
+				aimAt = { gui = panel.ready }
+			elseif target == "keypad" then
+				aimAt = { gui = panel.keypad }
+			elseif target == "fire" then
+				aimAt = { gui = if aim.tapToFire then panel.tapFire else panel.fire }
+			elseif target == "foeSea" then
+				if flat.mode == "enemy" and flat.board.Visible then
+					aimAt = { gui = flat.grid }
+				else
+					-- 3D stůl: horní okraj moře soupeře přes kameru.
+					local camera = Workspace.CurrentCamera
+					local point, onScreen = camera:WorldToViewportPoint(board3d:cellPosition("enemy", 0.5, 5.5))
+					if onScreen then
+						aimAt = { point = Vector2.new(point.X, point.Y) }
+					end
+				end
+			end
+			tutorialView:pointAt(aimAt, dt)
+			tutorialView:closeAt(if text and effect == nil and not (message ~= nil and message == noticeMessage) then panel.message else nil)
+		end,
 		relabel = function()
 			if message and remake then
+				local wasNotice = message == noticeMessage
 				message = remake()
+				noticeMessage = if wasNotice then message else noticeMessage
 			end
 			local e = effect
 			if e and e.make then
@@ -1256,6 +1375,8 @@ local function start(tableId: string, side: number)
 			for _, connection in connections do
 				connection:Disconnect()
 			end
+			-- Šipka a křížek tutoriálu mohou být v ScreenGui panelu: před zničením zpět.
+			tutorialView:detach()
 			panel:destroy()
 			board3d:destroy()
 			flat:destroy()
@@ -1314,6 +1435,59 @@ local function update()
 	album:setVisible(session == nil and typeof(player:GetAttribute("TableId")) ~= "string")
 	busy = false
 end
+
+-- Tutoriál: každý snímek krok a ukazatel, hlášení serveru nejvýš jednou za TUTORIAL.reportCooldown.
+local function tutorialLine(step: Tutorial.Step): string
+	if step.text == "tutSpots" then
+		return Texts.tutSpots(step.count or 0)
+	end
+	return (Texts :: any)[step.text]
+end
+RunService.RenderStepped:Connect(function(dt: number)
+	local current = session
+	if not tutorial.running then
+		tutorialView:hide()
+		if current then
+			current.showTutorial(nil, nil, dt)
+		end
+		return
+	end
+	local view, l = nil, { seated = false, aimed = false, typed = false, landed = 0, afterFirst = false }
+	if current then
+		view, l = current.tutorialInput()
+	end
+	local input = Tutorial.input(view, l :: Tutorial.Local)
+	tutorial.steps = Tutorial.completed(input, tutorial.steps)
+	local gap = Config.TUTORIAL.reportCooldown + 0.05
+	if os.clock() - tutorial.lastReport >= gap then
+		for i, step in Tutorial.ORDER do
+			if Tutorial.has(tutorial.steps, step) and not Tutorial.has(tutorial.sent, step) then
+				tutorial.sent = bit32.bor(tutorial.sent, Tutorial.bit(step))
+				tutorial.lastReport = os.clock()
+				progressRequest:FireServer("tutorial", { kind = "step", step = i })
+				break
+			end
+		end
+		-- Poslední krok server uložil: tutoriál je dokončený.
+		if os.clock() - tutorial.lastReport >= gap and not tutorial.doneSent and Tutorial.finished(tutorial.server) then
+			tutorial.doneSent = true
+			tutorial.lastReport = os.clock()
+			progressRequest:FireServer("tutorial", { kind = "done" })
+		end
+	end
+	local step = Tutorial.current(input, tutorial.steps)
+	local text = if step then tutorialLine(step) else nil
+	if current then
+		tutorialView:showOutside(nil, nil, dt)
+		current.showTutorial(step, text, dt)
+	else
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		tutorialView:pointAt(nil, dt)
+		tutorialView:closeAt(nil)
+		tutorialView:showOutside(text, if root then root.Position else nil, dt)
+	end
+end)
 
 player:GetAttributeChangedSignal("TableId"):Connect(update)
 player:GetAttributeChangedSignal("Side"):Connect(update)

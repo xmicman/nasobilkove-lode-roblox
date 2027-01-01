@@ -21,6 +21,7 @@ export type Measure = {
 	left: (player: any, level: number, vsComputer: boolean, phase: string) -> (),
 	mistakes: (player: any, count: number, level: number) -> (),
 	album: (player: any) -> (),
+	tutorial: (player: any, ending: string, origin: string) -> (),
 	removing: (player: any) -> (),
 }
 
@@ -128,6 +129,14 @@ function Measure.new(env: Env): Measure
 		if now - e.lastAlbum >= M.albumCooldown then
 			e.lastAlbum = now
 			event(player, M.events.album, 1, {})
+		end
+	end
+
+	-- Konec tutoriálu (ověřený v ProfileCore): jak skončil a odkud se spustil. Neznámé kódy se nepošlou.
+	function m.tutorial(player: any, ending: string, origin: string)
+		local e, o = M.tutorialEnds[ending], M.tutorialOrigins[origin]
+		if e and o then
+			event(player, M.events.tutorial, 1, { e, o })
 		end
 	end
 

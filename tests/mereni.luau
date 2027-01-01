@@ -69,7 +69,7 @@ return function(expect: Expect)
 
 	expect("měření: názvy kroků", M.steps, data.kroky)
 	local names = {}
-	for _, key in { "start", "finish", "left", "mistakes", "album" } do
+	for _, key in { "start", "finish", "left", "mistakes", "album", "tutorial" } do
 		table.insert(names, M.events[key])
 	end
 	expect("měření: názvy událostí", names, data.udalosti)
@@ -231,7 +231,7 @@ return function(expect: Expect)
 		expect("měření album: po 10 s další", #events(world, "F", M.events.album), 2)
 	end
 
-	-- Soukromí a limity: 6 partií, pole jen z povolených hodnot, nejvýš 3, nejvýš 5 názvů událostí.
+	-- Soukromí a limity: 6 partií, pole jen z povolených hodnot, nejvýš 3, nejvýš 6 názvů událostí.
 	do
 		local all = {}
 		for level = 1, 3 do
@@ -278,8 +278,9 @@ return function(expect: Expect)
 		for _, n in eventNames do
 			known = known and table.find(data.udalosti, n) ~= nil
 		end
-		expect("měření: nejvýš 5 názvů událostí, všechny známé", { #eventNames <= data.nejvic_nazvu, known }, { true, true })
-		expect("měření: proběhly všechny druhy událostí kromě alba", #eventNames, 4)
+		expect("měření: nejvýš 6 názvů událostí, všechny známé", { #eventNames <= data.nejvic_nazvu, known }, { true, true })
+		-- Nedohraný tutoriál nových hráčů skončí s první dohranou partií (událost Tutorial).
+		expect("měření: proběhly všechny druhy událostí kromě alba", #eventNames, 5)
 	end
 
 	-- Výpadek: odeslání vždy selže, partie proběhne stejně jako bez měření.

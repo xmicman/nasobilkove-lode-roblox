@@ -26,6 +26,7 @@ export type Callbacks = {
 	onView: (standard: boolean) -> (), -- true: 3D stůl, false: Mřížka
 	onLanguage: (code: string) -> (), -- „cs“ nebo „en“
 	onMusic: (on: boolean) -> (), -- hudba zapnutá, nebo vypnutá
+	onTutorial: () -> (), -- Ukázat, jak se hraje: tutoriál znovu od začátku (tutorial)
 	onOpen: (open: boolean) -> (),
 }
 
@@ -41,6 +42,7 @@ type Fields = {
 	music: Choice,
 	view: Choice,
 	title: TextLabel,
+	tutorial: TextButton,
 	limit: TextLabel,
 	fewer: boolean,
 	standard: boolean,
@@ -191,6 +193,13 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	local closeLimit = closeCaption:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
 	closeLimit.MaxTextSize = 40
 
+	-- Ukázat, jak se hraje: v záhlaví vlevo od křížku.
+	local tutorial = textButton(window, "Tutorial", Texts.TUT_AGAIN, "helper")
+	tutorial.AnchorPoint = Vector2.new(1, 0)
+	-- O kousek níž než křížek, ať se nedotkne nadpisu přes horní okraj; spodní hrana sedí s křížkem.
+	tutorial.Position = UDim2.new(1, -PAD - HEADER_H - 8, 0, PAD + 6)
+	tutorial.Size = UDim2.new(0.55, -HEADER_H, 0, HEADER_H - 6)
+
 	-- Názvy jazyků jsou v obou jazycích stejné, každý ve svém jazyce.
 	local language = choice(window, "Jazyk", Texts.SETTINGS_LANGUAGE, Texts.LANGUAGE_NAMES.cs, Texts.LANGUAGE_NAMES.en)
 	local effects = choice(window, "Efekty", Texts.SETTINGS_EFFECTS, Texts.EFFECTS_ALL, Texts.EFFECTS_FEWER)
@@ -213,6 +222,7 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 		music = music,
 		view = view,
 		title = title,
+		tutorial = tutorial,
 		limit = limit,
 		fewer = false,
 		standard = false,
@@ -231,6 +241,9 @@ function SettingsView.new(callbacks: Callbacks): SettingsView
 	end)
 	close.Activated:Connect(function()
 		settingsView:setOpen(false)
+	end)
+	tutorial.Activated:Connect(function()
+		callbacks.onTutorial()
 	end)
 	language.a.Activated:Connect(function()
 		if Texts.language() ~= "cs" then
@@ -332,6 +345,7 @@ end
 -- Po změně jazyka: všechny popisky znovu.
 function SettingsView.relabel(self: SettingsView)
 	self.title.Text = Texts.SETTINGS
+	UiTheme.setText(self.tutorial, Texts.TUT_AGAIN)
 	local function set(c: Choice, title: string, a: string, b: string)
 		(c.row:FindFirstChild("Popisek") :: TextLabel).Text = title
 		UiTheme.setText(c.a, a)

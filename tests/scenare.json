@@ -5030,7 +5030,8 @@
 			"KonecPartie",
 			"OdchodUprostred",
 			"ChybnyVysledek",
-			"OtevreniAlba"
+			"OtevreniAlba",
+			"Tutorial"
 		],
 		"pole": [
 			"Obtížnost - 1",
@@ -5039,10 +5040,15 @@
 			"Soupeř - počítač",
 			"Soupeř - hráč",
 			"Fáze - rozmísťování",
-			"Fáze - souboj"
+			"Fáze - souboj",
+			"Konec - dokončený",
+			"Konec - zavřený",
+			"Konec - nedokončený",
+			"Spuštění - nový hráč",
+			"Spuštění - Nastavení"
 		],
 		"nejvic_poli": 3,
-		"nejvic_nazvu": 5,
+		"nejvic_nazvu": 6,
 		"podvrzene": [
 			-5,
 			"abc",
@@ -5264,5 +5270,126 @@
 				]
 			]
 		}
+	},
+	"tutorial": {
+		"popis": "Tutoriál v první partii (tutorial). texty: věta každého kroku česky a anglicky, mista: první výstřel, počet míst a věta, trefa: dřívější výstřely (číslo a zásahy), svítící políčka, pruh: krok a cíl ukazatele v pořadí na lehkém a středním stole, podvrzene: hlášení, která server zahodí.",
+		"texty": {
+			"cs": {
+				"TUT_SIT": "Sedni si ke stolu.",
+				"TUT_HIDE": "Schovej svoje lodě.",
+				"TUT_START": "Lodě jsou schované. Klepni na Hrát.",
+				"TUT_READY": "Lodě jsou schované. Klepni na Hotovo.",
+				"TUT_PICK_EASY": "Vyber číslo.",
+				"TUT_PICK": "Klepni na políčko, ukáže příklad.",
+				"TUT_TYPE": "Spočítej příklad a napiš číslo.",
+				"TUT_FIRE": "Trefíš všechna místa s tímhle číslem.",
+				"TUT_ONCE": "Tohle číslo je tu jen jednou.",
+				"TUT_HIT": "Trefa! Loď pokračuje hned vedle.",
+				"TUT_AGAIN": "Ukázat, jak se hraje"
+			},
+			"en": {
+				"TUT_SIT": "Sit down at a table.",
+				"TUT_HIDE": "Hide your ships.",
+				"TUT_START": "Your ships are hidden. Tap Play.",
+				"TUT_READY": "Your ships are hidden. Tap Done.",
+				"TUT_PICK_EASY": "Pick a number.",
+				"TUT_PICK": "Tap a square to see a problem.",
+				"TUT_TYPE": "Work it out and type the number.",
+				"TUT_FIRE": "You hit every spot with this number.",
+				"TUT_ONCE": "This number is here only once.",
+				"TUT_HIT": "Hit! The ship goes on right next to it.",
+				"TUT_AGAIN": "Show me how to play"
+			}
+		},
+		"mista": [
+			{
+				"cislo": 24,
+				"pocet": 4,
+				"cs": "Jeden výstřel, 4 místa!",
+				"policka": [
+					"3,8",
+					"4,6",
+					"6,4",
+					"8,3"
+				]
+			},
+			{
+				"cislo": 12,
+				"pocet": 4,
+				"en": "One shot, 4 spots!",
+				"policka": [
+					"2,6",
+					"3,4",
+					"4,3",
+					"6,2"
+				]
+			},
+			{
+				"cislo": 36,
+				"pocet": 3,
+				"cs": "Jeden výstřel, 3 místa!",
+				"policka": [
+					"4,9",
+					"6,6",
+					"9,4"
+				]
+			},
+			{
+				"cislo": 49,
+				"pocet": 1,
+				"cs": "Tohle číslo je tu jen jednou.",
+				"policka": [
+					"7,7"
+				]
+			}
+		],
+		"trefa": {
+			"vystrely": [
+				{
+					"cislo": 20,
+					"zasahy": []
+				},
+				{
+					"cislo": 24,
+					"zasahy": [
+						"6,4"
+					]
+				}
+			],
+			"svit": [
+				"6,3",
+				"6,5",
+				"7,4"
+			]
+		},
+		"nejdelsi_veta": 40,
+		"podvrzene": [
+			{
+				"kind": "step",
+				"step": 9
+			},
+			{
+				"kind": "step",
+				"step": 0
+			},
+			{
+				"kind": "step",
+				"step": 2.5
+			},
+			{
+				"kind": "step",
+				"step": "abc"
+			},
+			"abc",
+			{
+				"kind": "done"
+			},
+			{
+				"kind": "nic"
+			},
+			{
+				"step": 1
+			}
+		]
 	}
 }

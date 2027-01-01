@@ -124,7 +124,30 @@ function World.new(options: Options?): World
 				measure.joined(player, fresh)
 			end
 			else nil,
+		onTutorialEnd = if measure
+			then function(player: any, ending: string, origin: string)
+				measure.tutorial(player, ending, origin)
+			end
+			else nil,
 	})
+	-- Jako MatchService: začátek a konec partie jde kromě měření i do postupu (tutoriál). Bez měření
+	-- se měří naprázdno, aby postup dostal začátek a konec partie vždy.
+	local base = measure or Measure.new({
+		send = function() end,
+		now = function(): number
+			return clock:now()
+		end,
+	})
+	local matchMeasure = table.clone(base)
+	local profile = self.profile
+	matchMeasure.started = function(player: any, level: number, vsComputer: boolean)
+		base.started(player, level, vsComputer)
+		profile.matchStarted(player)
+	end
+	matchMeasure.finished = function(player: any, level: number, vsComputer: boolean)
+		base.finished(player, level, vsComputer)
+		profile.matchFinished(player)
+	end
 
 	self.match = TableMatch.new({
 		now = function(): number
@@ -172,7 +195,7 @@ function World.new(options: Options?): World
 			win = self.profile.win,
 			saveSoon = self.profile.saveSoon,
 		},
-		measure = measure,
+		measure = matchMeasure,
 	})
 	return self
 end

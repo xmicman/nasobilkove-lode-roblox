@@ -532,13 +532,13 @@ local function enemyLook(view: BoardModel.CellView): SeaSurface.Look
 	local dim = kind == "dim"
 	-- Stejné číslo jako cíl (lehký stůl) vypadá jako cíl.
 	if kind == "goal" or kind == "twin" then
-		return { state = "goal", text = view.text }
+		return { state = "goal", text = view.text, spot = view.spot }
 	elseif kind == "run" then
-		return { state = "run", text = view.text }
+		return { state = "run", text = view.text, spot = view.spot }
 	elseif view.mark then
-		return { state = view.mark, text = view.text, dim = dim }
+		return { state = view.mark, text = view.text, dim = dim, spot = view.spot }
 	end
-	return { state = "water", text = view.text, dim = dim, glow = view.glow, follow = view.follow }
+	return { state = "water", text = view.text, dim = dim, glow = view.glow, follow = view.follow, spot = view.spot }
 end
 
 -- Moře soupeře: míření, výsledky výstřelů a vraky potopených lodí.

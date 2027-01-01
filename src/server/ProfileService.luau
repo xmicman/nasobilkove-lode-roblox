@@ -42,6 +42,19 @@ function ProfileService.saveSoon(player: Player)
 	end
 end
 
+-- Začátek a konec dohrané partie (tutoriál skončí s první dohranou partií, která s ním začala).
+function ProfileService.matchStarted(player: Player)
+	if core then
+		core.matchStarted(player)
+	end
+end
+
+function ProfileService.matchFinished(player: Player)
+	if core then
+		core.matchFinished(player)
+	end
+end
+
 function ProfileService.start()
 	if core then
 		return
@@ -109,6 +122,9 @@ function ProfileService.start()
 		onLoaded = function(player: Player, fresh: boolean)
 			MeasureService.get().joined(player, fresh)
 		end,
+		onTutorialEnd = function(player: Player, ending: string, origin: string)
+			MeasureService.get().tutorial(player, ending, origin)
+		end,
 	})
 	core = c
 	if startWarning then
@@ -116,7 +132,7 @@ function ProfileService.start()
 	end
 
 	-- Bez dat: klient si žádá svůj stav. "settings": změna nastavení. "album": otevření alba pro měření
-	-- (četnost hlídá Measure). Jinak nákup nebo volba barvy.
+	-- (četnost hlídá Measure). "tutorial": hlášení tutoriálu. Jinak nákup nebo volba barvy.
 	-- Vše se ověří v ProfileCore (typy, povolené hodnoty, četnost).
 	request.OnServerEvent:Connect(function(player: Player, action: any, data: any)
 		if action == nil then
@@ -125,6 +141,8 @@ function ProfileService.start()
 			MeasureService.get().album(player)
 		elseif action == "settings" then
 			c.settings(player, data)
+		elseif action == "tutorial" then
+			c.tutorial(player, data)
 		else
 			c.color(player, action, data)
 		end

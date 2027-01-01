@@ -39,7 +39,7 @@ local TEXT_GROW = TEXT.surfaceGrow -- o kolik bodů roste písmo s každým stup
 
 export type State = "water" | "miss" | "hit" | "sunk" | "goal" | "run" | "ship" | "block"
 -- glow: lehký stůl, zesvětlení vody 0 až 3 podle dosahu čísla. follow: obrys, kde může loď pokračovat.
-export type Look = { state: State, text: string?, dim: boolean?, glow: number?, follow: boolean? }
+export type Look = { state: State, text: string?, dim: boolean?, glow: number?, follow: boolean?, spot: boolean? }
 
 type CellUi = {
 	tile: Frame, -- výplň políčka
@@ -438,7 +438,9 @@ end
 function SeaSurface.setCell(self: SeaSurface, row: number, col: number, look: Look)
 	local k = `{row},{col}`
 	local glowLevel = look.glow or 0
-	local signature = `{look.state}|{look.text or ""}|{if look.dim then 1 else 0}|{glowLevel}|{if look.follow then 1 else 0}`
+	-- Obrys: lehký stůl kam pokračovat (jen voda), tutoriál (spot) na jakémkoli políčku.
+	local outlined = (look.state == "water" and look.follow == true) or look.spot == true
+	local signature = `{look.state}|{look.text or ""}|{if look.dim then 1 else 0}|{glowLevel}|{if outlined then 1 else 0}`
 	self.looks[k] = look
 	if self.signatures[k] == signature then
 		return
@@ -504,7 +506,7 @@ function SeaSurface.setCell(self: SeaSurface, row: number, col: number, look: Lo
 	local grow = if state == "water" then glowLevel else 0
 	ui.label.Size = UDim2.fromScale(0.86, TEXT.height + TEXT.grow * grow)
 	ui.labelSize.MaxTextSize = TEXT_MAX + TEXT_GROW * grow
-	ui.follow.Visible = state == "water" and look.follow == true
+	ui.follow.Visible = outlined
 	ui.followStroke.Color = hex(t.follow)
 
 	local dim = look.dim == true or state == "block"

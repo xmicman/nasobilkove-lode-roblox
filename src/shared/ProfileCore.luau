@@ -31,6 +31,8 @@ export type Env = {
 	onSaved: ((player: Player, state: Progress.State) -> ())?,
 	-- Po načtení postupu (mereni-hry): fresh = hráč přišel s prázdným postupem.
 	onLoaded: ((player: Player, fresh: boolean) -> ())?,
+	-- Tutoriál skončil (tutorial): ending "done" / "closed" / "unfinished", origin "new" / "again".
+	onTutorialEnd: ((player: Player, ending: string, origin: string) -> ())?,
 }
 
 type Entry = {
@@ -43,6 +45,8 @@ type Entry = {
 	lastRequest: number,
 	lastPurchase: number,
 	lastSettings: number,
+	lastTutorial: number,
+	tutorialInMatch: boolean, -- tutoriál běžel, když začala rozehraná partie (jen v paměti)
 	player: Player, -- komu postup patří (i po odchodu, kvůli zápisu do žebříčku)
 }
 
@@ -57,6 +61,9 @@ export type Core = {
 	request: (player: Player) -> (),
 	color: (player: Player, action: any, id: any) -> string?,
 	settings: (player: Player, raw: any) -> boolean,
+	tutorial: (player: Player, data: any) -> boolean,
+	matchStarted: (player: Player) -> (),
+	matchFinished: (player: Player) -> (),
 	saveAll: () -> (),
 	inFlight: () -> number,
 	state: (player: Player) -> Progress.State?, -- pro testy
@@ -98,6 +105,19 @@ function ProfileCore.new(env: Env): Core
 			and d.settings == nil
 	end
 
+	-- Je co ukládat: změna postupu, nebo jen stavu tutoriálu (ten do isEmpty nepatří, aby první
+	-- hra hráče zůstala pro měření „fresh“).
+	local function hasChanges(d: Progress.State): boolean
+		return not isEmpty(d) or d.tutorial ~= nil
+	end
+
+	-- Nový hráč (prázdný uložený postup bez tutoriálu) dostane tutoriál od začátku.
+	local function startTutorial(entry: Entry, fresh: boolean)
+		if fresh and entry.state.tutorial == nil then
+			Progress.tutorialStart(entry.state, entry.delta, "new")
+		end
+	end
+
 	-- Uloží změny. Jde i před načtením: update je s uloženým stavem jen spojí.
 	-- Při chybě se změny vrátí a zkusí se to znovu, i když hráč mezitím odešel.
 	local function saveEntry(entry: Entry, key: string, attempt: number)
@@ -109,7 +129,7 @@ function ProfileCore.new(env: Env): Core
 			entry.saveAgain = true
 			return
 		end
-		if isEmpty(entry.delta) then
+		if not hasChanges(entry.delta) then
 			return
 		end
 		entry.saving = true
@@ -187,6 +207,7 @@ function ProfileCore.new(env: Env): Core
 		local stored = Progress.sanitize(data)
 		entry.state = Progress.merge(stored, entry.delta)
 		entry.loaded = true
+		startTutorial(entry, isEmpty(stored) and stored.tutorial == nil)
 		push(player)
 		if env.onLoaded then
 			env.onLoaded(player, isEmpty(stored))
@@ -195,6 +216,17 @@ function ProfileCore.new(env: Env): Core
 		if env.onSaved then
 			env.onSaved(player, entry.state)
 		end
+	end
+
+	local function endTutorial(entry: Entry, ending: string): boolean
+		local origin = Progress.tutorialEnd(entry.state, entry.delta, ending)
+		if not origin then
+			return false
+		end
+		if env.onTutorialEnd then
+			env.onTutorialEnd(entry.player, ending, origin)
+		end
+		return true
 	end
 
 	local core = {} :: Core
@@ -213,11 +245,14 @@ function ProfileCore.new(env: Env): Core
 			lastRequest = -math.huge,
 			lastPurchase = -math.huge,
 			lastSettings = -math.huge,
+			lastTutorial = -math.huge,
+			tutorialInMatch = false,
 			player = player,
 		}
 		if not env.store then
-			-- Bez úložiště není co načítat: stav v paměti je celý postup.
+			-- Bez úložiště není co načítat: stav v paměti je celý postup (hráč je vždy nový).
 			entries[player].loaded = true
+			startTutorial(entries[player], true)
 		end
 		push(player)
 		if not env.store and env.onLoaded then
@@ -339,6 +374,59 @@ function ProfileCore.new(env: Env): Core
 		-- Bez okamžitého zápisu: uloží se do PROFILE_SAVE_SECONDS a vždy při odchodu ze hry.
 		scheduleSave(player)
 		return true
+	end
+
+	-- Hlášení tutoriálu od klienta (tutorial): { kind = "step", step = 1..8 }, { kind = "close" },
+	-- { kind = "done" } (jen se splněným posledním krokem) a { kind = "restart" } z Nastavení.
+	-- Nejvýš jedno za TUTORIAL.reportCooldown. Partii, mince ani nic jiného nemění.
+	function core.tutorial(player: Player, data: any): boolean
+		local entry = entries[player]
+		if not entry or type(data) ~= "table" or type(data.kind) ~= "string" then
+			return false
+		end
+		local now = env.now()
+		if now - entry.lastTutorial < Config.TUTORIAL.reportCooldown then
+			return false
+		end
+		entry.lastTutorial = now
+		local changed = false
+		if data.kind == "step" then
+			changed = Progress.tutorialStep(entry.state, entry.delta, data.step)
+		elseif data.kind == "close" then
+			changed = endTutorial(entry, "closed")
+		elseif data.kind == "done" then
+			changed = endTutorial(entry, "done")
+		elseif data.kind == "restart" then
+			Progress.tutorialStart(entry.state, entry.delta, "again")
+			-- Zapnutí z Nastavení platí od další partie: rozehraná ho neukončí.
+			entry.tutorialInMatch = false
+			changed = true
+		end
+		if changed then
+			push(player)
+			scheduleSave(player)
+		end
+		return changed
+	end
+
+	-- Začala partie: zapamatuje se, jestli tutoriál běží (konec této partie ho pak ukončí).
+	function core.matchStarted(player: Player)
+		local entry = entries[player]
+		if entry then
+			entry.tutorialInMatch = Progress.tutorialRunning(entry.state)
+		end
+	end
+
+	-- Partie dohraná (ne odchod): tutoriál, který s ní začal a pořád běží, skončí jako nedokončený.
+	function core.matchFinished(player: Player)
+		local entry = entries[player]
+		if entry and entry.tutorialInMatch then
+			entry.tutorialInMatch = false
+			if endTutorial(entry, "unfinished") then
+				push(player)
+				scheduleSave(player)
+			end
+		end
 	end
 
 	-- Vypínání serveru: uložit všechny.

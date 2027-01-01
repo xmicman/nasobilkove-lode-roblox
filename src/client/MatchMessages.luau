@@ -32,6 +32,8 @@ export type Ctx = {
 	fired: { [number]: boolean }, -- čísla, která hráč už vystřelil
 	viewingOwn: boolean?, -- hráč na svém tahu prohlíží vlastní moře
 	viewSeconds: number?, -- jak dlouho už prohlíží
+	tutorial: string?, -- věta tutoriálu: nahradí zprávu a výzvu (tutorial)
+	notice: boolean?, -- message vysvětluje odmítnutý výstřel: má přednost před větou tutoriálu
 }
 
 export type Panel = {
@@ -208,6 +210,15 @@ function MatchMessages.infoLines(payload: any, ctx: Ctx): { string }
 	-- Prohlížení vlastního moře: jen upozornění na tah a co se děje, bez nápovědy k míření.
 	if MatchMessages.viewingOwn(payload, ctx) then
 		table.insert(lines, Texts.OWN_SEA_INFO)
+		return lines
+	end
+	-- Tutoriál: jedna věta místo zprávy a výzvy. Přednost má jen vysvětlení odmítnutého výstřelu
+	-- a běžící efekt výstřelu. Nápověda k zamířenému políčku zůstane pod větou.
+	if ctx.tutorial and ctx.tutorial ~= "" and not ctx.effectBy and not (ctx.notice and ctx.message) then
+		table.insert(lines, ctx.tutorial)
+		for _, line in ctx.hints do
+			table.insert(lines, line)
+		end
 		return lines
 	end
 	if ctx.effectBy and ctx.effectNumber then

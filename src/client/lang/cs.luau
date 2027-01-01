@@ -427,4 +427,23 @@ function L.whyMissing(reason: { number: number, small: number, big: number }): s
 	return `Číslo {n} v násobilce 10 × 10 neexistuje! {why}`
 end
 
+-- Tutoriál v první partii (tutorial): vždy jedna krátká věta, nikdy výsledek příkladu.
+L.TUT_SIT = "Sedni si ke stolu."
+L.TUT_HIDE = "Schovej svoje lodě."
+L.TUT_START = "Lodě jsou schované. Klepni na Hrát."
+L.TUT_READY = "Lodě jsou schované. Klepni na Hotovo."
+L.TUT_PICK_EASY = "Vyber číslo."
+L.TUT_PICK = "Klepni na políčko, ukáže příklad."
+L.TUT_TYPE = "Spočítej příklad a napiš číslo."
+L.TUT_FIRE = "Trefíš všechna místa s tímhle číslem."
+L.TUT_ONCE = "Tohle číslo je tu jen jednou."
+L.TUT_HIT = "Trefa! Loď pokračuje hned vedle."
+L.TUT_AGAIN = "Ukázat, jak se hraje"
+L.TUT_CLOSE = "Zavřít nápovědu"
+
+-- „Jeden výstřel, 4 místa!“ (n je 2 až 4, jedno místo má TUT_ONCE).
+function L.tutSpots(n: number): string
+	return `Jeden výstřel, {L.places(n)}!`
+end
+
 return L

@@ -388,4 +388,23 @@ function L.whyMissing(reason: { number: number, small: number, big: number }): s
 	return `Number {n} isn't in the 10 × 10 table! {why}`
 end
 
+-- First-game tutorial: always one short sentence, never the answer to a problem.
+L.TUT_SIT = "Sit down at a table."
+L.TUT_HIDE = "Hide your ships."
+L.TUT_START = "Your ships are hidden. Tap Play."
+L.TUT_READY = "Your ships are hidden. Tap Done."
+L.TUT_PICK_EASY = "Pick a number."
+L.TUT_PICK = "Tap a square to see a problem."
+L.TUT_TYPE = "Work it out and type the number."
+L.TUT_FIRE = "You hit every spot with this number."
+L.TUT_ONCE = "This number is here only once."
+L.TUT_HIT = "Hit! The ship goes on right next to it."
+L.TUT_AGAIN = "Show me how to play"
+L.TUT_CLOSE = "Close the help"
+
+-- "One shot, 4 spots!" (n is 2 to 4; one spot uses TUT_ONCE).
+function L.tutSpots(n: number): string
+	return `One shot, {plural(n, "spot", "spots")}!`
+end
+
 return L

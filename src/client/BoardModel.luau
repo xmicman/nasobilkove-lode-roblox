@@ -24,6 +24,7 @@ export type State = {
 	follow: { [string]: boolean }, -- kde může pokračovat zasažená loď (Targets.follow)
 	marks: { [string]: Mark }, -- výsledky vlastních výstřelů v moři soupeře, klíč "řádek,sloupec"
 	fired: { [number]: boolean }, -- čísla, která hráč už vystřelil
+	tutorial: { [string]: boolean }, -- tutoriál: políčka, která svítí obrysem (i odkrytá, na každém stole)
 }
 export type Kind = "plain" | "inside" | "dim" | "run" | "goal" | "twin"
 export type CellView = {
@@ -33,6 +34,7 @@ export type CellView = {
 	mark: Mark?, -- zásah, voda nebo potopená loď
 	glow: number?, -- lehký stůl: zesvětlení 0 až 3 podle dosahu čísla, nil = bez zesvětlení
 	follow: boolean, -- lehký stůl: tady může pokračovat zasažená loď
+	spot: boolean?, -- tutoriál: políčko svítí obrysem (BoardModel.setTutorial)
 }
 export type OwnView = {
 	ship: boolean,
@@ -58,7 +60,16 @@ function BoardModel.new(size: number, rng: Rng?): State
 		follow = {},
 		marks = {},
 		fired = {},
+		tutorial = {},
 	}
+end
+
+-- Tutoriál: políčka moře soupeře, která svítí obrysem („řádek,sloupec“). Prázdný seznam nic nesvítí.
+function BoardModel.setTutorial(state: State, cells: { string })
+	table.clear(state.tutorial)
+	for _, cell in cells do
+		state.tutorial[cell] = true
+	end
 end
 
 -- Nápověda podle stolu (Config.TABLES[level]).
@@ -176,7 +187,7 @@ local function tapCell(state: State, row: number, col: number, mark: Mark?, show
 	return { kind = if inside then "inside" else "plain", text = shown, band = band, mark = mark, glow = glow, follow = follow }
 end
 
-function BoardModel.cell(state: State, row: number, col: number): CellView
+local function cellView(state: State, row: number, col: number): CellView
 	local mark = state.marks[`{row},{col}`]
 	local value = tostring(row * col)
 	-- Hodnota je vidět na lehkém stole a na zásahu. Voda zůstane prázdná, ať je hned poznat,
@@ -201,6 +212,14 @@ function BoardModel.cell(state: State, row: number, col: number): CellView
 		return { kind = "run", text = value, band = band, mark = nil, follow = false }
 	end
 	return { kind = "inside", text = shown, band = band, mark = mark, follow = false }
+end
+
+function BoardModel.cell(state: State, row: number, col: number): CellView
+	local view = cellView(state, row, col)
+	if state.tutorial[`{row},{col}`] then
+		view.spot = true
+	end
+	return view
 end
 
 -- Lodě jako množina políček pro ownCell.

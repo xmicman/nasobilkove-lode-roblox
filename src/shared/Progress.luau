@@ -21,6 +21,10 @@ export type State = {
 	dailyDone: boolean,
 	completedDays: number,
 	settings: Settings?, -- nastavení; nil = výchozí (v deltě: hráč nic nezměnil)
+	-- Tutoriál (tutorial): nil = hráč ho nemá (v deltě: beze změny), "new" běží u nového hráče,
+	-- "again" běží po zapnutí z Nastavení, "off" skončil. tutorialSteps: bity splněných kroků.
+	tutorial: string?,
+	tutorialSteps: number,
 }
 
 export type Settings = {
@@ -54,6 +58,8 @@ export type Summary = {
 	dailyNeeded: number,
 	dailyDone: boolean,
 	settings: Settings,
+	tutorial: boolean, -- tutoriál běží
+	tutorialSteps: number, -- splněné kroky tutoriálu (bity)
 	loaded: boolean?, -- doplní ProfileCore: postup je načtený z úložiště
 }
 
@@ -75,6 +81,8 @@ function Progress.new(): State
 		dailyDone = false,
 		completedDays = 0,
 		settings = nil,
+		tutorial = nil,
+		tutorialSteps = 0,
 	}
 end
 
@@ -110,6 +118,63 @@ function Progress.settings(raw: any): Settings?
 	end
 	local d = Config.SETTINGS_DEFAULT
 	return { effects = raw.effects, view = raw.view, language = raw.language or d.language, music = raw.music or d.music }
+end
+
+-- ---------- Tutoriál ----------
+
+local TUTORIAL_STATES = { "new", "again", "off" }
+local TUTORIAL_ALL = 2 ^ #Config.TUTORIAL.steps - 1
+
+-- Bity splněných kroků od klienta nebo z úložiště: celé číslo 0 až 2^8 - 1, jinak nil.
+function Progress.tutorialSteps(raw: any): number?
+	if type(raw) ~= "number" or raw ~= raw or raw ~= math.floor(raw) or raw < 0 or raw > TUTORIAL_ALL then
+		return nil
+	end
+	return raw
+end
+
+function Progress.tutorialRunning(p: State): boolean
+	return p.tutorial == "new" or p.tutorial == "again"
+end
+
+-- Zapíše stav tutoriálu do stavu i do delty (ukládají se spolu).
+local function setTutorial(p: State, delta: State, value: string, steps: number)
+	p.tutorial, p.tutorialSteps = value, steps
+	delta.tutorial, delta.tutorialSteps = value, steps
+end
+
+-- Nový hráč (prázdný uložený postup): tutoriál běží od začátku.
+function Progress.tutorialStart(p: State, delta: State, origin: string)
+	setTutorial(p, delta, origin, 0)
+end
+
+-- Splněný krok step (1 až 8). Vrátí true, když se stav změnil.
+function Progress.tutorialStep(p: State, delta: State, step: any): boolean
+	local n = #Config.TUTORIAL.steps
+	if not Progress.tutorialRunning(p) or type(step) ~= "number" or step ~= math.floor(step) or step < 1 or step > n then
+		return false
+	end
+	local b = 2 ^ (step - 1)
+	if (p.tutorialSteps // b) % 2 == 1 then
+		return false
+	end
+	setTutorial(p, delta, p.tutorial :: string, p.tutorialSteps + b)
+	return true
+end
+
+-- Ukončí běžící tutoriál. ending: "done" (jen se splněným posledním krokem), "closed", "unfinished".
+-- Vrátí, odkud se spustil ("new" / "again"), nebo nil, když se nic neukončilo.
+function Progress.tutorialEnd(p: State, delta: State, ending: string): string?
+	if not Progress.tutorialRunning(p) then
+		return nil
+	end
+	local last = 2 ^ (#Config.TUTORIAL.steps - 1)
+	if ending == "done" and (p.tutorialSteps // last) % 2 ~= 1 then
+		return nil
+	end
+	local origin = p.tutorial :: string
+	setTutorial(p, delta, "off", p.tutorialSteps)
+	return origin
 end
 
 function Progress.emptyGain(): Gain
@@ -228,6 +293,11 @@ function Progress.merge(saved: State, delta: State): State
 	-- Nastavení: vyhrává poslední změna.
 	if delta.settings then
 		out.settings = table.clone(delta.settings)
+	end
+	-- Tutoriál: stav a kroky se mění spolu, vyhrává poslední změna.
+	if delta.tutorial then
+		out.tutorial = delta.tutorial
+		out.tutorialSteps = delta.tutorialSteps
 	end
 	out.wins += delta.wins
 	out.completedDays += delta.completedDays
@@ -352,6 +422,10 @@ function Progress.sanitize(raw: any): State
 		p.color = raw.color
 	end
 	p.settings = Progress.settings(raw.settings)
+	if table.find(TUTORIAL_STATES, raw.tutorial) then
+		p.tutorial = raw.tutorial
+		p.tutorialSteps = Progress.tutorialSteps(raw.tutorialSteps) or 0
+	end
 	p.wins = count(raw.wins)
 	p.completedDays = count(raw.completedDays)
 	p.day = count(raw.day)
@@ -403,6 +477,8 @@ function Progress.summary(p: State, day: number): Summary
 		dailyNeeded = Config.DAILY_SHOTS,
 		dailyDone = today and p.dailyDone,
 		settings = if p.settings then table.clone(p.settings) else Progress.defaultSettings(),
+		tutorial = p.tutorial == "new" or p.tutorial == "again",
+		tutorialSteps = p.tutorialSteps,
 	}
 end
 

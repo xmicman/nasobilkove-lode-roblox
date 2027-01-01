@@ -933,9 +933,11 @@ export type State = "water" | "miss" | "hit" | "sunk" | "goal" | "run" | "ship" 
 -- Vzhled políčka podle stavu, stejné stavy a barvy jako SeaSurface na 3D stole.
 -- Mění se jen to, co se od minula liší.
 -- glow a follow: lehký stůl, zesvětlení vody 0 až 3 a obrys, kde může loď pokračovat.
-local function look(self: BoardFlat, cell: Cell, state: State, text: string?, dim: boolean?, glowLevel: number?, follow: boolean?)
+-- spot: tutoriál, stejný obrys na jakémkoli políčku.
+local function look(self: BoardFlat, cell: Cell, state: State, text: string?, dim: boolean?, glowLevel: number?, follow: boolean?, spot: boolean?)
 	local g = if state == "water" then glowLevel or 0 else 0
-	local signature = `{state}|{text or ""}|{if dim then 1 else 0}|{g}|{if follow then 1 else 0}`
+	local outlined = (state == "water" and follow == true) or spot == true
+	local signature = `{state}|{text or ""}|{if dim then 1 else 0}|{g}|{if outlined then 1 else 0}`
 	if cell.signature == signature then
 		return
 	end
@@ -989,7 +991,7 @@ local function look(self: BoardFlat, cell: Cell, state: State, text: string?, di
 	end
 	cell.label.Size = UDim2.fromScale(0.86, TEXT.height + TEXT.grow * g)
 	cell.labelSize.MaxTextSize = TEXT_MAX + TEXT_GROW * g
-	cell.follow.Enabled = state == "water" and follow == true
+	cell.follow.Enabled = outlined
 	cell.follow.Color = Color3.fromHex(t.follow)
 	local shade = dim == true or state == "block"
 	cell.shade.Visible = shade
@@ -1056,11 +1058,11 @@ function BoardFlat.render(self: BoardFlat, state: BoardModel.State, result: stri
 				local dim = kind == "dim"
 				-- Míření má přednost před značkou výstřelu. Stejné číslo jako cíl vypadá jako cíl.
 				if kind == "goal" or kind == "twin" then
-					look(self, cell, "goal", view.text)
+					look(self, cell, "goal", view.text, nil, nil, nil, view.spot)
 				elseif kind == "run" then
-					look(self, cell, "run", view.text)
+					look(self, cell, "run", view.text, nil, nil, nil, view.spot)
 				else
-					look(self, cell, view.mark or "water", view.text, dim, view.glow, view.follow)
+					look(self, cell, view.mark or "water", view.text, dim, view.glow, view.follow, view.spot)
 				end
 			end
 		end

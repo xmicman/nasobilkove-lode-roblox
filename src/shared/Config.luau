@@ -164,13 +164,35 @@ return table.freeze({
 			left = "OdchodUprostred",
 			mistakes = "ChybnyVysledek",
 			album = "OtevreniAlba",
+			tutorial = "Tutorial",
 		},
 		levels = { "Obtížnost - 1", "Obtížnost - 2", "Obtížnost - 3" },
 		foes = { computer = "Soupeř - počítač", player = "Soupeř - hráč" },
 		phases = { placing = "Fáze - rozmísťování", battle = "Fáze - souboj" },
+		-- Událost Tutorial: jak skončil a odkud se spustil.
+		tutorialEnds = { done = "Konec - dokončený", closed = "Konec - zavřený", unfinished = "Konec - nedokončený" },
+		tutorialOrigins = { new = "Spuštění - nový hráč", again = "Spuštění - Nastavení" },
 		maxMistakes = 200, -- nejvyšší počet chybných výsledků za partii, který server přijme
 		albumCooldown = 10, -- otevření alba se měří nejvýš jednou za tolik sekund
 		reportCooldown = 1, -- hlášení chybných výsledků od klienta nejdřív po tolika sekundách od předchozího
+	},
+	-- Tutoriál v první partii (tutorial): kroky v tomhle pořadí, krok i má v uloženém stavu bit 2^(i - 1).
+	TUTORIAL = {
+		steps = { "sedni", "schovej", "zacni", "vyber", "napis", "vystrel", "mista", "trefa" },
+		infoSeconds = 4, -- jak dlouho po dopadu prvního výstřelu zůstane věta o počtu míst
+		reportCooldown = 0.2, -- nejkratší doba mezi dvěma hlášeními tutoriálu od klienta
+		arrowSize = 40, -- šipka na obrazovce v bodech
+		bob = 6, -- o kolik bodů se šipka pohupuje (jen s Efekty „vše“)
+		bobWorld = 0.4, -- o kolik studů se pohupuje šipka nad stolem
+		bobPeriod = 1, -- perioda pohupování v sekundách
+		tableHeight = 6, -- výška šipky nad středem stolu ve studech
+		tableRefresh = 1, -- jak často se hledá nejbližší volný stůl (s)
+		barWidth = 0.6, -- pruh s větou mimo stůl: nejvýš tolik šířky obrazovky
+		closeTouch = 44, -- dotyková plocha křížku
+		closeIcon = 20, -- viditelný křížek
+		barTop = 100, -- pruh s větou mimo stůl: odstup od horního okraje pod ikonami Album a Nastavení
+		barHeight = 52,
+		gap = 6, -- mezera mezi hrotem šipky a cílem
 	},
 	-- Efekt výstřelu (ShotTimeline a ShotFx na klientovi), časy v sekundách od výstřelu.
 	SHOT_FLIGHT = 1, -- let střely, pak dopad první dvojice a × b (a nejvýš b)
