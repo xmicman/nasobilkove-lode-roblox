@@ -1,0 +1,13 @@
+{
+  "enabledPlugins": {
+    "roblox-dev@roblox-dev": true,
+    "product-management@knowledge-work-plugins": true
+  },
+  "permissions": {
+    "deny": [
+      "Skill(roblox-dev:new-system)",
+      "Skill(roblox-dev:setup)",
+      "Skill(product-management:write-spec)"
+    ]
+  }
+}

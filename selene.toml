@@ -1,0 +1,2 @@
+# Kontrola kódu hry. Testy v tests/ běží v Lune, proto se kontroluje jen src/.
+std = "roblox"
