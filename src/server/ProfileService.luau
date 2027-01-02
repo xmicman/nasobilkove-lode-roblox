@@ -153,13 +153,11 @@ function ProfileService.start()
 		c.added(player)
 	end
 
+	-- Vypínání: uložit všechny (i ty, kteří právě odešli) a čekat nejdéle Config.PROFILE_CLOSE_SECONDS.
 	game:BindToClose(function()
-		c.saveAll()
-		task.wait()
-		local deadline = os.clock() + 25
-		while c.inFlight() > 0 and os.clock() < deadline do
-			task.wait(0.2)
-		end
+		c.shutdown(function(seconds: number)
+			task.wait(seconds)
+		end)
 	end)
 end
 

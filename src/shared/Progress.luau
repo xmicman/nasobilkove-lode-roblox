@@ -41,6 +41,9 @@ export type Gain = {
 	finds: { string },
 	daily: number?, -- mince za splněný denní úkol
 	win: boolean,
+	-- Karty a objevy zapsané před načtením postupu (ukladani-postupu): jdou do změn k uložení,
+	-- ale neohlásí se, protože server neví, jestli je hráč už nemá. Klientovi se neposílají.
+	quiet: { cards: { number }, finds: { string } }?,
 }
 
 -- Souhrn pro klienta: jen to, co potřebuje album.
@@ -64,11 +67,31 @@ export type Summary = {
 }
 
 Progress.FINDS = { "zrcadlo", "ctverec", "trojice", "prouzek", "soused", "dvojity_zasah" }
+Progress.VERSION = 1
 local MAX_COINS = 1e12
+
+-- Pole uloženého postupu, kterým tato verze rozumí. Ostatní zapsal novější server a zápis je zachová.
+Progress.FIELDS = {
+	"version",
+	"coins",
+	"spent",
+	"colors",
+	"color",
+	"wins",
+	"cards",
+	"finds",
+	"day",
+	"dailyShots",
+	"dailyDone",
+	"completedDays",
+	"settings",
+	"tutorial",
+	"tutorialSteps",
+}
 
 function Progress.new(): State
 	return {
-		version = 1,
+		version = Progress.VERSION,
 		coins = 0,
 		spent = 0,
 		colors = {},
@@ -196,23 +219,47 @@ local function rollDay(p: State, day: number)
 end
 
 -- Započte jeden výstřel hráče číslem n. hit: zasažená políčka, hitsBefore: jeho zásahy předtím.
-function Progress.shot(p: State, n: number, hit: { string }, hitsBefore: { string }, tableLevel: number, day: number): Gain
+-- known = false: postup hráče ještě není načtený (ukladani-postupu). Nové karty a objevy se pak
+-- zapíšou jen do gain.quiet (neohlásí se) a denní úkol se nevyhodnotí, číslo dne se jen zapamatuje.
+-- Úkol dokončí a odmění až spojení s uloženým stavem (Progress.merge).
+function Progress.shot(
+	p: State,
+	n: number,
+	hit: { string },
+	hitsBefore: { string },
+	tableLevel: number,
+	day: number,
+	known: boolean?
+): Gain
 	local gain = Progress.emptyGain()
+	local announce = known ~= false
+	local cards, finds = gain.cards, gain.finds
+	if not announce then
+		local quiet = { cards = {}, finds = {} }
+		gain.quiet = quiet
+		cards, finds = quiet.cards, quiet.finds
+	end
 	gain.coins = Rewards.coins(#hit, false, tableLevel)
 	if #hit > 0 and not table.find(p.cards, n) then
 		insertSorted(p.cards, n)
-		table.insert(gain.cards, n)
+		table.insert(cards, n)
 	end
 	for _, find in Rewards.finds(n, hit, hitsBefore) do
 		if not table.find(p.finds, find) then
 			table.insert(p.finds, find)
-			table.insert(gain.finds, find)
+			table.insert(finds, find)
 		end
 	end
 	rollDay(p, day)
 	if not p.dailyDone and Rewards.countsForDaily(n, Rewards.dailyRow(day)) and not table.find(p.dailyShots, n) then
-		table.insert(p.dailyShots, n)
-		if #p.dailyShots >= Config.DAILY_SHOTS then
+		if not announce then
+			if #p.dailyShots < Config.DAILY_SHOTS then
+				table.insert(p.dailyShots, n)
+			end
+		else
+			table.insert(p.dailyShots, n)
+		end
+		if announce and #p.dailyShots >= Config.DAILY_SHOTS then
 			p.dailyDone = true
 			p.completedDays += 1
 			gain.daily = Rewards.dailyCoins(p.completedDays)
@@ -253,27 +300,37 @@ function Progress.addGain(total: Gain, g: Gain): Gain
 end
 
 -- Zapíše zisk do změn od posledního uložení. state je aktuální stav po zisku (kvůli dennímu úkolu).
+-- dailyDone v deltě znamená „odměnu za dnešek nese tato delta“. Úkol dokončený až spojením
+-- s uloženým stavem ji nenese, takže ho spojení při uložení dokončí a odmění samo, nejvýš jednou.
 function Progress.track(delta: State, g: Gain, state: State)
 	delta.coins += g.coins + (g.daily or 0)
 	if g.win then
 		delta.wins += 1
 	end
-	for _, n in g.cards do
-		if not table.find(delta.cards, n) then
-			insertSorted(delta.cards, n)
+	local quiet = g.quiet
+	for _, list in { g.cards, if quiet then quiet.cards else {} } do
+		for _, n in list do
+			if not table.find(delta.cards, n) then
+				insertSorted(delta.cards, n)
+			end
 		end
 	end
-	for _, f in g.finds do
-		if not table.find(delta.finds, f) then
-			table.insert(delta.finds, f)
+	for _, list in { g.finds, if quiet then quiet.finds else {} } do
+		for _, f in list do
+			if not table.find(delta.finds, f) then
+				table.insert(delta.finds, f)
+			end
 		end
+	end
+	if delta.day ~= state.day then
+		delta.dailyDone = false
 	end
 	if g.daily then
 		delta.completedDays += 1
+		delta.dailyDone = true
 	end
 	delta.day = state.day
 	delta.dailyShots = table.clone(state.dailyShots)
-	delta.dailyDone = state.dailyDone
 end
 
 -- Spojí uložený stav se změnami: mince, výhry a dny se sečtou, karty a objevy sjednotí,
@@ -323,12 +380,13 @@ function Progress.merge(saved: State, delta: State): State
 			end
 		end
 		out.dailyDone = wasDone
-		-- Úkol se dokončil až spojením (část čísel byla uložená, část ne): odměna se dá teď.
-		if not wasDone and #out.dailyShots >= Config.DAILY_SHOTS then
-			out.dailyDone = true
-			out.completedDays += 1
-			out.coins = math.min(out.coins + Rewards.dailyCoins(out.completedDays), MAX_COINS)
-		end
+	end
+	-- Úkol se dokončil až spojením (část čísel byla uložená, část ne, nebo čísla přišla před načtením
+	-- postupu): odměna se dá teď, jednou.
+	if delta.day > 0 and out.day == delta.day and not out.dailyDone and #out.dailyShots >= Config.DAILY_SHOTS then
+		out.dailyDone = true
+		out.completedDays += 1
+		out.coins = math.min(out.coins + Rewards.dailyCoins(out.completedDays), MAX_COINS)
 	end
 	return out
 end
@@ -338,6 +396,25 @@ local function count(v: any): number
 		return 0
 	end
 	return math.clamp(math.floor(v), 0, MAX_COINS)
+end
+
+-- Zápis do úložiště: ke spojenému stavu přidá pole z uložených dat raw, kterým tato verze nerozumí
+-- (zapsal je novější server), a nechá vyšší z obou verzí. Z neznámých polí nic nečte.
+function Progress.keepUnknown(merged: State, raw: any): any
+	local out: any = merged
+	if type(raw) ~= "table" then
+		return out
+	end
+	for key, value in raw do
+		if not table.find(Progress.FIELDS, key) then
+			out[key] = value
+		end
+	end
+	local stored = raw.version
+	if type(stored) == "number" and stored == stored and stored > out.version and stored == math.floor(stored) then
+		out.version = stored
+	end
+	return out
 end
 
 -- ---------- Barvy moře ----------

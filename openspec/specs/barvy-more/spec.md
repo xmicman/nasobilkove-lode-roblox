@@ -58,7 +58,11 @@ Klepnutí na Koupit SHALL nejdřív zobrazit jednu otázku s názvem barvy a cen
 - **THEN** u Perleti je Koupit neaktivní a pod ním „Ještě 50 mincí.“
 
 ### Requirement: Volba barvy
-Hráč SHALL moct kdykoli zvolit kteroukoli koupenou barvu tlačítkem Použít. U zvolené barvy je místo tlačítka „Používáš“. Server MUST odmítnout volbu barvy, kterou hráč nemá. Zvolená barva MUST přežít odpojení i nový server.
+Hráč SHALL moct kdykoli zvolit kteroukoli koupenou barvu tlačítkem Použít. U zvolené barvy je místo tlačítka „Používáš“. Server MUST odmítnout volbu barvy, kterou hráč nemá. Zvolená barva MUST přežít odpojení i nový server. Volba se uloží průběžně jako nastavení (nejpozději do 60 sekund a vždy při odchodu ze hry). Volba barvy, která už je zvolená, MUST NOT nic uložit ani změnit.
+
+#### Scenario: Opakovaná volba
+- **WHEN** hráč má zvolené Bonbony a klient během 10 sekund pošle volbu Bonbonů 50krát
+- **THEN** zvolené zůstanou Bonbony a do úložiště se kvůli tomu nezapíše nic
 
 #### Scenario: Zpět k modré
 - **WHEN** hráč s koupenými Bonbony zvolí Modré moře

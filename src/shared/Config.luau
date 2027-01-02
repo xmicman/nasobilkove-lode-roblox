@@ -13,6 +13,8 @@ return table.freeze({
 	PROFILE_STORE = "Progress_v1",
 	PROFILE_SAVE_SECONDS = 60, -- nejpozději po kolika sekundách od změny se ukládá
 	PROFILE_RETRY = 10, -- za kolik sekund zkusit znovu nepovedené načtení nebo uložení
+	PROFILE_CLOSE_RETRY = 2, -- při vypínání serveru: za kolik sekund zkusit znovu nepovedené uložení
+	PROFILE_CLOSE_SECONDS = 25, -- při vypínání serveru: jak dlouho nejvýš čekat na uložení (Roblox dává 30 s)
 	-- Barvy moře za mince, v pořadí nabídky. Modré moře má každý od začátku.
 	SEA_COLORS = {
 		{ id = "modre", price = 0 },

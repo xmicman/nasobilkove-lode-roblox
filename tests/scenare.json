@@ -2174,7 +2174,7 @@
 		]
 	},
 	"postup": {
-		"popis": "Postup hráče (Progress). stav: výchozí uložený stav, den: dnešní den v UTC. Za výstřely se kontroluje celkový zisk mincí a co přibylo.",
+		"popis": "Postup hráče (Progress). stav: výchozí uložený stav, den: dnešní den v UTC. Za výstřely se kontroluje celkový zisk mincí a co přibylo. nenacteno: postup hráče ještě není načtený (denní úkol se nevyhodnotí). nezname: zápis zachová pole, kterým server nerozumí.",
 		"vystrely": [
 			{
 				"nazev": "Zásah 24 na středním stole",
@@ -2441,6 +2441,30 @@
 				],
 				"mince": 400,
 				"splnenychDnu": 7
+			},
+			{
+				"nazev": "Před načtením se denní úkol nevyhodnotí",
+				"stul": 1,
+				"den": "2026-12-30",
+				"nenacteno": true,
+				"vystrely": [
+					{
+						"cislo": 15,
+						"zasahy": []
+					},
+					{
+						"cislo": 40,
+						"zasahy": []
+					},
+					{
+						"cislo": 50,
+						"zasahy": []
+					}
+				],
+				"mince": 0,
+				"denniPocet": 3,
+				"denniHotovo": false,
+				"splnenychDnu": 0
 			}
 		],
 		"vyhra": [
@@ -2556,6 +2580,55 @@
 					"koral"
 				],
 				"zvolena": "koral"
+			},
+			{
+				"nazev": "Denní úkol dokončený spojením s novějším dnem",
+				"ulozeno": {
+					"day": "2026-12-29",
+					"dailyShots": [
+						2,
+						4,
+						6
+					],
+					"dailyDone": true,
+					"completedDays": 2
+				},
+				"zmeny": {
+					"day": "2026-12-30",
+					"dailyShots": [
+						15,
+						40,
+						50
+					]
+				},
+				"mince": 100,
+				"denniHotovo": true,
+				"splnenychDnu": 3
+			},
+			{
+				"nazev": "Denní úkol splněný už dříve se neodmění znovu",
+				"ulozeno": {
+					"coins": 500,
+					"day": "2026-12-30",
+					"dailyShots": [
+						15,
+						40,
+						50
+					],
+					"dailyDone": true,
+					"completedDays": 3
+				},
+				"zmeny": {
+					"day": "2026-12-30",
+					"dailyShots": [
+						15,
+						40,
+						50
+					]
+				},
+				"mince": 500,
+				"denniHotovo": true,
+				"splnenychDnu": 3
 			}
 		],
 		"poskozene": [
@@ -2815,6 +2888,38 @@
 					"modre"
 				],
 				"zvolena": "modre"
+			}
+		],
+		"nezname": [
+			{
+				"nazev": "Pole od novějšího serveru zůstane",
+				"ulozeno": {
+					"version": 2,
+					"coins": 300,
+					"pets": {
+						"kocka": 1
+					}
+				},
+				"zmeny": {
+					"coins": 20
+				},
+				"mince": 320,
+				"pole": "pets",
+				"hodnota": {
+					"kocka": 1
+				},
+				"verze": 2
+			},
+			{
+				"nazev": "Starší verze se nesníží ani nezvýší",
+				"ulozeno": {
+					"coins": 10
+				},
+				"zmeny": {
+					"coins": 5
+				},
+				"mince": 15,
+				"verze": 1
 			}
 		]
 	},

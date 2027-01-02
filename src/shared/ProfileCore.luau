@@ -39,8 +39,10 @@ type Entry = {
 	state: Progress.State, -- aktuální postup (po načtení spojený s uloženým)
 	delta: Progress.State, -- změny od posledního uložení
 	loaded: boolean,
+	loading: boolean, -- právě se načítá (ukládání počká)
+	loadAgain: boolean, -- načtení čeká, až doběhne ukládání
 	saving: boolean,
-	saveAgain: boolean, -- během ukládání přišla další změna nebo žádost
+	saveAgain: boolean, -- během ukládání nebo načítání přišla další změna nebo žádost
 	scheduled: boolean,
 	lastRequest: number,
 	lastPurchase: number,
@@ -65,14 +67,19 @@ export type Core = {
 	matchStarted: (player: Player) -> (),
 	matchFinished: (player: Player) -> (),
 	saveAll: () -> (),
-	inFlight: () -> number,
+	-- Vypínání serveru: uloží všechny a čeká (wait), dokud nic nečeká, nejdéle PROFILE_CLOSE_SECONDS.
+	shutdown: (wait: (seconds: number) -> ()) -> (),
+	pending: () -> number,
 	state: (player: Player) -> Progress.State?, -- pro testy
 }
 
 function ProfileCore.new(env: Env): Core
 	local entries: { [Player]: Entry } = {}
 	local warned = false
-	local inFlight = 0 -- rozběhnutá ukládání, na která čeká vypínání serveru
+	-- Hráči, kteří odešli a jejich změny ještě nejsou uložené (klíč úložiště). Vypínání je uloží taky.
+	local unsaved: { [Entry]: string } = {}
+	local closing = false -- server se vypíná: nepovedené uložení se zkouší hned znovu
+	local load: (player: Player) -> ()
 
 	-- Jedno upozornění pro vývojáře, dítě nic nevidí.
 	local function warnOnce(err: any)
@@ -118,31 +125,31 @@ function ProfileCore.new(env: Env): Core
 		end
 	end
 
-	-- Uloží změny. Jde i před načtením: update je s uloženým stavem jen spojí.
+	-- Uloží změny. Jde i před načtením: update je s uloženým stavem jen spojí a pole, kterým
+	-- tato verze nerozumí, nechá být. Nikdy neběží současně s načtením téhož hráče.
 	-- Při chybě se změny vrátí a zkusí se to znovu, i když hráč mezitím odešel.
 	local function saveEntry(entry: Entry, key: string, attempt: number)
 		local store = env.store
 		if not store then
 			return
 		end
-		if entry.saving then
+		if entry.saving or entry.loading then
 			entry.saveAgain = true
 			return
 		end
 		if not hasChanges(entry.delta) then
+			unsaved[entry] = nil
 			return
 		end
 		entry.saving = true
-		inFlight += 1
 		local snapshot = entry.delta
 		entry.delta = Progress.new()
 		local ok, err = pcall(function()
 			store.update(key, function(old: any)
-				return Progress.merge(Progress.sanitize(old), snapshot)
+				return Progress.keepUnknown(Progress.merge(Progress.sanitize(old), snapshot), old)
 			end)
 		end)
 		entry.saving = false
-		inFlight -= 1
 		if ok and env.onSaved then
 			env.onSaved(entry.player, entry.state)
 		end
@@ -150,14 +157,19 @@ function ProfileCore.new(env: Env): Core
 			warnOnce(err)
 			-- Nic se neztratí: neuložené změny se spojí s tím, co přibylo mezitím.
 			entry.delta = Progress.merge(snapshot, entry.delta)
-			if attempt < SAVE_ATTEMPTS then
-				env.delay(Config.PROFILE_RETRY, function()
+			if closing or attempt < SAVE_ATTEMPTS then
+				env.delay(if closing then Config.PROFILE_CLOSE_RETRY else Config.PROFILE_RETRY, function()
 					saveEntry(entry, key, attempt + 1)
 				end)
 			end
-			return
+		elseif entries[entry.player] ~= entry and not hasChanges(entry.delta) then
+			unsaved[entry] = nil
 		end
-		if entry.saveAgain then
+		if entry.loadAgain then
+			entry.loadAgain = false
+			load(entry.player)
+		end
+		if ok and entry.saveAgain then
 			entry.saveAgain = false
 			saveEntry(entry, key, 1)
 		end
@@ -185,36 +197,46 @@ function ProfileCore.new(env: Env): Core
 	end
 
 	-- Načte uložený postup a spojí ho s tím, co hráč mezitím získal. Při chybě zkouší znovu.
-	local function load(player: Player)
+	-- Když se právě ukládá, počká na konec ukládání: jinak by přečetl stav bez ukládaných změn.
+	function load(player: Player)
 		local entry = entries[player]
 		local store = env.store
-		if not entry or not store then
+		if not entry or not store or entry.loaded then
 			return
 		end
+		if entry.saving then
+			entry.loadAgain = true
+			return
+		end
+		entry.loading = true
 		local ok, data = pcall(function()
 			return store.get(env.key(player))
 		end)
-		if entries[player] ~= entry then
-			return
-		end
-		if not ok then
+		entry.loading = false
+		local current = entries[player] == entry
+		if current and not ok then
 			warnOnce(data)
 			env.delay(Config.PROFILE_RETRY, function()
 				load(player)
 			end)
-			return
+		elseif current then
+			local stored = Progress.sanitize(data)
+			entry.state = Progress.merge(stored, entry.delta)
+			entry.loaded = true
+			startTutorial(entry, isEmpty(stored) and stored.tutorial == nil)
+			push(player)
+			if env.onLoaded then
+				env.onLoaded(player, isEmpty(stored))
+			end
+			-- Hráč s postupem z dřívějška se do žebříčku dostane hned, ne až po další změně.
+			if env.onSaved then
+				env.onSaved(player, entry.state)
+			end
 		end
-		local stored = Progress.sanitize(data)
-		entry.state = Progress.merge(stored, entry.delta)
-		entry.loaded = true
-		startTutorial(entry, isEmpty(stored) and stored.tutorial == nil)
-		push(player)
-		if env.onLoaded then
-			env.onLoaded(player, isEmpty(stored))
-		end
-		-- Hráč s postupem z dřívějška se do žebříčku dostane hned, ne až po další změně.
-		if env.onSaved then
-			env.onSaved(player, entry.state)
+		-- Ukládání, které čekalo na konec načítání (i když hráč mezitím odešel).
+		if entry.saveAgain then
+			entry.saveAgain = false
+			saveEntry(entry, env.key(player), 1)
 		end
 	end
 
@@ -239,6 +261,8 @@ function ProfileCore.new(env: Env): Core
 			state = Progress.new(),
 			delta = Progress.new(),
 			loaded = false,
+			loading = false,
+			loadAgain = false,
 			saving = false,
 			saveAgain = false,
 			scheduled = false,
@@ -264,11 +288,14 @@ function ProfileCore.new(env: Env): Core
 	end
 
 	function core.removing(player: Player)
-		if not entries[player] then
+		local entry = entries[player]
+		if not entry then
 			return
 		end
-		save(player)
+		local key = env.key(player)
 		entries[player] = nil
+		unsaved[entry] = key
+		saveEntry(entry, key, 1)
 	end
 
 	-- Započte výstřel hráče a vrátí, co jím získal.
@@ -277,10 +304,12 @@ function ProfileCore.new(env: Env): Core
 		if not entry then
 			return Progress.emptyGain()
 		end
-		local gain = Progress.shot(entry.state, n, hit, hitsBefore, tableLevel, env.today())
+		-- Před načtením postupu se denní úkol nevyhodnotí a nic se neohlásí jako nové.
+		local gain = Progress.shot(entry.state, n, hit, hitsBefore, tableLevel, env.today(), entry.loaded)
 		Progress.track(entry.delta, gain, entry.state)
 		push(player)
 		scheduleSave(player)
+		gain.quiet = nil
 		return gain
 	end
 
@@ -342,12 +371,22 @@ function ProfileCore.new(env: Env): Core
 			entry.lastPurchase = now
 			code = Progress.buy(entry.state, id)
 		else
+			local before = entry.state.color
 			code = Progress.choose(entry.state, id)
+			-- Volba barvy, která už je zvolená, nic nemění ani neukládá.
+			if code == "ok" and entry.state.color == before then
+				return code
+			end
 		end
 		if code == "ok" then
 			Progress.trackColor(entry.delta, id, action == "buy")
 			push(player)
-			core.saveSoon(player)
+			-- Nákup se ukládá hned, volba průběžně (do PROFILE_SAVE_SECONDS a vždy při odchodu).
+			if action == "buy" then
+				core.saveSoon(player)
+			else
+				scheduleSave(player)
+			end
 		end
 		return code
 	end
@@ -429,17 +468,46 @@ function ProfileCore.new(env: Env): Core
 		end
 	end
 
-	-- Vypínání serveru: uložit všechny.
+	-- Vypínání serveru: uložit všechny, i ty, kteří už odešli a nemají uloženo.
+	-- Od teď se nepovedené uložení zkouší za PROFILE_CLOSE_RETRY bez limitu pokusů.
 	function core.saveAll()
+		closing = true
 		for player in entries do
 			env.spawn(function()
 				save(player)
 			end)
 		end
+		for entry, key in unsaved do
+			env.spawn(function()
+				saveEntry(entry, key, 1)
+			end)
+		end
 	end
 
-	function core.inFlight(): number
-		return inFlight
+	function core.shutdown(wait: (seconds: number) -> ())
+		core.saveAll()
+		wait(0)
+		local deadline = env.now() + Config.PROFILE_CLOSE_SECONDS
+		while core.pending() > 0 and env.now() < deadline do
+			wait(0.2)
+		end
+	end
+
+	-- Kolik hráčů (i těch, kteří odešli) se právě ukládá nebo má neuložené změny.
+	function core.pending(): number
+		local n = 0
+		local function count(entry: Entry)
+			if entry.saving or hasChanges(entry.delta) then
+				n += 1
+			end
+		end
+		for _, entry in entries do
+			count(entry)
+		end
+		for entry in unsaved do
+			count(entry)
+		end
+		return n
 	end
 
 	function core.state(player: Player): Progress.State?

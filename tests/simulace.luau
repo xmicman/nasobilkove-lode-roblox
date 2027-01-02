@@ -679,6 +679,177 @@ return function(expect: Expect)
 		expect(`{name}: po návratu`, back.summary.coins, 110)
 	end
 
+	-- Spolehlivé ukládání (ukladani-postupu)
+	local function wait(world: any): (number) -> ()
+		return function(seconds: number)
+			world:advance(seconds)
+		end
+	end
+	local FOUR = { "3,8", "4,6", "6,4", "8,3" }
+
+	do
+		local name = "Vypínání serveru s výpadkem"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 100 }
+		local p = world:join("Seat1", 1)
+		world.profile.shot(p.player, 24, FOUR, {}, 1)
+		world.store.failUpdate = 1
+		local start = world.clock:now()
+		world.profile.shutdown(wait(world))
+		expect(`{name}: uloženo`, world.store:saved("u1").coins, 140)
+		expect(`{name}: nic nečeká`, world.profile.pending(), 0)
+		expect(`{name}: vypnuto před limitem`, world.clock:now() - start < Config.PROFILE_CLOSE_SECONDS, true)
+	end
+
+	do
+		local name = "Hráč odešel těsně před vypnutím"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 100 }
+		local p = world:join("Seat1", 1)
+		world.profile.shot(p.player, 24, { "3,8", "4,6", "6,4" }, {}, 1)
+		world.store.failUpdate = 1
+		world:quit(p)
+		expect(`{name}: uložení při odchodu selhalo`, world.store:saved("u1").coins, 100)
+		world.profile.shutdown(wait(world))
+		expect(`{name}: uloženo před vypnutím`, world.store:saved("u1").coins, 130)
+		world:advance(Config.PROFILE_RETRY * 3)
+		expect(`{name}: neuloží se dvakrát`, world.store:saved("u1").coins, 130)
+	end
+
+	do
+		local name = "Limit vypínání"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 100 }
+		local p = world:join("Seat1", 1)
+		world.profile.shot(p.player, 24, FOUR, {}, 1)
+		world.store.failUpdate = 1000
+		local start = world.clock:now()
+		world.profile.shutdown(wait(world))
+		local waited = world.clock:now() - start
+		expect(`{name}: čeká nejdéle limit`, waited >= Config.PROFILE_CLOSE_SECONDS and waited < Config.PROFILE_CLOSE_SECONDS + 1, true)
+		expect(`{name}: zkoušelo se opakovaně`, world.store.updates > 5, true)
+		expect(`{name}: hráči nic`, #world.warnings, 1)
+	end
+
+	do
+		local name = "Pole od novějšího serveru"
+		local world = World.new()
+		world.store.data["u1"] = { version = 2, coins = 300, pets = { kocka = 1 } }
+		local p = world:join("Seat1", 1)
+		world.profile.shot(p.player, 24, { "4,6", "6,4" }, {}, 1)
+		world:quit(p)
+		local saved = world.store:saved("u1")
+		expect(`{name}: uloženo`, { saved.coins, saved.pets, saved.version }, { 320, { kocka = 1 }, 2 })
+	end
+
+	do
+		local name = "Denní úkol splněný už dříve"
+		local world = World.new()
+		local today = world.clock:today()
+		world.store.data["u1"] = { coins = 500, day = today, dailyShots = { 15, 40, 50 }, dailyDone = true, completedDays = 4 }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 1)
+		for _, n in { 15, 40, 50 } do
+			local gain = world.profile.shot(p.player, n, {}, {}, 1)
+			expect(`{name}: {n} bez denní odměny`, gain.daily, nil)
+		end
+		world:advance(Config.PROFILE_RETRY + 0.1)
+		expect(`{name}: po načtení`, { p.summary.coins, p.summary.completedDays }, { 500, 4 })
+		world:quit(p)
+		local saved = world.store:saved("u1")
+		expect(`{name}: uloženo`, { saved.coins, saved.completedDays }, { 500, 4 })
+	end
+
+	do
+		local name = "Denní úkol dokončený po načtení"
+		local world = World.new()
+		local today = world.clock:today()
+		world.store.data["u1"] = { coins = 500, day = today, dailyShots = { 15 }, completedDays = 4 }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 1)
+		world.profile.shot(p.player, 40, {}, {}, 1)
+		world.profile.shot(p.player, 50, {}, {}, 1)
+		world:advance(Config.PROFILE_RETRY + 0.1)
+		expect(`{name}: po načtení`, { p.summary.coins, p.summary.completedDays, p.summary.dailyDone }, { 600, 5, true })
+		world:quit(p)
+		local saved = world.store:saved("u1")
+		expect(`{name}: uloženo jednou`, { saved.coins, saved.completedDays, saved.dailyDone }, { 600, 5, true })
+	end
+
+	do
+		local name = "Denní úkol uložený před načtením"
+		local world = World.new()
+		local today = world.clock:today()
+		world.store.data["u1"] = { coins = 500, day = today, dailyShots = { 15 }, completedDays = 4 }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 1)
+		world.profile.shot(p.player, 40, {}, {}, 1)
+		world.profile.shot(p.player, 50, {}, {}, 1)
+		world.profile.saveSoon(p.player)
+		expect(`{name}: spojením dokončeno v úložišti`, world.store:saved("u1").completedDays, 5)
+		world:advance(Config.PROFILE_RETRY + 0.1)
+		world.profile.shot(p.player, 25, {}, {}, 1)
+		world:quit(p)
+		local saved = world.store:saved("u1")
+		expect(`{name}: odměna jen jednou`, { saved.coins, saved.completedDays, p.summary.coins }, { 600, 5, 600 })
+	end
+
+	do
+		local name = "Karta, kterou už má"
+		local world = World.new()
+		world.store.data["u1"] = { cards = { 24 } }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 1)
+		local gain = world.profile.shot(p.player, 24, { "4,6" }, {}, 1)
+		expect(`{name}: neohlásí se`, { gain.cards, gain.coins }, { {}, 10 })
+	end
+
+	do
+		local name = "Nová karta během výpadku"
+		local world = World.new()
+		world.store.data["u1"] = { cards = { 24 } }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 1)
+		local gain = world.profile.shot(p.player, 49, { "7,7" }, {}, 1)
+		expect(`{name}: neohlásí se`, gain.cards, {})
+		world:advance(Config.PROFILE_RETRY + 0.1)
+		expect(`{name}: v albu`, p.summary.cards, { 24, 49 })
+		world:quit(p)
+		expect(`{name}: uložená`, world.store:saved("u1").cards, { 24, 49 })
+	end
+
+	do
+		local name = "Načtení během ukládání"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 200 }
+		world.store.failGet = 1
+		local p = world:join("Seat1", 1)
+		world.profile.shot(p.player, 24, { "3,8", "4,6", "6,4" }, {}, 1)
+		-- Uprostřed ukládání dojde na další pokus o načtení.
+		world.store.duringUpdate = function()
+			world:advance(Config.PROFILE_RETRY + 0.1)
+		end
+		world.profile.saveSoon(p.player)
+		expect(`{name}: album`, p.summary.coins, 230)
+		expect(`{name}: uloženo`, world.store:saved("u1").coins, 230)
+	end
+
+	do
+		local name = "Opakovaná volba barvy"
+		local world = World.new()
+		world.store.data["u1"] = { coins = 300, spent = 200, colors = { "bonbony" }, color = "bonbony" }
+		local p = world:join("Seat1", 1)
+		for _ = 1, 50 do
+			expect(`{name}: kód`, p:color("choose", "bonbony", 0.2), "ok")
+		end
+		expect(`{name}: nic nezapsáno`, world.store:writesFor("u1"), 0)
+		expect(`{name}: zvolené Bonbony`, p.summary.color, "bonbony")
+		expect(`{name}: jiná barva`, p:color("choose", "modre"), "ok")
+		expect(`{name}: neukládá hned`, world.store:writesFor("u1"), 0)
+		world:advance(Config.PROFILE_SAVE_SECONDS + 1)
+		expect(`{name}: uloženo průběžně`, { world.store:writesFor("u1"), world.store:saved("u1").color }, { 1, "modre" })
+	end
+
 	-- Bez úložiště (Studio bez přístupu k API): hraje se dál
 	do
 		local name = "Bez úložiště"

@@ -50,6 +50,7 @@ Každý řádek je jedna změna v OpenSpec. Podrobně se rozepisuje až ta, kter
 | 13zb | `ikona-minci` | žebříček: mince jako 💰, řádek hráče bez „Ty:“, čísla zarovnaná doprava | hotovo |
 | 13zc | `tutorial` | tutoriál v první partii: jedna věta a jedna šipka, střílí se číslem na všechna jeho místa | hotovo |
 | 13zd | `vic-lehkych-stolu` | třetí stůl na Lehkém ostrůvku, 7 stolů a 14 míst | hotovo |
+| 13ze | `ukladani-postupu` | postup se neztratí při vypínání serveru ani při výpadku úložiště, denní odměna nejvýš jednou | hotovo |
 | 14 | `publikovani` | hra na Robloxu, dětské účty | |
 
 Změna 1 je schválně první: největší neznámá je, jestli se na telefonu dá trefit políčko.
@@ -59,3 +60,13 @@ Před `publikovani` přijdou ještě další požadavky na změny. Zapíšou se 
 Podklady pro `publikovani` (nastavení v Creator Hubu, odznaky, kdo hru uvidí) jsou v `docs/publikovani.md`.
 
 Další na řadě je `publikovani`, pokud nepřijdou další požadavky. Vlastní zvuky se doplní do `Config.SOUNDS` bez nové změny.
+
+## K zvážení (konkurenční rozbor 2. 1. 2027)
+
+Na Robloxu nemá žádná jiná hra násobilku jako herní mechaniku a žádná není česky. Velké hry na matematiku používají kvíz jako bránu v jiné hře (Math Tower Race, Math Murder, Math Tower). Body níže zatím nejsou rozhodnuté. Proberou se před další změnou, bod 4 nejpozději při `publikovani`.
+
+1. Posílit hru proti počítači a hraní s kamarádem bez chatu (pozvánka, parta). Vzor je IQ Clash: souboj dvou u stolu, i proti počítači.
+2. Soukromý server nebo režim pro třídu (vlastní výběr řad, opakování chyb). Vzor je Math Tower Race.
+3. V popisu hry a v kampani zdůraznit, že se nic nekupuje za Robux, a češtinu.
+4. Věkové označení: kvůli „souboji lodí“ pečlivě vyplnit dotazník o vhodnosti obsahu, aby hra dostala Minimal nebo Mild a viděly ji i děti do 9 let.
+5. Jednou měsíčně se podívat na Math Tower Race a IQ Clash: návštěvy, novinky a jestli nepřidaly souboj dvou nad násobilkou.

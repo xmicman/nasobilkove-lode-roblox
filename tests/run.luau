@@ -202,7 +202,7 @@ for _, c in data.postup.vystrely do
 	local hits: { string } = {}
 	for _, v in c.vystrely do
 		local hit = keys(v.zasahy)
-		Progress.addGain(total, Progress.shot(p, v.cislo, hit, table.clone(hits), c.stul, dayNumber(c.den)))
+		Progress.addGain(total, Progress.shot(p, v.cislo, hit, table.clone(hits), c.stul, dayNumber(c.den), not c.nenacteno))
 		for _, cell in hit do
 			table.insert(hits, cell)
 		end
@@ -251,6 +251,16 @@ for _, c in data.postup.slouceni do
 	end
 	if c.utraceno then
 		expect(`{c.nazev}: barvy`, { merged.spent, merged.colors, merged.color or "modre" }, { c.utraceno, c.barvy, c.zvolena })
+	end
+end
+-- Zápis zachová pole, kterým server nerozumí (ukladani-postupu).
+for _, c in data.postup.nezname do
+	local raw = table.clone(c.ulozeno)
+	local out = Progress.keepUnknown(Progress.merge(Progress.sanitize(raw), stateFrom(c.zmeny)), raw)
+	expect(`{c.nazev}: mince`, out.coins, c.mince)
+	expect(`{c.nazev}: verze`, out.version, c.verze)
+	if c.pole then
+		expect(`{c.nazev}: pole {c.pole}`, out[c.pole], c.hodnota)
 	end
 end
 for _, c in data.postup.barvy do
